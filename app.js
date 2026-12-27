@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v21';
+  const APP_VERSION = 'v22';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -510,7 +510,8 @@ function runMonthlyBackup() {
     ignorePopCount: 0,
     afterPopCallbacks: [],
     // Interactive center category preview inside donut
-    selectedCategory: null
+    selectedCategory: null,
+    lastLongPressAt: 0
   };
 
   // -------------------- Helpers --------------------
@@ -1245,14 +1246,20 @@ function runMonthlyBackup() {
 
     if (previewCat) {
       const pVal = adjustedTotals[previewCat.id] || 0;
+      const rawName = String(previewCat.name || '');
+      const displayName = rawName.length > 17 ? rawName.slice(0, 17) + '…' : rawName;
+      const nameSize = rawName.length <= 12 ? 16 : (rawName.length <= 17 ? 13.5 : 12.5);
+      const inrText = formatINR(pVal);
+      const inrSize = inrText.length > 9 ? 16.5 : 19;
       parts.push(`
         <g class="donut-center-preview" data-preview-cat="${previewCat.id}">
-          <circle cx="${cx}" cy="${cy}" r="${rInner}" fill="#69C988" stroke="#1E1E1E" stroke-width="2" shape-rendering="geometricPrecision" />
-          <g transform="translate(${cx - 19}, ${cy - 42}) scale(1.58)" fill="none" stroke="#FFFFFF" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+          <circle cx="${cx}" cy="${cy}" r="68" fill="#69C988" stroke="var(--bg-main)" stroke-width="2" shape-rendering="geometricPrecision" />
+          <circle cx="${cx}" cy="${cy}" r="63" fill="none" stroke="rgba(0,0,0,0.48)" stroke-width="1.4" shape-rendering="geometricPrecision" />
+          <g transform="translate(${cx - 19}, ${cy - 44}) scale(1.58)" fill="none" stroke="#FFFFFF" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
             ${previewCat.svg}
           </g>
-          <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#FFFFFF" font-size="14.5" font-weight="600">${escapeHTML(previewCat.name)}</text>
-          <text x="${cx}" y="${cy + 34}" text-anchor="middle" fill="#FFFFFF" font-size="14.5" font-weight="700">${formatINR(pVal)}</text>
+          <text x="${cx}" y="${cy + 12}" text-anchor="middle" fill="#FFFFFF" font-size="${nameSize}" font-weight="400">${escapeHTML(displayName)}</text>
+          <text x="${cx}" y="${cy + 34}" text-anchor="middle" fill="#FFFFFF" font-size="${inrSize}" font-weight="500">${inrText}</text>
         </g>
       `);
     } else {
@@ -1280,11 +1287,14 @@ function runMonthlyBackup() {
       const info = sliceInfo[cat.id];
 
       const isActive = state.selectedCategory === cat.id || state.categoryFilter === cat.id;
-      // Sleek large ~44px hairline HD icons + clean regular 20px % labels (matching Monefy Pro)
+      const iconTransform = isActive ? 'translate(-18.24, -22.74) scale(1.52)' : 'translate(-22.2, -26) scale(1.85)';
+      const iconStroke = isActive ? '#FFFFFF' : cat.color;
+      const iconStrokeWidth = isActive ? '1.1' : '0.92';
+      // Solid category-colored circle + white icon when held/selected; sleek hairline when idle
       iconNodes.push(`
         <g class="cat-node ${isActive ? 'active' : ''}" data-cat="${cat.id}" transform="translate(${slot.x}, ${slot.y})">
-          <circle class="cat-hit" r="32" fill="${isActive ? '#FFFFFF' : cat.color}" opacity="${isActive ? '0.26' : '0'}" />
-          <g transform="translate(-22.2, -26) scale(1.85)" fill="none" stroke="${cat.color}" stroke-width="0.92" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+          <circle class="cat-hit" cx="0" cy="-4.5" r="26" fill="${cat.color}" opacity="${isActive ? '1' : '0'}" />
+          <g transform="${iconTransform}" fill="none" stroke="${iconStroke}" stroke-width="${iconStrokeWidth}" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
             ${cat.svg}
           </g>
           <text y="38" text-anchor="middle" fill="#EFEFEF" font-size="20" font-weight="400">${pctText}</text>
@@ -1378,8 +1388,47 @@ function runMonthlyBackup() {
     }
 
     svg.querySelectorAll('.cat-node').forEach((node) => {
-      node.addEventListener('click', () => {
-        const catId = node.getAttribute('data-cat');
+      const catId = node.getAttribute('data-cat');
+      let pressTimer = null;
+      let startX = 0;
+      let startY = 0;
+      const clearPress = () => {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+
+      node.addEventListener('contextmenu', (e) => e.preventDefault());
+      node.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        clearPress();
+        startX = e.clientX;
+        startY = e.clientY;
+        pressTimer = setTimeout(() => {
+          pressTimer = null;
+          state.lastLongPressAt = Date.now();
+          if (navigator.vibrate) navigator.vibrate(15);
+          state.selectedCategory = catId;
+          renderDonutChart(data);
+        }, 380);
+      });
+      node.addEventListener('pointermove', (e) => {
+        if (!pressTimer) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+          clearPress();
+        }
+      });
+      node.addEventListener('pointerup', clearPress);
+      node.addEventListener('pointercancel', clearPress);
+      node.addEventListener('pointerleave', clearPress);
+
+      node.addEventListener('click', (e) => {
+        if (Date.now() - state.lastLongPressAt < 600) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if (catId === '__others_grouped__') {
           state.selectedCategory = null;
           state.categoryFilter = '__others_grouped__';
@@ -1391,6 +1440,13 @@ function runMonthlyBackup() {
         }
       });
     });
+
+    svg.onclick = (e) => {
+      if (!state.selectedCategory) return;
+      if (e.target.closest('.cat-node, .donut-slice, .donut-center-preview')) return;
+      state.selectedCategory = null;
+      renderDonutChart(data);
+    };
 
     svg.querySelectorAll('.donut-slice').forEach((slice) => {
       slice.addEventListener('click', () => {
