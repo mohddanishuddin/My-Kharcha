@@ -1678,3 +1678,323 @@ html[data-theme="light"] .pending-sync-banner {
 html[data-theme="light"] .pending-pill {
   color: #92400E;
 }
+
+/* ==================== v14: CATEGORY-WISE TRANSACTION LIST ==================== */
+.cat-group-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 16px;
+  background-color: var(--bg-main);
+  text-align: left;
+  gap: 10px;
+}
+
+.cat-group-header:active {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.cat-group-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cat-group-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cat-group-name {
+  font-size: 16.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cat-group-total {
+  font-size: 16.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+  margin-left: 6px;
+}
+
+.cat-group-total.income { color: var(--green); }
+.cat-group-total.expense { color: var(--red); }
+
+.date-group.collapsed .chevron.cat-chevron {
+  transform: rotate(0deg);
+}
+
+.date-group:not(.collapsed) .chevron.cat-chevron {
+  transform: rotate(180deg);
+}
+
+/* ==================== v14: FULL-SCREEN DARK CALCULATOR ENTRY SCREEN ==================== */
+.entry-screen {
+  z-index: 25;
+  background-color: #363636;
+  transform: translate3d(100%, 0, 0);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+html[data-theme="light"] .entry-screen {
+  background-color: var(--bg-main);
+}
+
+.entry-screen.active {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.entry-top-content {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 8px;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+.entry-date-wrap {
+  position: relative;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 500;
+  padding: 4px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.entry-date-native {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.entry-amount-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 6px;
+  padding: 10px 10px 10px 12px;
+  min-height: 68px;
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  transition: background-color 0.2s ease;
+}
+
+.entry-amount-bar.expense {
+  background-color: #69C988;
+}
+
+.entry-amount-bar.income {
+  background-color: #4EA86B;
+}
+
+.entry-account-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 12px 2px 4px;
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.entry-amount-display {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: clamp(28px, 8vw, 38px);
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  padding: 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.entry-backspace-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  border-radius: 50%;
+}
+
+.entry-backspace-btn:active {
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.entry-note-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px 8px;
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.22);
+}
+
+html[data-theme="light"] .entry-note-row {
+  border-bottom-color: rgba(0, 0, 0, 0.2);
+}
+
+.entry-note-row:focus-within {
+  border-bottom-color: var(--green);
+}
+
+.entry-note-row input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+
+.entry-selected-cat {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.entry-cat-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.entry-cat-change-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--green);
+  margin-left: 4px;
+}
+
+/* Fixed Bottom Dark 4x4 Calculator Numpad */
+.entry-numpad-wrap {
+  flex: 0 0 auto;
+  padding: 6px 6px max(10px, env(safe-area-inset-bottom, 0px));
+  background-color: #2B2B2B;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html[data-theme="light"] .entry-numpad-wrap {
+  background-color: #E5E7EB;
+}
+
+.entry-numpad-wrap.collapsed {
+  display: none;
+}
+
+.entry-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.entry-calc-grid button {
+  height: clamp(50px, 7.6vh, 66px);
+  border-radius: 5px;
+  background-color: #3D3D3D;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #E8E8E8;
+  font-size: 26px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  transition: background-color 0.08s ease, transform 0.08s ease;
+}
+
+html[data-theme="light"] .entry-calc-grid button {
+  background-color: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.12);
+  color: #1F2937;
+}
+
+.entry-calc-grid button:active {
+  background-color: rgba(105, 201, 136, 0.28);
+  transform: scale(0.96);
+}
+
+.entry-calc-grid button.calc-op {
+  font-size: 28px;
+  color: #FFFFFF;
+}
+
+html[data-theme="light"] .entry-calc-grid button.calc-op {
+  color: var(--green-dark);
+}
+
+.entry-calc-grid button.calc-eq {
+  font-size: 28px;
+  color: var(--green);
+  font-weight: 600;
+}
+
+.entry-primary-btn {
+  height: 52px;
+  border-radius: 5px;
+  background-color: #464646;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #E6E6E6;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  transition: background-color 0.12s ease;
+}
+
+.entry-primary-btn.save-mode {
+  background-color: var(--green);
+  border-color: var(--green);
+  color: #FFFFFF;
+}
+
+.entry-primary-btn:active {
+  opacity: 0.88;
+}
+
+.category-picker-grid.full-grid {
+  max-height: 64vh;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}

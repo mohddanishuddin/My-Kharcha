@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v13';
+  const APP_VERSION = 'v14';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -478,11 +478,19 @@ function runMonthlyBackup() {
     customStart: '',
     customEnd: '',
     view: 'chart',
+    listMode: localStorage.getItem('mkh_list_mode') === 'category' ? 'category' : 'date',
     sortDesc: true,
     searchQuery: '',
     categoryFilter: null,
     collapsedDates: new Set(),
+    expandedCats: new Set(),
     editingTxId: null,
+    // Full-screen Entry Calculator state (v14)
+    entryType: 'expense',
+    entryAccount: 'upi_bank',
+    entryDate: '',
+    entryCategory: null,
+    entryExpr: '0',
     // Sync queue (single-flight)
     syncInFlight: false,
     syncQueued: false,
@@ -1268,7 +1276,96 @@ function runMonthlyBackup() {
     }
   }
 
+  const SORT_ICON_DATE = '<line x1="5" y1="4" x2="5" y2="20"/><polyline points="2 17 5 20 8 17"/><rect x="11" y="5" width="10" height="14" rx="2"/><line x1="11" y1="10" x2="21" y2="10"/><line x1="14" y1="3" x2="14" y2="6"/><line x1="18" y1="3" x2="18" y2="6"/>';
+  const SORT_ICON_CAT = '<line x1="5" y1="4" x2="5" y2="20"/><polyline points="2 17 5 20 8 17"/><path d="M21 13.5l-5.2 5.2a1.6 1.6 0 0 1-2.2 0l-4.2-4.2V8.5h6l5.6 5.6z"/><circle cx="12.5" cy="11.5" r=".9"/>';
+
+  function buildCategoryWiseListMarkup(items) {
+    if (items.length === 0) {
+      return `
+        <div class="empty-state">
+          No transactions found for this period.<br/>
+          Tap <strong>+</strong> or <strong>−</strong> below to add one.
+        </div>
+      `;
+    }
+
+    // Group non-transfer transactions by (type + category)
+    const map = {};
+    for (const tx of items) {
+      if (tx.type === 'transfer') continue;
+      const key = `${tx.type}::${tx.category}`;
+      if (!map[key]) {
+        map[key] = { key, type: tx.type, category: tx.category, total: 0, items: [] };
+      }
+      map[key].total += Number(tx.amount) || 0;
+      map[key].items.push(tx);
+    }
+
+    const groups = Object.values(map);
+    if (groups.length === 0) {
+      return `<div class="empty-state">No income or expense entries for this period.</div>`;
+    }
+
+    // Sort: Income categories first (highest -> lowest), then Expense categories (highest -> lowest)
+    const incomeGroups = groups.filter((g) => g.type === 'income').sort((a, b) => b.total - a.total);
+    const expenseGroups = groups.filter((g) => g.type !== 'income').sort((a, b) => b.total - a.total);
+    const ordered = [...incomeGroups, ...expenseGroups];
+
+    return ordered.map((g) => {
+      const cat = getCategory(g.type, g.category);
+      const isExpanded = state.expandedCats.has(g.key);
+      const sortedItems = g.items.slice().sort((a, b) => {
+        if (b.date !== a.date) return b.date.localeCompare(a.date);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      const rowsHtml = sortedItems.map((tx) => {
+        const accTag = state.account === 'all' ? `<div class="tx-account-tag">${ACCOUNT_LABELS[tx.account] || ''}</div>` : '';
+        const amtPrefix = tx.type === 'income' ? '+' : '';
+        return `
+          <button type="button" class="tx-item" data-id="${tx.id}">
+            <div class="tx-item-left">
+              <span class="tx-dot" style="background-color:${cat.color}"></span>
+              <div class="tx-info">
+                <div class="tx-cat">${formatReadableDate(tx.date, true)}</div>
+                ${tx.note ? `<div class="tx-note">${escapeHTML(tx.note)}</div>` : ''}
+              </div>
+            </div>
+            <div class="tx-amount-col">
+              <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
+              ${accTag}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="date-group ${isExpanded ? '' : 'collapsed'}" data-cat-group="${escapeHTML(g.key)}">
+          <button type="button" class="cat-group-header" data-toggle-cat="${escapeHTML(g.key)}">
+            <div class="cat-group-left">
+              <svg class="chevron cat-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+              <span class="cat-group-icon">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="${cat.color}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+                  ${cat.svg}
+                </svg>
+              </span>
+              <span class="cat-group-name">${escapeHTML(cat.name)}</span>
+              <span class="count-badge">${g.items.length}</span>
+            </div>
+            <span class="cat-group-total ${g.type}">${formatINR(g.total)}</span>
+          </button>
+          <div class="date-group-items">${rowsHtml}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
   function buildTransactionListMarkup(items) {
+    if (state.listMode === 'category') {
+      return buildCategoryWiseListMarkup(items);
+    }
     if (items.length === 0) {
       return `
         <div class="empty-state">
@@ -1348,6 +1445,11 @@ function runMonthlyBackup() {
     const container = $('transaction-groups');
     container.innerHTML = buildTransactionListMarkup(items);
 
+    const sortSvg = $('sort-toggle-svg');
+    if (sortSvg) {
+      sortSvg.innerHTML = state.listMode === 'category' ? SORT_ICON_CAT : SORT_ICON_DATE;
+    }
+
     // Pre-render prev & next period slides for smooth 60fps swipe in List View!
     const canSwipe = ['day', 'week', 'month', 'year', 'date'].includes(state.periodType);
     const allowNext = canShiftForward();
@@ -1368,6 +1470,15 @@ function runMonthlyBackup() {
         const d = btn.getAttribute('data-toggle-date');
         if (state.collapsedDates.has(d)) state.collapsedDates.delete(d);
         else state.collapsedDates.add(d);
+        btn.parentElement.classList.toggle('collapsed');
+      });
+    });
+
+    container.querySelectorAll('[data-toggle-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-toggle-cat');
+        if (state.expandedCats.has(k)) state.expandedCats.delete(k);
+        else state.expandedCats.add(k);
         btn.parentElement.classList.toggle('collapsed');
       });
     });
@@ -1542,84 +1653,298 @@ function runMonthlyBackup() {
     });
   }
 
-  // -------------------- Modals: Add / Edit Transaction --------------------
-  function buildCategoryPicker(type, selectedId) {
-    const grid = $('tx-category-grid');
-    const list = (type === 'income' ? getIncomeCategories() : getExpenseCategories()).map((c) => {
+  // -------------------- Safe Arithmetic Evaluator (ZERO eval / Function) --------------------
+  function safeEvaluateExpression(raw) {
+    const cleaned = String(raw || '')
+      .replace(/×/g, '*')
+      .replace(/÷/g, '/')
+      .replace(/−/g, '-')
+      .replace(/[^0-9+\-*/.]/g, '');
+    if (!cleaned) return 0;
+
+    // Trim any trailing operators/dot so "120+" evaluates safely as 120
+    const trimmed = cleaned.replace(/[+\-*/.]+$/, '');
+    if (!trimmed) return 0;
+
+    // Tokenize numbers and binary operators
+    const tokens = [];
+    let i = 0;
+    while (i < trimmed.length) {
+      const ch = trimmed[i];
+      if ((ch === '+' || ch === '-') && (tokens.length === 0 || typeof tokens[tokens.length - 1] === 'string')) {
+        // Unary sign
+        let numStr = ch;
+        i++;
+        while (i < trimmed.length && /[0-9.]/.test(trimmed[i])) {
+          numStr += trimmed[i++];
+        }
+        const n = parseFloat(numStr);
+        tokens.push(Number.isFinite(n) ? n : 0);
+      } else if (/[0-9.]/.test(ch)) {
+        let numStr = '';
+        let dotSeen = false;
+        while (i < trimmed.length && /[0-9.]/.test(trimmed[i])) {
+          if (trimmed[i] === '.') {
+            if (dotSeen) { i++; continue; }
+            dotSeen = true;
+          }
+          numStr += trimmed[i++];
+        }
+        const n = parseFloat(numStr);
+        tokens.push(Number.isFinite(n) ? n : 0);
+      } else if ('+-*/'.includes(ch)) {
+        tokens.push(ch);
+        i++;
+      } else {
+        i++;
+      }
+    }
+
+    if (tokens.length === 0) return 0;
+    if (typeof tokens[tokens.length - 1] === 'string') tokens.pop();
+
+    // Pass 1: handle * and /
+    const pass1 = [tokens[0]];
+    for (let j = 1; j < tokens.length; j += 2) {
+      const op = tokens[j];
+      const rhs = Number(tokens[j + 1]) || 0;
+      if (op === '*' || op === '/') {
+        const lhs = Number(pass1.pop()) || 0;
+        if (op === '*') pass1.push(lhs * rhs);
+        else pass1.push(rhs === 0 ? 0 : lhs / rhs);
+      } else {
+        pass1.push(op, rhs);
+      }
+    }
+
+    // Pass 2: handle + and -
+    let result = Number(pass1[0]) || 0;
+    for (let j = 1; j < pass1.length; j += 2) {
+      const op = pass1[j];
+      const rhs = Number(pass1[j + 1]) || 0;
+      result = op === '+' ? result + rhs : result - rhs;
+    }
+
+    if (!Number.isFinite(result)) return 0;
+    return Math.round(result * 100) / 100;
+  }
+
+  function formatExpressionForDisplay(expr) {
+    return String(expr || '0')
+      .replace(/\*/g, '×')
+      .replace(/\//g, '÷')
+      .replace(/-/g, '−');
+  }
+
+  function formatFullEntryDate(isoStr) {
+    if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return isoStr || '';
+    const d = parseISODate(isoStr);
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    return `${days[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
+  }
+
+  // -------------------- Full-Screen Dark Entry & Calculator Screen (v14) --------------------
+  function updateEntryUI() {
+    const isEdit = !!state.editingTxId;
+    const isIncome = state.entryType === 'income';
+    $('entry-page-title').textContent = isEdit
+      ? (isIncome ? 'Edit income' : 'Edit expense')
+      : (isIncome ? 'New income' : 'New expense');
+
+    $('btn-entry-delete').classList.toggle('hidden', !isEdit);
+    $('entry-amount-bar').classList.toggle('income', isIncome);
+    $('entry-amount-bar').classList.toggle('expense', !isIncome);
+    $('entry-account-code').textContent = state.entryAccount === 'cash' ? 'CASH' : 'UPI';
+    $('entry-date-input').value = state.entryDate;
+    $('entry-date-label').textContent = formatFullEntryDate(state.entryDate);
+    $('entry-amount-display').textContent = formatExpressionForDisplay(state.entryExpr);
+
+    const notice = $('entry-future-warning');
+    if (notice) {
+      const isFuture = state.entryDate && state.entryDate > getTodayISO();
+      notice.classList.toggle('hidden', !(isFuture && !state.settings.futureRecords));
+    }
+
+    const catBtn = $('btn-entry-change-cat');
+    const primaryBtn = $('btn-entry-primary-action');
+    if (state.entryCategory) {
+      const cat = getCategory(state.entryType, state.entryCategory);
+      $('entry-selected-cat-icon').innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="${cat.color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">${cat.svg}</svg>`;
+      $('entry-selected-cat-name').textContent = cat.name;
+      catBtn.classList.remove('hidden');
+      primaryBtn.textContent = 'SAVE';
+      primaryBtn.classList.add('save-mode');
+    } else {
+      catBtn.classList.add('hidden');
+      primaryBtn.textContent = 'CHOOSE CATEGORY';
+      primaryBtn.classList.remove('save-mode');
+    }
+  }
+
+  function showEntryNumpad() {
+    $('entry-numpad-wrap').classList.remove('collapsed');
+  }
+
+  function hideEntryNumpad() {
+    $('entry-numpad-wrap').classList.add('collapsed');
+  }
+
+  function buildCategoryPickerSheet(onSelect) {
+    const grid = $('entry-category-grid');
+    const list = (state.entryType === 'income' ? getIncomeCategories() : getExpenseCategories()).map((c) => {
       const smartSvg = SMART_ICON_MAP[c.name.trim().toLowerCase()];
       return smartSvg ? { ...c, svg: smartSvg } : c;
     });
-    const defaultId = selectedId && list.some((c) => c.id === selectedId) ? selectedId : (list[0] && list[0].id);
+    $('cat-picker-title').textContent = state.entryType === 'income' ? 'Choose Income Category' : 'Choose Expense Category';
 
     grid.innerHTML = list.map((c) => `
-      <button type="button" class="cat-pick-btn ${c.id === defaultId ? 'selected' : ''}" data-cat-id="${c.id}">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${c.color}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+      <button type="button" class="cat-pick-btn ${c.id === state.entryCategory ? 'selected' : ''}" data-cat-id="${c.id}">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="${c.color}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
           ${c.svg}
         </svg>
         <span>${escapeHTML(c.name)}</span>
       </button>
     `).join('');
 
-    grid.dataset.selected = defaultId;
     grid.querySelectorAll('.cat-pick-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        grid.querySelectorAll('.cat-pick-btn').forEach((b) => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        grid.dataset.selected = btn.getAttribute('data-cat-id');
+        const picked = btn.getAttribute('data-cat-id');
+        $('cat-picker-backdrop').classList.add('hidden');
+        popUiState('cat-picker', () => onSelect(picked));
       });
     });
   }
 
-  function updateTxTypeUI(type, selectedCatId) {
-    $('tx-type').value = type;
-    document.querySelectorAll('.type-pill').forEach((p) => {
-      p.classList.toggle('active', p.getAttribute('data-type') === type);
+  function openCategoryPickerSheet(saveImmediately) {
+    buildCategoryPickerSheet(async (catId) => {
+      state.entryCategory = catId;
+      updateEntryUI();
+      if (saveImmediately) {
+        await saveCurrentEntry();
+      }
     });
-    buildCategoryPicker(type, selectedCatId);
+    $('cat-picker-backdrop').classList.remove('hidden');
+    pushUiState('cat-picker');
   }
 
-  function updateFutureWarning() {
-    const notice = $('future-warning-notice');
-    if (!notice) return;
-    const picked = $('tx-date').value;
-    const isFuture = picked && picked > getTodayISO();
-    notice.classList.toggle('hidden', !(isFuture && !state.settings.futureRecords));
+  function handleCalcKey(key) {
+    let expr = state.entryExpr || '0';
+    if (key === '=') {
+      const val = safeEvaluateExpression(expr);
+      state.entryExpr = String(val);
+      updateEntryUI();
+      return;
+    }
+    if (key === 'backspace') {
+      if (expr.length <= 1) state.entryExpr = '0';
+      else state.entryExpr = expr.slice(0, -1);
+      updateEntryUI();
+      return;
+    }
+    if (key === 'clear') {
+      state.entryExpr = '0';
+      updateEntryUI();
+      return;
+    }
+    if ('+-*/'.includes(key)) {
+      if (/[+\-*/]$/.test(expr)) {
+        state.entryExpr = expr.slice(0, -1) + key;
+      } else {
+        state.entryExpr = expr + key;
+      }
+      updateEntryUI();
+      return;
+    }
+    if (key === '.') {
+      const parts = expr.split(/[+\-*/]/);
+      const currPart = parts[parts.length - 1];
+      if (currPart.includes('.')) return;
+      state.entryExpr = (currPart === '' ? expr + '0' : expr) + '.';
+      updateEntryUI();
+      return;
+    }
+    // Digit 0-9
+    if (expr === '0') state.entryExpr = key;
+    else if (expr.length < 24) state.entryExpr = expr + key;
+    updateEntryUI();
   }
 
   function openTransactionModal(type = 'expense', categoryId = null) {
     state.editingTxId = null;
-    $('tx-id').value = '';
-    $('tx-modal-title').textContent = type === 'income' ? 'New Income' : 'New Expense';
-    $('tx-amount').value = '';
-    $('tx-note').value = '';
-    $('tx-date').value = formatDateISO(new Date());
-    $('tx-account').value = state.account === 'all' ? 'upi_bank' : state.account;
-    $('btn-delete-tx').classList.add('hidden');
-    updateTxTypeUI(type, categoryId);
-    updateFutureWarning();
-    $('tx-modal-backdrop').classList.remove('hidden');
-    pushUiState('tx-modal');
-    setTimeout(() => $('tx-amount').focus(), 80);
+    state.entryType = type;
+    state.entryAccount = state.account === 'all' ? 'upi_bank' : state.account;
+    state.entryDate = getTodayISO();
+    state.entryCategory = categoryId || null;
+    state.entryExpr = '0';
+    $('entry-note-input').value = '';
+    $('entry-note-input').blur();
+    showEntryNumpad();
+    updateEntryUI();
+    $('entry-screen').classList.add('active');
+    pushUiState('entry-screen');
   }
 
   function openEditTransactionModal(tx) {
     state.editingTxId = tx.id;
-    $('tx-id').value = tx.id;
-    $('tx-modal-title').textContent = 'Edit Transaction';
-    $('tx-amount').value = tx.amount;
-    $('tx-note').value = tx.note || '';
-    $('tx-date').value = tx.date;
-    $('tx-account').value = tx.account || 'upi_bank';
-    $('btn-delete-tx').classList.remove('hidden');
-    updateTxTypeUI(tx.type, tx.category);
-    updateFutureWarning();
-    $('tx-modal-backdrop').classList.remove('hidden');
-    pushUiState('tx-modal');
+    state.entryType = tx.type;
+    state.entryAccount = tx.account || 'upi_bank';
+    state.entryDate = tx.date;
+    state.entryCategory = tx.category;
+    state.entryExpr = String(tx.amount);
+    $('entry-note-input').value = tx.note || '';
+    $('entry-note-input').blur();
+    showEntryNumpad();
+    updateEntryUI();
+    $('entry-screen').classList.add('active');
+    pushUiState('entry-screen');
   }
 
   function closeTxModal() {
-    $('tx-modal-backdrop').classList.add('hidden');
-    popUiState('tx-modal');
+    $('entry-note-input').blur();
+    $('entry-screen').classList.remove('active');
+    popUiState('entry-screen');
+  }
+
+  async function saveCurrentEntry() {
+    const amount = safeEvaluateExpression(state.entryExpr);
+    state.entryExpr = String(amount);
+    if (!amount || amount <= 0) {
+      updateEntryUI();
+      showToast('Enter an amount greater than 0');
+      return;
+    }
+    if (!state.entryCategory) {
+      openCategoryPickerSheet(true);
+      return;
+    }
+
+    const note = $('entry-note-input').value.trim();
+    const tx = {
+      id: state.editingTxId || generateId(),
+      type: state.entryType,
+      category: state.entryCategory,
+      amount,
+      account: state.entryAccount,
+      date: state.entryDate,
+      note,
+      createdAt: state.editingTxId
+        ? ((state.transactions.find((t) => t.id === state.editingTxId) || {}).createdAt || Date.now())
+        : Date.now(),
+      deletedAt: null
+    };
+
+    await dbPut(STORE_TX, tx);
+    const isFutureHidden = tx.date > getTodayISO() && !state.settings.futureRecords;
+    if (state.editingTxId) {
+      state.transactions = state.transactions.map((t) => (t.id === tx.id ? tx : t));
+      showToast(isFutureHidden ? 'Updated (hidden until Future records is ON)' : 'Transaction updated');
+    } else {
+      state.transactions.push(tx);
+      showToast(isFutureHidden ? 'Saved future entry (hidden from current Balance)' : (tx.type === 'income' ? 'Income added' : 'Expense added'));
+    }
+    closeTxModal();
+    render();
+    queueSync();
   }
 
   // -------------------- Monefy Pro CSV Importer (supports ; and , delimiters) --------------------
@@ -2355,6 +2680,7 @@ function runMonthlyBackup() {
     }
     // Priority order: close topmost modal -> drawer -> settings -> list -> home
     const modals = [
+      'cat-picker-backdrop',
       'help-modal-backdrop',
       'passcode-modal-backdrop',
       'confirm-modal-backdrop',
@@ -2363,8 +2689,7 @@ function runMonthlyBackup() {
       'recycle-modal-backdrop',
       'csv-preview-backdrop',
       'date-modal-backdrop',
-      'transfer-modal-backdrop',
-      'tx-modal-backdrop'
+      'transfer-modal-backdrop'
     ];
     for (const id of modals) {
       const el = $(id);
@@ -2376,6 +2701,11 @@ function runMonthlyBackup() {
         }
         return;
       }
+    }
+    if ($('entry-screen').classList.contains('active')) {
+      $('entry-note-input').blur();
+      $('entry-screen').classList.remove('active');
+      return;
     }
     if ($('filter-drawer').classList.contains('open')) {
       closeDrawer();
@@ -2468,9 +2798,10 @@ function runMonthlyBackup() {
     $('btn-side-list-right').addEventListener('click', toggleView);
     $('btn-toggle-from-list').addEventListener('click', toggleView);
     $('btn-sort-toggle').addEventListener('click', () => {
-      state.sortDesc = !state.sortDesc;
+      state.listMode = state.listMode === 'date' ? 'category' : 'date';
+      localStorage.setItem('mkh_list_mode', state.listMode);
       render();
-      showToast(state.sortDesc ? 'Newest dates first' : 'Oldest dates first');
+      showToast(state.listMode === 'category' ? 'Category-wise (Highest → Lowest)' : 'Date-wise (Newest first)');
     });
 
     // Add buttons
@@ -2542,63 +2873,117 @@ function runMonthlyBackup() {
       render();
     });
 
-    // Transaction Modal
-    $('btn-close-tx-modal').addEventListener('click', closeTxModal);
-    $('tx-modal-backdrop').addEventListener('click', (e) => { if (e.target === $('tx-modal-backdrop')) closeTxModal(); });
-    document.querySelectorAll('.type-pill').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        const type = pill.getAttribute('data-type');
-        $('tx-modal-title').textContent = state.editingTxId ? 'Edit Transaction' : (type === 'income' ? 'New Income' : 'New Expense');
-        updateTxTypeUI(type, null);
-      });
-    });
-
-    $('tx-date').addEventListener('change', updateFutureWarning);
-
-    $('tx-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const amount = parseFloat($('tx-amount').value);
-      if (!amount || amount <= 0) {
-        showToast('Enter a valid amount');
-        return;
-      }
-      const type = $('tx-type').value;
-      const category = $('tx-category-grid').dataset.selected;
-      const account = $('tx-account').value;
-      const date = $('tx-date').value;
-      const note = $('tx-note').value.trim();
-
-      const tx = {
-        id: state.editingTxId || generateId(),
-        type,
-        category,
-        amount,
-        account,
-        date,
-        note,
-        createdAt: state.editingTxId ? ((state.transactions.find((t) => t.id === state.editingTxId) || {}).createdAt || Date.now()) : Date.now(),
-        deletedAt: null
-      };
-
-      await dbPut(STORE_TX, tx);
-      const isFutureHidden = date > getTodayISO() && !state.settings.futureRecords;
-      if (state.editingTxId) {
-        state.transactions = state.transactions.map((t) => (t.id === tx.id ? tx : t));
-        showToast(isFutureHidden ? 'Updated (hidden until Future records is ON)' : 'Transaction updated');
-      } else {
-        state.transactions.push(tx);
-        showToast(isFutureHidden ? 'Saved future entry (hidden from current Balance)' : (type === 'income' ? 'Income added' : 'Expense added'));
-      }
-      closeTxModal();
-      render();
-      queueSync();
-    });
-
-    $('btn-delete-tx').addEventListener('click', () => {
+    // Full-Screen Entry & Calculator Screen Events (v14)
+    $('btn-entry-back').addEventListener('click', closeTxModal);
+    $('btn-entry-delete').addEventListener('click', () => {
       if (!state.editingTxId) return;
       const id = state.editingTxId;
       closeTxModal();
       softDeleteTransaction(id);
+    });
+    $('btn-entry-switch-type').addEventListener('click', () => {
+      state.entryType = state.entryType === 'expense' ? 'income' : 'expense';
+      state.entryCategory = null;
+      updateEntryUI();
+      showToast(state.entryType === 'income' ? 'Switched to Income' : 'Switched to Expense');
+    });
+    $('btn-entry-account').addEventListener('click', () => {
+      state.entryAccount = state.entryAccount === 'cash' ? 'upi_bank' : 'cash';
+      updateEntryUI();
+      showToast(`Account: ${ACCOUNT_LABELS[state.entryAccount]}`);
+    });
+    $('entry-date-input').addEventListener('change', (e) => {
+      if (e.target.value) {
+        state.entryDate = e.target.value;
+        updateEntryUI();
+      }
+    });
+
+    // Backspace tap removes 1 char; long-press clears to 0
+    let bsTimer = null;
+    let bsCleared = false;
+    const bsBtn = $('btn-entry-backspace');
+    bsBtn.addEventListener('pointerdown', () => {
+      bsCleared = false;
+      bsTimer = setTimeout(() => {
+        bsCleared = true;
+        handleCalcKey('clear');
+      }, 500);
+    });
+    const endBs = () => { clearTimeout(bsTimer); };
+    bsBtn.addEventListener('pointerup', endBs);
+    bsBtn.addEventListener('pointerleave', endBs);
+    bsBtn.addEventListener('click', () => {
+      if (!bsCleared) handleCalcKey('backspace');
+    });
+
+    // 4x4 Calculator Numpad keys
+    document.querySelectorAll('#entry-calc-grid button').forEach((btn) => {
+      btn.addEventListener('click', () => handleCalcKey(btn.getAttribute('data-calc')));
+    });
+
+    // Strict No-Overlap Keyboard Rule: focusing Note collapses inbuilt numpad; tapping Amount restores it
+    const noteInp = $('entry-note-input');
+    noteInp.addEventListener('focus', hideEntryNumpad);
+    noteInp.addEventListener('blur', () => {
+      setTimeout(showEntryNumpad, 80);
+    });
+    noteInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        noteInp.blur();
+        showEntryNumpad();
+      }
+    });
+    $('entry-amount-display').addEventListener('click', () => {
+      noteInp.blur();
+      showEntryNumpad();
+    });
+
+    // Change Category chip & Primary Action (CHOOSE CATEGORY / SAVE)
+    $('btn-entry-change-cat').addEventListener('click', () => openCategoryPickerSheet(false));
+    $('btn-entry-primary-action').addEventListener('click', () => {
+      if (state.entryCategory) saveCurrentEntry();
+      else {
+        const amt = safeEvaluateExpression(state.entryExpr);
+        state.entryExpr = String(amt);
+        if (!amt || amt <= 0) {
+          updateEntryUI();
+          showToast('Enter an amount greater than 0');
+          return;
+        }
+        openCategoryPickerSheet(true);
+      }
+    });
+    $('btn-close-cat-picker').addEventListener('click', () => {
+      $('cat-picker-backdrop').classList.add('hidden');
+      popUiState('cat-picker');
+    });
+    $('cat-picker-backdrop').addEventListener('click', (e) => {
+      if (e.target === $('cat-picker-backdrop')) {
+        $('cat-picker-backdrop').classList.add('hidden');
+        popUiState('cat-picker');
+      }
+    });
+
+    // PC Physical Keyboard support for Calculator Entry screen
+    window.addEventListener('keydown', (e) => {
+      if (!$('entry-screen').classList.contains('active')) return;
+      if (!$('cat-picker-backdrop').classList.contains('hidden')) return;
+      if (document.activeElement === $('entry-note-input')) return;
+      if (/^[0-9]$/.test(e.key) || ['.', '+', '-', '*', '/'].includes(e.key)) {
+        e.preventDefault();
+        handleCalcKey(e.key);
+      } else if (e.key === 'Enter' || e.key === '=') {
+        e.preventDefault();
+        handleCalcKey('=');
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleCalcKey('backspace');
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeTxModal();
+      }
     });
 
     // Transfer Modal

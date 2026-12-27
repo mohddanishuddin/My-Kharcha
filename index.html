@@ -122,8 +122,8 @@
               </svg>
             </button>
             <button id="btn-balance-top" class="balance-btn compact">Balance ₹0</button>
-            <button id="btn-sort-toggle" class="list-icon-btn accent" title="Toggle sort order" aria-label="Sort by date">
-              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <button id="btn-sort-toggle" class="list-icon-btn accent" title="Switch Date / Category view" aria-label="Toggle Date or Category view">
+              <svg id="sort-toggle-svg" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="5" y1="4" x2="5" y2="20" />
                 <polyline points="2 17 5 20 8 17" />
                 <rect x="11" y="5" width="10" height="14" rx="2" />
@@ -186,7 +186,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v13</span>
+        <span class="version-badge-top">v14</span>
       </header>
 
       <div class="settings-body">
@@ -202,7 +202,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v13</span>
+            <span class="version-pill">v14</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -445,7 +445,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v13</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v14</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -495,61 +495,131 @@
       </div>
     </aside>
 
-    <!-- ==================== ADD / EDIT TRANSACTION MODAL ==================== -->
-    <div id="tx-modal-backdrop" class="modal-backdrop hidden">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title">
-        <div class="modal-header">
-          <h2 id="tx-modal-title">New Expense</h2>
-          <button id="btn-close-tx-modal" class="icon-btn small" aria-label="Close">&times;</button>
+    <!-- ==================== FULL-SCREEN NEW / EDIT EXPENSE & INCOME PAGE ==================== -->
+    <section id="entry-screen" class="screen entry-screen" aria-hidden="true">
+      <header class="topbar">
+        <button id="btn-entry-back" class="icon-btn" aria-label="Back">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+        </button>
+        <div class="brand-block">
+          <h1 id="entry-page-title" class="page-title">New expense</h1>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-entry-delete" class="icon-btn hidden" aria-label="Move to Recycle Bin" title="Move to Recycle Bin">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6M14 11v6" />
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+            </svg>
+          </button>
+          <button id="btn-entry-switch-type" class="icon-btn" aria-label="Switch Expense or Income" title="Switch Expense / Income">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="17 2 21 6 17 10" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <polyline points="7 22 3 18 7 14" />
+              <line x1="21" y1="18" x2="3" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="entry-top-content">
+        <!-- Date Header Strip (tappable native date input overlay) -->
+        <div class="entry-date-wrap">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <span id="entry-date-label">Sunday, 27 December</span>
+          <input id="entry-date-input" type="date" class="entry-date-native" aria-label="Choose date" />
         </div>
 
-        <form id="tx-form" class="modal-body">
-          <input type="hidden" id="tx-id" />
-          <input type="hidden" id="tx-type" value="expense" />
+        <!-- Prominent Amount Bar (Account selector left | expression display center | backspace right) -->
+        <div id="entry-amount-bar" class="entry-amount-bar expense">
+          <button id="btn-entry-account" type="button" class="entry-account-btn" title="Switch account">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="6" width="20" height="12" rx="2" />
+              <circle cx="12" cy="12" r="2.2" />
+            </svg>
+            <span id="entry-account-code">UPI</span>
+          </button>
 
-          <div class="type-toggle-row">
-            <button type="button" class="type-pill active expense" data-type="expense">Expense</button>
-            <button type="button" class="type-pill income" data-type="income">Income</button>
-          </div>
+          <div id="entry-amount-display" class="entry-amount-display" role="button" tabindex="0" aria-label="Amount expression">0</div>
 
-          <div class="amount-input-wrap">
-            <span class="rupee-prefix">₹</span>
-            <input id="tx-amount" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0" required />
-          </div>
+          <button id="btn-entry-backspace" type="button" class="entry-backspace-btn" aria-label="Backspace (hold to clear)" title="Backspace">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 5H8l-6 7 6 7h13a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" />
+              <line x1="18" y1="9" x2="12" y2="15" />
+              <line x1="12" y1="9" x2="18" y2="15" />
+            </svg>
+          </button>
+        </div>
 
-          <div class="form-row-grid">
-            <label class="form-field">
-              <span>Account</span>
-              <select id="tx-account">
-                <option value="upi_bank">UPI / Bank</option>
-                <option value="cash">Cash</option>
-              </select>
-            </label>
-            <label class="form-field">
-              <span>Date</span>
-              <input id="tx-date" type="date" required />
-            </label>
-          </div>
+        <div id="entry-future-warning" class="warning-callout hidden">
+          This date is in the future. Because <strong>Future recurring records</strong> is OFF, it won't show in your current Balance until enabled.
+        </div>
 
-          <div id="future-warning-notice" class="warning-callout hidden">
-            This date is in the future. Because <strong>Future recurring records</strong> is OFF, it won't appear in your current Balance until you enable that setting.
-          </div>
+        <!-- Clean Underlined Note Field (focusing hides inbuilt numpad -> zero overlap!) -->
+        <div class="entry-note-row">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--green)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+          </svg>
+          <input id="entry-note-input" type="text" maxlength="120" placeholder="Note" enterkeyhint="done" autocomplete="off" />
+        </div>
 
-          <div class="form-field">
-            <span>Category</span>
-            <div id="tx-category-grid" class="category-picker-grid"></div>
-          </div>
+        <!-- Selected Category Chip (shown when editing or pre-selected) -->
+        <button id="btn-entry-change-cat" type="button" class="entry-selected-cat hidden">
+          <span id="entry-selected-cat-icon" class="entry-cat-icon-wrap"></span>
+          <span id="entry-selected-cat-name">Category</span>
+          <span class="entry-cat-change-label">Change</span>
+        </button>
+      </div>
 
-          <label class="form-field">
-            <span>Note / Description</span>
-            <input id="tx-note" type="text" maxlength="120" placeholder="e.g., Milk monthly, Sagar Gaire..." />
-          </label>
+      <!-- Inbuilt Dark 4x4 Calculator Numpad (collapses when Note is focused) -->
+      <div id="entry-numpad-wrap" class="entry-numpad-wrap">
+        <div id="entry-calc-grid" class="entry-calc-grid">
+          <button type="button" data-calc="1">1</button>
+          <button type="button" data-calc="2">2</button>
+          <button type="button" data-calc="3">3</button>
+          <button type="button" data-calc="+" class="calc-op">+</button>
 
-          <div class="modal-actions">
-            <button type="button" id="btn-delete-tx" class="btn-danger hidden">Move to Bin</button>
-            <button type="submit" id="btn-save-tx" class="btn-primary">Save</button>
-          </div>
-        </form>
+          <button type="button" data-calc="4">4</button>
+          <button type="button" data-calc="5">5</button>
+          <button type="button" data-calc="6">6</button>
+          <button type="button" data-calc="-" class="calc-op">&minus;</button>
+
+          <button type="button" data-calc="7">7</button>
+          <button type="button" data-calc="8">8</button>
+          <button type="button" data-calc="9">9</button>
+          <button type="button" data-calc="*" class="calc-op">&times;</button>
+
+          <button type="button" data-calc=".">.</button>
+          <button type="button" data-calc="0">0</button>
+          <button type="button" data-calc="=" class="calc-eq">=</button>
+          <button type="button" data-calc="/" class="calc-op">&divide;</button>
+        </div>
+
+        <button type="button" id="btn-entry-primary-action" class="entry-primary-btn">CHOOSE CATEGORY</button>
+      </div>
+    </section>
+
+    <!-- ==================== DARK CATEGORY PICKER SHEET ==================== -->
+    <div id="cat-picker-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet tall-modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h2 id="cat-picker-title">Choose Category</h2>
+          <button id="btn-close-cat-picker" class="icon-btn small" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="entry-category-grid" class="category-picker-grid full-grid"></div>
+        </div>
       </div>
     </div>
 
