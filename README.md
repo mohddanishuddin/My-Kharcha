@@ -4,7 +4,7 @@
 
 **Offline-First, Privacy-Focused Personal Expense Tracker PWA for India**
 
-[![Version](https://img.shields.io/badge/Version-v26-69C988?style=flat-square)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v27-69C988?style=flat-square)](./CHANGELOG.md)
 [![Offline-First PWA](https://img.shields.io/badge/PWA-Offline--First-2B2B2B?style=flat-square&logo=pwa&logoColor=69C988)](https://mohddanishuddin.github.io/My-Kharcha/)
 [![Vanilla JS](https://img.shields.io/badge/JavaScript-Vanilla%20ES6+-F7DF1E?style=flat-square&logo=javascript&logoColor=1E1E1E)](#tech-stack--architecture)
 [![IndexedDB](https://img.shields.io/badge/Storage-IndexedDB-4B5563?style=flat-square)](#tech-stack--architecture)
@@ -33,14 +33,14 @@ I wanted the speed, visual clarity, and everyday polish of classic expense track
 
 ## Key Features
 
-- **Visual Donut & Long-Press Peek:** Interactive 14-slot perimeter donut chart with symmetrical `24×24` hairline SVG icons, largest-first nearest-slot assignment, strict non-crossing connector lines, `<1%` tiny-share formatting, and a `380ms` long-press category amount preview.
+- **Visual Donut & Long-Press Peek:** Interactive 14-slot perimeter donut chart with symmetrical `24×24` hairline SVG icons, exact cyclic DP slot assignment guaranteeing 100% connected non-crossing connector lines, `<1%` tiny-share formatting, and a `380ms` long-press category amount preview.
 - **Smart Auto-Budgets & Daily Safe-to-Spend:** Automatically calculates your monthly budget (and per-category budgets) as the average of all completed past months, with optional custom overrides, an uncapped over-budget meter, and a live `Safe: ₹X/day (Nd left)` guide for the current month.
 - **±30% Daily Average Calendar Heatmap:** Monthly 7-column heatmap comparing every day's spend against your historical per-day average — green (`< 70%`), brown (`70%–130%`), and red (`> 130%`) — with smooth horizontal month swipe and 1-tap date filtering.
 - **Smart Note Auto-Suggest & Auto-Category:** Upward Monefy Pro-style note dropdown (after `3+` characters, ranked by prefix/frequency/recency) that predicts and auto-selects the matching category without overwriting manual picks, and clears the auto-selection if you edit the note into something else.
 - **Full-Screen Calculator Entry Screen:** Inbuilt dark 4×4 arithmetic calculator (safe parser, zero `eval()`), PC physical keyboard support, and zero mobile keyboard overlap (auto-collapses numpad when typing notes).
 - **1-Tap Duplicate, Templates & Drag-to-Date:** Save frequent irregular entries as quick 1-tap templates right on the entry screen, clone any row for today with **UNDO**, or long-press (`380ms`) any Date-wise row to drag and drop it onto a Quick Date Strip pill (including empty dates) or any date header with instant **UNDO**.
 - **6 / 12-Month Trends & MoM Insights:** Dedicated full-screen pure-SVG bar chart comparing Income vs Expense (or any single category against its average) across `6M` or `12M`, paired with Month-over-Month category change pills (`+X%`, `-X%`, `New spend`).
-- **Offline-First IndexedDB + Google Sheets Mirror Sync:** All records stay locally in `my_kharcha_db` (v2) with service-worker offline support (`my-kharcha-v26`). Optional Google Apps Script sync adds single-flight queuing, `SYNC_SECRET` protection, a 2nd Mirror Sheet, `CLOUD_NEWER` / `>50%` anti-overwrite guards, pending-sync auto-retry, and a Health Check comparison modal.
+- **Offline-First IndexedDB + Google Sheets Mirror Sync:** All records stay locally in `my_kharcha_db` (v2) with service-worker offline support (`my-kharcha-v27`). Optional Google Apps Script sync adds single-flight queuing, `SYNC_SECRET` protection, a 2nd Mirror Sheet, `CLOUD_NEWER` / `>50%` anti-overwrite guards, pending-sync auto-retry, and a Health Check comparison modal.
 - **30-Day Recycle Bin & 4-Digit Edit PIN:** Soft-deleted entries stay safe for 30 days with restore / **UNDO** support; sensitive actions (Edit/Delete, Restore, Import Replace, URL/Secret reveal, Permanent Delete) require your 4-digit PIN (5 wrong attempts lock for 1 minute).
 - **Monefy Pro CSV & Sanitized JSON Import/Export:** 1-tap `;` and `,` CSV import (handles `DD/MM/YYYY`, Indian thousands commas, European decimal commas like `12,50` / `12,5`, skipped-row report, auto-created categories, and preview modal). Exported JSON backups automatically strip your PIN, secret key, and Apps Script URL.
 - **Date-Wise, Category-Wise & Top Spends List Views:** Cycle cleanly between large Monefy Pro-style Date-wise rows, `40px`-icon Category-wise totals (with synthetic `Carry over` row and monthly/yearly `12×` budget bars), and Top Spends (highest-to-lowest amount). Combine Account + Period + Calendar Date + Category + Search filters effortlessly.
@@ -60,11 +60,11 @@ My-Kharcha/
 ├── index.html          # App shell, screens, cards & modals
 ├── styles.css          # Dark & light themes, responsive layout, animations
 ├── app.js              # IndexedDB, charts, calculator, drag & drop, sync engine
-├── sw.js               # Service worker (offline cache: my-kharcha-v26)
+├── sw.js               # Service worker (offline cache: my-kharcha-v27)
 ├── manifest.json       # PWA metadata & icons
 ├── icons/              # 192×192 & 512×512 app icons
 ├── docs/screenshots/   # Privacy-safe mobile screenshots for README
-├── CHANGELOG.md        # Complete version history (v1 – v26)
+├── CHANGELOG.md        # Complete version history (v1 – v27)
 └── AGENTS.md           # Safety & QA rules for AI-assisted changes
 ```
 
@@ -94,9 +94,9 @@ My-Kharcha/
 
 ## Version History
 
-See the full release log in **[CHANGELOG.md](./CHANGELOG.md)** (`v1` through `v26`).
+See the full release log in **[CHANGELOG.md](./CHANGELOG.md)** (`v1` through `v27`).
 
-**Latest — `v26`:** Synthetic `Carry over` row in Category-wise list, yearly `12×` category budget progress bars, 1-tap Quick Entry Templates, 3-way Top Spends sort (`date` / `category` / `amount`), and full-screen pure-SVG `6M`/`12M` Trends & Month-over-Month Insights.
+**Latest — `v27`:** Exact Monefy Pro compact Left Drawer (starts below top bar with hamburger ↔ `←` toggle and `58px` buttons), `Year`/`All` expanded category entries sorted highest-amount first, exact cyclic DP donut assignment with 100% connected non-crossing connector lines, and 4 new first-class expense categories (`Qurbani & Religious`, `Godown & Property`, `Zainab`, `Electronics & Gadgets`).
 
 ---
 

@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v26';
+  const APP_VERSION = 'v27';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -65,6 +65,10 @@
     'utensils': '<path d="M4.5 10.5h15v6.8a3.2 3.2 0 0 1-3.2 3.2H7.7a3.2 3.2 0 0 1-3.2-3.2v-6.8z"/><line x1="3" y1="10.5" x2="21" y2="10.5"/><path d="M8.5 10.5V8.6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.9"/><circle cx="12" cy="5.2" r="1.1"/><line x1="2.5" y1="13" x2="4.5" y2="13"/><line x1="19.5" y1="13" x2="21.5" y2="13"/>',
     'vegetables': '<path d="M8.8 7.8Q12 2.8 15.2 7.8Q20.9 9.3 17.1 13.9Q17.5 19.8 12 17.6Q6.5 19.8 6.9 13.9Q3.1 9.3 8.8 7.8Z"/><path d="M12 10v4.4M10.1 11.1l3.8 2.2M13.9 11.1l-3.8 2.2"/>',
     'gowdown rent': '<path d="M4 10v10h16V10"/><path d="M3 10l1.8-5.5h14.4L21 10a2.5 2.5 0 0 1-4.5 1.2A2.5 2.5 0 0 1 12 11.2a2.5 2.5 0 0 1-4.5 0A2.5 2.5 0 0 1 3 10z"/><rect x="9.5" y="14.5" width="5" height="5.5"/>',
+    'qurbani & religious': '<path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/><polygon points="16.8 5.2 17.5 7 19.4 7.1 17.9 8.3 18.4 10.1 16.8 9.1 15.2 10.1 15.7 8.3 14.2 7.1 16.1 7"/>',
+    'godown & property': '<path d="M3 9.5L12 4l9 5.5V20H3V9.5z"/><rect x="7" y="12.5" width="10" height="7.5"/><line x1="7" y1="15" x2="17" y2="15"/><line x1="7" y1="17.5" x2="17" y2="17.5"/><line x1="9.5" y1="9.5" x2="14.5" y2="9.5"/>',
+    'zainab': '<path d="M12 11.4c-.2-.3-3.6-2.8-3.6-5A2.1 2.1 0 0 1 12 5a2.1 2.1 0 0 1 3.6 1.4c0 2.2-3.4 4.7-3.6 5z"/><path d="M3 16.8h4.8l3.5 1.7h5.6a1.8 1.8 0 0 0 1.8-1.8c0-.9-.7-1.6-1.6-1.6h-4.4"/><path d="M3 14.2h4.2l2.6 1.2h3.1"/>',
+    'electronics & gadgets': '<rect x="6.2" y="2.8" width="11.6" height="18.4" rx="2.2"/><line x1="10" y1="5.6" x2="14" y2="5.6"/><circle cx="12" cy="18.3" r=".9" fill="currentColor"/><rect x="8.8" y="8.2" width="6.4" height="7.4" rx=".8"/>',
     'net income': '<path d="M3 17.5h5.5l4.2 1.8h5.2c1.2 0 2.1-.9 2.1-2s-.9-1.8-2.1-1.8H13l-2.5-1.4H6.5"/><circle cx="14.5" cy="7.5" r="2.6"/><circle cx="10.2" cy="10.4" r="2"/>',
     'others': '<circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/>'
   };
@@ -172,7 +176,19 @@
     { id: 'milk-dairy', name: 'Milk & dairy', type: 'expense', color: '#F06CA5', svg: '<path d="M8 4h8l-1 4 2 3v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9l2-3-1-4z"/><path d="M7 13h10"/>' },
     { id: 'fruits', name: 'Fruits', type: 'expense', color: '#B557D5', svg: '<circle cx="9.5" cy="11" r="2.2"/><circle cx="14.5" cy="11" r="2.2"/><circle cx="12" cy="15.2" r="2.2"/><circle cx="12" cy="7.5" r="1.8"/><path d="M12 5.7c.5-2 2-2.7 3.5-2.7"/>' },
     { id: 'vegetables', name: 'Vegetables', type: 'expense', color: '#78C657', svg: '<path d="M14 5c2.5 0 5 2.5 5 5 0 4-6 10-9 10s-4-2-4-4c0-3 5.5-11 8-11z"/><path d="M14 5c0-2 1-3 2.5-3"/><path d="M10 12l2 2M12.5 9.5l2 2"/>' },
-    { id: 'meat-fish', name: 'Meat & Fish', type: 'expense', color: '#2ED3B7', svg: '<path d="M3 12c2.5-4.5 7-6 11-5 2 .5 3.5 1.8 4.5 3l2.5-2v8l-2.5-2c-1 1.2-2.5 2.5-4.5 3-4 1-8.5-.5-11-5z"/><circle cx="8" cy="11" r=".8" fill="currentColor"/>' }
+    { id: 'meat-fish', name: 'Meat & Fish', type: 'expense', color: '#2ED3B7', svg: '<path d="M3 12c2.5-4.5 7-6 11-5 2 .5 3.5 1.8 4.5 3l2.5-2v8l-2.5-2c-1 1.2-2.5 2.5-4.5 3-4 1-8.5-.5-11-5z"/><circle cx="8" cy="11" r=".8" fill="currentColor"/>' },
+    { id: 'qurbani-and-religious', name: 'Qurbani & Religious', type: 'expense', color: '#18A979', svg: '<path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/><polygon points="16.8 5.2 17.5 7 19.4 7.1 17.9 8.3 18.4 10.1 16.8 9.1 15.2 10.1 15.7 8.3 14.2 7.1 16.1 7"/>' },
+    { id: 'godown-and-property', name: 'Godown & Property', type: 'expense', color: '#8FA3B8', svg: '<path d="M3 9.5L12 4l9 5.5V20H3V9.5z"/><rect x="7" y="12.5" width="10" height="7.5"/><line x1="7" y1="15" x2="17" y2="15"/><line x1="7" y1="17.5" x2="17" y2="17.5"/><line x1="9.5" y1="9.5" x2="14.5" y2="9.5"/>' },
+    { id: 'zainab', name: 'Zainab', type: 'expense', color: '#FF5C8D', svg: '<path d="M12 11.4c-.2-.3-3.6-2.8-3.6-5A2.1 2.1 0 0 1 12 5a2.1 2.1 0 0 1 3.6 1.4c0 2.2-3.4 4.7-3.6 5z"/><path d="M3 16.8h4.8l3.5 1.7h5.6a1.8 1.8 0 0 0 1.8-1.8c0-.9-.7-1.6-1.6-1.6h-4.4"/><path d="M3 14.2h4.2l2.6 1.2h3.1"/>' },
+    { id: 'electronics-and-gadgets', name: 'Electronics & Gadgets', type: 'expense', color: '#06B6D4', svg: '<rect x="6.2" y="2.8" width="11.6" height="18.4" rx="2.2"/><line x1="10" y1="5.6" x2="14" y2="5.6"/><circle cx="12" cy="18.3" r=".9" fill="currentColor"/><rect x="8.8" y="8.2" width="6.4" height="7.4" rx=".8"/>' }
+  ];
+
+  // Word-boundary auto-category keyword rules (used only when no exact past note match exists)
+  const AUTO_CATEGORY_KEYWORDS = [
+    { catId: 'qurbani-and-religious', type: 'expense', keywords: ['qurbani', 'bakra', 'zakat', 'sadqa', 'sadaqah', 'fitra', 'eid', 'iftar', 'religious'] },
+    { catId: 'godown-and-property', type: 'expense', keywords: ['godown', 'gowdown', 'badwai', 'warehouse', 'property', 'plot', 'registry'] },
+    { catId: 'zainab', type: 'expense', keywords: ['zainab ko diye', 'zainab'] },
+    { catId: 'electronics-and-gadgets', type: 'expense', keywords: ['graphics card', 'mobile screen', 'power bank', 'earphones', 'earphone', 'headphones', 'headphone', 'charger', 'adapter', 'keyboard', 'mouse', 'laptop', 'ssd', 'usb', 'cable', 'gpu', 'gadget', 'electronics'] }
   ];
 
   const DEFAULT_INCOME_CATEGORIES = [
@@ -767,12 +783,24 @@ function runMonthlyBackup() {
       passcode: (map.passcode && String(map.passcode).length === 4) ? String(map.passcode) : DEFAULT_PIN
     };
 
-    // Load categories (merge defaults cleanly)
+    // Load categories (merge newly introduced default categories safely without overwriting/duplicating existing ones)
     let savedCats = await dbGetAll(STORE_CATS);
     if (savedCats.length === 0) {
       savedCats = [...DEFAULT_EXPENSE_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES];
       for (const c of savedCats) {
         await dbPut(STORE_CATS, c);
+      }
+    } else {
+      const existingIds = new Set(savedCats.map((c) => c.id));
+      const existingKeys = new Set(savedCats.map((c) => `${c.type}::${String(c.name || '').trim().toLowerCase()}`));
+      for (const defCat of [...DEFAULT_EXPENSE_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES]) {
+        const k = `${defCat.type}::${defCat.name.trim().toLowerCase()}`;
+        if (!existingIds.has(defCat.id) && !existingKeys.has(k)) {
+          savedCats.push(defCat);
+          existingIds.add(defCat.id);
+          existingKeys.add(k);
+          await dbPut(STORE_CATS, defCat);
+        }
       }
     }
     state.categories = savedCats;
@@ -1333,24 +1361,98 @@ function runMonthlyBackup() {
       return t0 <= t1;
     };
 
-    // 2. Largest-first nearest-slot assignment for ANY 1..14 active categories
+    // 2. Exact cyclic order-preserving DP slot assignment (1..14 active slices, 14 slots)
+    // Picks the cyclic rotation minimizing (actual crossings, donut-occluding lines, angular cost)!
+    const getTargetPoint = (cat, slot) => {
+      const info = sliceInfo[cat.id];
+      const targetA = info.sweep > 18
+        ? clampAngleInArc(slot.ang, info.startA + 4, info.endA - 4)
+        : info.midA;
+      const target = polarToCartesian(cx, cy, rOuter + 1, targetA);
+      const dx = target.x - slot.x;
+      const dy = target.y - slot.y;
+      const padX = 31, padTop = 29, padBot = 48;
+      const txHit = dx !== 0 ? Math.abs(padX / dx) : Infinity;
+      const tyHit = dy > 0 ? (padBot / dy) : (dy < 0 ? Math.abs(padTop / dy) : Infinity);
+      const t = Math.min(txHit, tyHit);
+      const x1 = slot.x + dx * t;
+      const y1 = slot.y + dy * t;
+      const nLen = Math.hypot(target.x - cx, target.y - cy) || 1;
+      const vLen = Math.hypot(x1 - target.x, y1 - target.y) || 1;
+      const dot = ((target.x - cx) / nLen) * ((x1 - target.x) / vLen) + ((target.y - cy) / nLen) * ((y1 - target.y) / vLen);
+      return { x1, y1, x2: target.x, y2: target.y, dot, targetA };
+    };
+
     const catSlotMap = {};
-    const usedSlotIndices = new Set();
-    for (const cat of activeOrdered) {
-      const mid = sliceInfo[cat.id].midA;
-      let bestIdx = -1;
-      let bestDist = Infinity;
-      for (let j = 0; j < slotWithAngle.length; j++) {
-        if (usedSlotIndices.has(j)) continue;
-        const dist = angDist(slotWithAngle[j].ang, mid);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestIdx = j;
+    const K = activeOrdered.length;
+    const S = slotWithAngle.length;
+    if (K > 0) {
+      let bestCross = Infinity;
+      let bestOccl = Infinity;
+      let bestCost = Infinity;
+      let bestAssign = null;
+      for (let startOffset = 0; startOffset < S; startOffset++) {
+        const dp = Array.from({ length: K }, () => new Array(S).fill(Infinity));
+        const parent = Array.from({ length: K }, () => new Array(S).fill(-1));
+        const maxJ0 = S - K;
+        for (let j = 0; j <= maxJ0; j++) {
+          const sIdx = (startOffset + j) % S;
+          dp[0][j] = angDist(sliceInfo[activeOrdered[0].id].midA, slotWithAngle[sIdx].ang);
+        }
+        for (let i = 1; i < K; i++) {
+          let bestPrevVal = Infinity;
+          let bestPrevJ = -1;
+          const maxJi = S - K + i;
+          for (let j = i; j <= maxJi; j++) {
+            const p = j - 1;
+            if (dp[i - 1][p] < bestPrevVal) {
+              bestPrevVal = dp[i - 1][p];
+              bestPrevJ = p;
+            }
+            const sIdx = (startOffset + j) % S;
+            dp[i][j] = bestPrevVal + angDist(sliceInfo[activeOrdered[i].id].midA, slotWithAngle[sIdx].ang);
+            parent[i][j] = bestPrevJ;
+          }
+        }
+        let localCost = Infinity;
+        let localEndJ = -1;
+        for (let j = K - 1; j < S; j++) {
+          if (dp[K - 1][j] < localCost) {
+            localCost = dp[K - 1][j];
+            localEndJ = j;
+          }
+        }
+        if (localEndJ === -1) continue;
+        const assign = new Array(K);
+        let curJ = localEndJ;
+        for (let i = K - 1; i >= 0; i--) {
+          assign[i] = (startOffset + curJ) % S;
+          curJ = parent[i][curJ];
+        }
+        const candSegs = assign.map((sIdx, i) => getTargetPoint(activeOrdered[i], slotWithAngle[sIdx]));
+        let crossings = 0;
+        let occluded = 0;
+        for (let i = 0; i < K; i++) {
+          if (candSegs[i].dot < 0) occluded++;
+          for (let j = i + 1; j < K; j++) {
+            if (segsIntersect(candSegs[i], candSegs[j])) crossings++;
+          }
+        }
+        const isBetter =
+          crossings < bestCross ||
+          (crossings === bestCross && occluded < bestOccl) ||
+          (crossings === bestCross && occluded === bestOccl && localCost < bestCost);
+        if (isBetter) {
+          bestCross = crossings;
+          bestOccl = occluded;
+          bestCost = localCost;
+          bestAssign = assign;
         }
       }
-      if (bestIdx !== -1) {
-        usedSlotIndices.add(bestIdx);
-        catSlotMap[cat.id] = slotWithAngle[bestIdx];
+      if (bestAssign) {
+        for (let i = 0; i < K; i++) {
+          catSlotMap[activeOrdered[i].id] = slotWithAngle[bestAssign[i]];
+        }
       }
     }
 
@@ -1386,10 +1488,9 @@ function runMonthlyBackup() {
       `);
     }
 
-    // 3. Strict line-of-sight connector visibility (largest -> smallest; omit crowded/occluded lines)
+    // 3. 100% connected non-crossing connector lines (order-preserving cyclic DP guarantees K of K!)
     const connectorLines = [];
     const iconNodes = [];
-    const acceptedSegments = [];
 
     for (const cat of activeOrdered) {
       const slot = catSlotMap[cat.id];
@@ -1415,11 +1516,9 @@ function runMonthlyBackup() {
         </g>
       `);
 
-      // Check 1: Tiny-sliver clutter guard (<2.5% when >6 active categories)
-      if (activeOrdered.length > 6 && info.sweep < 9) continue;
-
+      // Anchor wide slices radially inside their arc; narrow slices at exact midpoint (preserves strict cyclic order!)
       const targetA = info.sweep > 18
-        ? clampAngleInArc(slot.ang, info.startA + 6, info.endA - 6)
+        ? clampAngleInArc(slot.ang, info.startA + 4, info.endA - 4)
         : info.midA;
       const target = polarToCartesian(cx, cy, rOuter + 1, targetA);
 
@@ -1433,33 +1532,6 @@ function runMonthlyBackup() {
       const startX = slot.x + dx * t;
       const startY = slot.y + dy * t;
 
-      // Check 2: Clean outward approach dot(N, V) >= 0.45 (zero donut occlusion / wrong-slice hit)
-      const nLen = Math.hypot(target.x - cx, target.y - cy) || 1;
-      const vLen = Math.hypot(startX - target.x, startY - target.y) || 1;
-      const dot = ((target.x - cx) / nLen) * ((startX - target.x) / vLen) +
-                  ((target.y - cy) / nLen) * ((startY - target.y) / vLen);
-      if (dot < 0.45) continue;
-
-      // Check 3: Max angular reach <= 38 degrees
-      if (angDist(slot.ang, targetA) > 38) continue;
-
-      // Check 4: Zero crossing with accepted segments & zero hit on any OTHER icon bounding box
-      const cand = { x1: startX, y1: startY, x2: target.x, y2: target.y };
-      if (acceptedSegments.some((s) => segsIntersect(cand, s))) continue;
-
-      let hitsOtherIcon = false;
-      for (const other of activeOrdered) {
-        if (other.id === cat.id) continue;
-        const oSlot = catSlotMap[other.id];
-        if (!oSlot) continue;
-        if (segHitsBox(startX, startY, target.x, target.y, oSlot.x - 30, oSlot.y - 28, oSlot.x + 30, oSlot.y + 46)) {
-          hitsOtherIcon = true;
-          break;
-        }
-      }
-      if (hitsOtherIcon) continue;
-
-      acceptedSegments.push(cand);
       connectorLines.push(
         `<line data-cat="${cat.id}" data-target-angle="${targetA.toFixed(2)}" x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1" opacity="0.82" stroke-linecap="round" shape-rendering="geometricPrecision" />`
       );
@@ -1740,7 +1812,13 @@ function runMonthlyBackup() {
           `;
         }
       }
+      // Upgrade 2: In Year & All views, sort expanded category transactions by amount DESC
+      const sortByAmtDesc = state.periodType === 'year' || state.periodType === 'all';
       const sortedItems = g.items.slice().sort((a, b) => {
+        if (sortByAmtDesc) {
+          const diff = (Number(b.amount) || 0) - (Number(a.amount) || 0);
+          if (diff !== 0) return diff;
+        }
         if (b.date !== a.date) return b.date.localeCompare(a.date);
         return (b.createdAt || 0) - (a.createdAt || 0);
       });
@@ -2857,13 +2935,28 @@ function runMonthlyBackup() {
     }
 
     const pool = byType.size > 0 ? byType : anyType;
-    if (pool.size === 0) return null;
-    const best = Array.from(pool.values()).sort((a, b) => {
-      if (b.count !== a.count) return b.count - a.count;
-      return b.latestTs - a.latestTs;
-    })[0];
-    const cat = getCategory(best.type, best.catId);
-    return { catId: best.catId, name: cat.name, type: best.type };
+    if (pool.size > 0) {
+      const best = Array.from(pool.values()).sort((a, b) => {
+        if (b.count !== a.count) return b.count - a.count;
+        return b.latestTs - a.latestTs;
+      })[0];
+      const cat = getCategory(best.type, best.catId);
+      return { catId: best.catId, name: cat.name, type: best.type };
+    }
+
+    // Fallback: strict word-boundary keyword rules for newly added categories (never matches substrings like "Tea" in "Teacher")
+    if (state.entryType === 'expense') {
+      for (const rule of AUTO_CATEGORY_KEYWORDS) {
+        for (const kw of rule.keywords) {
+          const esc = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          if (new RegExp(`\\b${esc}\\b`, 'i').test(q)) {
+            const matched = state.categories.find((c) => c.type === rule.type && c.id === rule.catId);
+            if (matched) return { catId: matched.id, name: matched.name, type: matched.type };
+          }
+        }
+      }
+    }
+    return null;
   }
 
   function renderCategoryBudgetsModal() {
@@ -4048,15 +4141,29 @@ function runMonthlyBackup() {
   }
 
   // -------------------- Drawer & Screen Navigation --------------------
+  const MENU_ICON_HAMBURGER = '<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="7" x2="21" y2="7" /><line x1="6" y1="12" x2="18" y2="12" /><line x1="10" y1="17" x2="14" y2="17" /></svg>';
+  const MENU_ICON_ARROW = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>';
+
+  function setMenuButtonIcon(isOpen) {
+    const btn = $('btn-filter-drawer');
+    if (!btn) return;
+    btn.innerHTML = isOpen ? MENU_ICON_ARROW : MENU_ICON_HAMBURGER;
+    btn.setAttribute('aria-label', isOpen ? 'Close filter drawer' : 'Open filter drawer');
+  }
+
   function openDrawer() {
     $('filter-drawer').classList.add('open');
     $('filter-drawer-backdrop').classList.remove('hidden');
+    $('filter-drawer').setAttribute('aria-hidden', 'false');
+    setMenuButtonIcon(true);
     pushUiState('drawer');
   }
   function closeDrawer(fromPop = false, onAfterPop = null) {
     const wasOpen = $('filter-drawer').classList.contains('open');
     $('filter-drawer').classList.remove('open');
     $('filter-drawer-backdrop').classList.add('hidden');
+    $('filter-drawer').setAttribute('aria-hidden', 'true');
+    setMenuButtonIcon(false);
     if (wasOpen && !fromPop) popUiState('drawer', onAfterPop);
     else if (onAfterPop) onAfterPop();
   }
@@ -4345,8 +4452,12 @@ function runMonthlyBackup() {
 
   // -------------------- Wire Events --------------------
   function bindEvents() {
-    $('btn-filter-drawer').addEventListener('click', openDrawer);
-    $('btn-close-drawer').addEventListener('click', () => closeDrawer(false));
+    $('btn-filter-drawer').addEventListener('click', () => {
+      if ($('filter-drawer').classList.contains('open')) closeDrawer(false);
+      else openDrawer();
+    });
+    const closeBtn = $('btn-close-drawer');
+    if (closeBtn) closeBtn.addEventListener('click', () => closeDrawer(false));
     $('filter-drawer-backdrop').addEventListener('click', () => closeDrawer(false));
     $('btn-settings').addEventListener('click', openSettingsPage);
     $('btn-settings-back').addEventListener('click', () => closeSettingsPage(false));

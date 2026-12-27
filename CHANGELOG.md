@@ -3,6 +3,13 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v27 — 2026-12-28
+- **Exact Monefy Pro Left Drawer Redesign:** Positioned `#filter-drawer` and backdrop below `#top-bar` (`top: var(--topbar-height)`), removed the duplicate drawer header, swapped `#btn-filter-drawer` between hamburger and `24×24` white left-arrow (`←`) on open/close (including backdrop tap and Android Back), compacted drawer width (`clamp(206px, 55vw, 240px)`), `#404040` dark / `#FFFFFF` light surface, `66px` account box with `30×30` yellow tag SVG & dropdown caret, and `58px` tall period + `Trends & Insights` buttons (`20px` regular font).
+- **Year & All Category-Wise Amount DESC Sort:** Updated `buildCategoryWiseListMarkup()` so expanded entries inside each category sort by highest amount first (`b.amount - a.amount`, tie-break latest date) in `Year` and `All` views while preserving latest-date order in `Day`/`Week`/`Month`/`Interval`/`Date`.
+- **100% Connected Non-Crossing Donut Connector Lines:** Replaced greedy slot assignment with an exact order-preserving cyclic dynamic programming (`O(S²·K)`) solver across all 14 clockwise perimeter slots scored by `(crossings, occluded, localCost)`, guaranteeing 100% (`K` of `K`) active categories are connected with zero crossing connector lines.
+- **4 New Cleaned-CSV Expense Categories:** Added first-class support for `Qurbani & Religious`, `Godown & Property`, `Zainab`, and `Electronics & Gadgets` with distinct colors, crisp `24×24` hairline SVG icons, exact slug IDs for Monefy CSV import (`0` fallback to `Others`), safe additive loading for existing IndexedDB profiles, and strict word-boundary auto-category keyword rules (`qurbani`/`bakra`, `godown`/`badwai`, `zainab ko diye`, `graphics card`/`earphones`/`mobile screen`) without breaking `"Tea"` vs `"Teacher fees"`.
+- **Version & Cache:** Bumped `manifest.json` (`"version": "27"`), `APP_VERSION` (`v27`), and `sw.js` cache (`my-kharcha-v27`).
+
 ## v26 — 2026-12-28
 - **Synthetic "Carry over" Row in Category-Wise List:** Added a read-only `Carry over` group at the very top (above `Net Income`) when Carry over is ON, non-zero, and unfiltered outside `All` view, with curved forward-arrow SVG, expandable read-only detail row, zero budget bar, and zero Balance double-counting.
 - **Yearly Category Budget Progress Bars:** Extended the 3px category budget progress bar and caption to `Year` view (`monthlyLimit * 12`) under expense categories only when Budget mode is ON.

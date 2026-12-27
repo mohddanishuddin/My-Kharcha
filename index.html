@@ -207,7 +207,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v26</span>
+        <span class="version-badge-top">v27</span>
       </header>
 
       <div class="settings-body">
@@ -231,7 +231,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v26</span>
+            <span class="version-pill">v27</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -495,25 +495,24 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v26</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v27</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== LEFT FILTER DRAWER ==================== -->
+    <!-- ==================== LEFT FILTER DRAWER (v27 Monefy Pro Match) ==================== -->
     <div id="filter-drawer-backdrop" class="drawer-backdrop hidden"></div>
     <aside id="filter-drawer" class="filter-drawer" aria-hidden="true">
-      <div class="drawer-top">
-        <button id="btn-close-drawer" class="icon-btn" aria-label="Close drawer">&larr;</button>
-        <span class="drawer-brand">My Kharcha</span>
-      </div>
-
       <div class="drawer-account-box">
         <div class="drawer-account-icon">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-            <line x1="7" y1="7" x2="7.01" y2="7" />
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+            <g transform="rotate(-45 12 12)">
+              <path d="M4.2 7.2h11.8l4.2 4.8-4.2 4.8H4.2a1 1 0 0 1-1-1V8.2a1 1 0 0 1 1-1z" />
+              <circle cx="16.4" cy="12" r="1.1" />
+              <path d="M12.1 9.9c-.4-.6-1.1-.9-2-.9-1.1 0-1.9.6-1.9 1.4 0 .9.8 1.2 1.9 1.5 1.1.3 2 .6 2 1.6 0 .9-.9 1.5-2 1.5-.9 0-1.7-.3-2.1-1" />
+              <line x1="10.1" y1="8.2" x2="10.1" y2="15.8" />
+            </g>
           </svg>
         </div>
         <div class="drawer-account-select-wrap">
@@ -524,16 +523,8 @@
           </select>
           <span class="drawer-account-currency">INR</span>
         </div>
+        <span class="drawer-account-caret" aria-hidden="true">&#9662;</span>
       </div>
-
-      <button id="btn-drawer-trends" type="button" class="drawer-trends-btn">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="18" y1="20" x2="18" y2="10" />
-          <line x1="12" y1="20" x2="12" y2="4" />
-          <line x1="6" y1="20" x2="6" y2="14" />
-        </svg>
-        <span>Trends &amp; Insights</span>
-      </button>
 
       <div class="drawer-periods">
         <button class="period-btn" data-period="day">Day</button>
@@ -543,13 +534,21 @@
         <button class="period-btn" data-period="all">All</button>
         <button class="period-btn" data-period="interval">Interval</button>
         <button class="period-btn" data-period="date">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#66CC8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#66CC8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="18" rx="2" />
             <line x1="16" y1="2" x2="16" y2="6" />
             <line x1="8" y1="2" x2="8" y2="6" />
             <line x1="3" y1="10" x2="21" y2="10" />
           </svg>
-          Choose date
+          <span>Choose date</span>
+        </button>
+        <button id="btn-drawer-trends" type="button" class="drawer-trends-btn">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#66CC8A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10" />
+            <line x1="12" y1="20" x2="12" y2="4" />
+            <line x1="6" y1="20" x2="6" y2="14" />
+          </svg>
+          <span>Trends &amp; Insights</span>
         </button>
       </div>
     </aside>
