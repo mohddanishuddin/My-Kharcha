@@ -111,7 +111,7 @@
           </div>
         </div>
 
-        <!-- LIST: Date-Wise Collapsible Transactions -->
+        <!-- LIST: Date-Wise Collapsible Transactions with Smooth Swipe Carousel -->
         <div id="list-view" class="view-panel">
           <div class="list-balance-header">
             <button id="btn-toggle-from-list" class="list-icon-btn" title="Chart view" aria-label="Switch to chart view">
@@ -133,7 +133,15 @@
               </svg>
             </button>
           </div>
-          <div id="transaction-groups" class="transaction-groups"></div>
+          <div id="list-swipe-stage" class="list-swipe-stage">
+            <div id="list-track" class="list-track">
+              <div id="list-slide-prev" class="list-slide"></div>
+              <div id="list-slide-curr" class="list-slide">
+                <div id="transaction-groups" class="transaction-groups"></div>
+              </div>
+              <div id="list-slide-next" class="list-slide"></div>
+            </div>
+          </div>
         </div>
       </main>
 
@@ -178,7 +186,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v7</span>
+        <span class="version-badge-top">v8</span>
       </header>
 
       <div class="settings-body">
@@ -194,7 +202,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v7</span>
+            <span class="version-pill">v8</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -437,7 +445,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v7</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v8</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>

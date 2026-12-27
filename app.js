@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v7';
+  const APP_VERSION = 'v8';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -1178,16 +1178,14 @@ function runMonthlyBackup() {
     }
   }
 
-  function renderTransactionList(items) {
-    const container = $('transaction-groups');
+  function buildTransactionListMarkup(items) {
     if (items.length === 0) {
-      container.innerHTML = `
+      return `
         <div class="empty-state">
           No transactions found for this period.<br/>
           Tap <strong>+</strong> or <strong>−</strong> below to add one.
         </div>
       `;
-      return;
     }
 
     const groups = {};
@@ -1200,7 +1198,7 @@ function runMonthlyBackup() {
       state.sortDesc ? b.localeCompare(a) : a.localeCompare(b)
     );
 
-    const html = sortedDates.map((dateStr) => {
+    return sortedDates.map((dateStr) => {
       const dayItems = groups[dateStr].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       let dayNet = 0;
       for (const tx of dayItems) {
@@ -1254,8 +1252,23 @@ function runMonthlyBackup() {
         </div>
       `;
     }).join('');
+  }
 
-    container.innerHTML = html;
+  function renderTransactionList(items) {
+    const container = $('transaction-groups');
+    container.innerHTML = buildTransactionListMarkup(items);
+
+    // Pre-render prev & next period slides for smooth 60fps swipe in List View!
+    const canSwipe = ['day', 'week', 'month', 'year', 'date'].includes(state.periodType);
+    const prevSlide = $('list-slide-prev');
+    const nextSlide = $('list-slide-next');
+    if (canSwipe && prevSlide && nextSlide) {
+      prevSlide.innerHTML = `<div class="transaction-groups">${buildTransactionListMarkup(getDataForOffset(-1).listItems)}</div>`;
+      nextSlide.innerHTML = `<div class="transaction-groups">${buildTransactionListMarkup(getDataForOffset(1).listItems)}</div>`;
+    } else if (prevSlide && nextSlide) {
+      prevSlide.innerHTML = '';
+      nextSlide.innerHTML = '';
+    }
 
     container.querySelectorAll('[data-toggle-date]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2675,9 +2688,7 @@ function runMonthlyBackup() {
     });
   }
 
-  function bindSwipeCarousel() {
-    const stage = $('donut-stage');
-    const track = $('donut-track');
+  function attachSwipeCarousel(stage, track) {
     if (!stage || !track) return;
 
     let startX = 0;
@@ -2719,7 +2730,7 @@ function runMonthlyBackup() {
       dragging = false;
       const width = stage.clientWidth || 360;
       track.classList.add('animating');
-      if (lockedAxis === 'x' && Math.abs(dx) > width * 0.22) {
+      if (lockedAxis === 'x' && Math.abs(dx) > width * 0.2) {
         const dir = dx < 0 ? 1 : -1;
         track.style.transform = dir === 1 ? 'translate3d(-66.6666%, 0, 0)' : 'translate3d(0%, 0, 0)';
         setTimeout(() => {
@@ -2732,6 +2743,30 @@ function runMonthlyBackup() {
         track.style.transform = 'translate3d(-33.3333%, 0, 0)';
       }
     }, { passive: true });
+  }
+
+  function bindSwipeCarousel() {
+    // 1. Swipe on Donut Chart View
+    attachSwipeCarousel($('donut-stage'), $('donut-track'));
+    // 2. Swipe on Transaction List View (January / February / etc.)
+    attachSwipeCarousel($('list-swipe-stage'), $('list-track'));
+    // 3. Swipe directly on the Month/Year strip header
+    const strip = $('period-strip');
+    if (strip) {
+      let sx = 0;
+      strip.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) sx = e.touches[0].clientX;
+      }, { passive: true });
+      strip.addEventListener('touchend', (e) => {
+        if (!['day', 'week', 'month', 'year', 'date'].includes(state.periodType)) return;
+        if (!e.changedTouches.length) return;
+        const delta = e.changedTouches[0].clientX - sx;
+        if (Math.abs(delta) > 40) {
+          state.selectedCategory = null;
+          shiftPeriod(delta < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    }
   }
 
   function registerServiceWorker() {
