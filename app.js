@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v22';
+  const APP_VERSION = 'v23';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -482,6 +482,8 @@ function runMonthlyBackup() {
     sortDesc: true,
     searchQuery: '',
     categoryFilter: null,
+    activeDateFilter: null,
+    showCalendar: false,
     othersCatIds: [],
     collapsedDates: new Set(),
     expandedCats: new Set(),
@@ -491,6 +493,8 @@ function runMonthlyBackup() {
     entryAccount: 'upi_bank',
     entryDate: '',
     entryCategory: null,
+    entryCategoryManual: false,
+    entryAutoCatHint: null,
     entryExpr: '0',
     // Sync queue (single-flight)
     syncInFlight: false,
@@ -947,6 +951,8 @@ function runMonthlyBackup() {
           continue;
         }
       }
+
+      if (state.activeDateFilter && tx.date !== state.activeDateFilter) continue;
 
       if (q) {
         const cat = getCategory(tx.type, tx.category);
@@ -1515,18 +1521,26 @@ function runMonthlyBackup() {
       const rowsHtml = sortedItems.map((tx) => {
         const amtPrefix = tx.type === 'income' ? '+' : '';
         return `
-          <button type="button" class="tx-item" data-id="${tx.id}">
-            <div class="tx-item-left">
-              <span class="tx-dot ${tx.type}"></span>
-              <div class="tx-info">
-                <div class="tx-cat">${formatReadableDate(tx.date, true)}</div>
-                ${tx.note ? `<div class="tx-note">${escapeHTML(tx.note)}</div>` : ''}
+          <div class="tx-row-wrap">
+            <button type="button" class="tx-item" data-id="${tx.id}">
+              <div class="tx-item-left">
+                <span class="tx-dot ${tx.type}"></span>
+                <div class="tx-info">
+                  <div class="tx-cat">${formatReadableDate(tx.date, true)}</div>
+                  ${tx.note ? `<div class="tx-note">${escapeHTML(tx.note)}</div>` : ''}
+                </div>
               </div>
-            </div>
-            <div class="tx-amount-col">
-              <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
-            </div>
-          </button>
+              <div class="tx-amount-col">
+                <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
+              </div>
+            </button>
+            <button type="button" class="tx-dup-btn" data-dup-id="${tx.id}" title="Duplicate for today" aria-label="Duplicate entry">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="12" height="12" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+            </button>
+          </div>
         `;
       }).join('');
 
@@ -1599,18 +1613,26 @@ function runMonthlyBackup() {
           : (tx.note || '');
         const amtPrefix = tx.type === 'income' ? '+' : '';
         return `
-          <button type="button" class="tx-item" data-id="${tx.id}">
-            <div class="tx-item-left">
-              <span class="tx-dot ${tx.type}"></span>
-              <div class="tx-info">
-                <div class="tx-cat">${escapeHTML(cat.name)}</div>
-                ${noteText ? `<div class="tx-note">${escapeHTML(noteText)}</div>` : ''}
+          <div class="tx-row-wrap">
+            <button type="button" class="tx-item" data-id="${tx.id}">
+              <div class="tx-item-left">
+                <span class="tx-dot ${tx.type}"></span>
+                <div class="tx-info">
+                  <div class="tx-cat">${escapeHTML(cat.name)}</div>
+                  ${noteText ? `<div class="tx-note">${escapeHTML(noteText)}</div>` : ''}
+                </div>
               </div>
-            </div>
-            <div class="tx-amount-col">
-              <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
-            </div>
-          </button>
+              <div class="tx-amount-col">
+                <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
+              </div>
+            </button>
+            <button type="button" class="tx-dup-btn" data-dup-id="${tx.id}" title="Duplicate for today" aria-label="Duplicate entry">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="12" height="12" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+            </button>
+          </div>
         `;
       }).join('');
 
@@ -1632,7 +1654,146 @@ function runMonthlyBackup() {
     }).join('');
   }
 
+  async function duplicateTransaction(id) {
+    const orig = state.transactions.find((t) => t.id === id && !t.deletedAt);
+    if (!orig) return;
+    const copy = {
+      ...orig,
+      id: generateId(),
+      date: getTodayISO(),
+      createdAt: Date.now(),
+      deletedAt: null
+    };
+    await dbPut(STORE_TX, copy);
+    state.transactions.push(copy);
+    render();
+    showToast('Entry duplicated for today', 'UNDO', async () => {
+      await dbDelete(STORE_TX, copy.id);
+      state.transactions = state.transactions.filter((t) => t.id !== copy.id);
+      render();
+      showToast('Duplicate removed');
+      queueSync();
+    });
+    queueSync();
+  }
+
+  function renderSearchSummary(items) {
+    const bar = $('search-summary-bar');
+    if (!bar) return;
+    const q = state.searchQuery.trim();
+    if (!q) {
+      bar.classList.add('hidden');
+      bar.textContent = '';
+      return;
+    }
+    let expenseSum = 0;
+    let incomeSum = 0;
+    for (const tx of items) {
+      const amt = Number(tx.amount) || 0;
+      if (tx.type === 'expense') expenseSum += amt;
+      else if (tx.type === 'income') incomeSum += amt;
+    }
+    const netSum = expenseSum - incomeSum;
+    const label = items.length === 1 ? 'entry' : 'entries';
+    bar.textContent = `${items.length} ${label} • Expense ${formatINR(expenseSum)} • Income ${formatINR(incomeSum)}`;
+    bar.setAttribute('data-net', String(netSum));
+    bar.classList.remove('hidden');
+  }
+
+  function formatCompactINR(num) {
+    const v = Math.abs(Math.round(Number(num) || 0));
+    if (v >= 100000) return '₹' + (v / 100000).toFixed(v >= 1000000 ? 0 : 1).replace(/\.0$/, '') + 'L';
+    if (v >= 1000) return '₹' + (v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k';
+    return '₹' + v;
+  }
+
+  function renderCalendarView() {
+    const cal = $('calendar-view');
+    const stage = $('list-swipe-stage');
+    if (!cal || !stage) return;
+    cal.classList.toggle('hidden', !state.showCalendar);
+    stage.classList.toggle('hidden', state.showCalendar);
+    $('btn-calendar-toggle').classList.toggle('active', state.showCalendar);
+    if (!state.showCalendar) return;
+
+    const year = state.anchorDate.getFullYear();
+    const month = state.anchorDate.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const firstWeekday = new Date(year, month, 1).getDay(); // 0=Sun..6=Sat
+    const todayISO = getTodayISO();
+    const allowFuture = !!state.settings.futureRecords;
+    const acc = state.account;
+
+    const dailyExp = {};
+    let maxSpend = 0;
+    for (const tx of getActiveTransactions()) {
+      if (tx.type !== 'expense') continue;
+      if (!allowFuture && tx.date > todayISO) continue;
+      if (acc !== 'all' && tx.account !== acc) continue;
+      const d = parseISODate(tx.date);
+      if (d.getFullYear() !== year || d.getMonth() !== month) continue;
+      const day = d.getDate();
+      dailyExp[day] = (dailyExp[day] || 0) + (Number(tx.amount) || 0);
+      if (dailyExp[day] > maxSpend) maxSpend = dailyExp[day];
+    }
+
+    const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push('<div class="cal-cell cal-empty"></div>');
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const spend = dailyExp[day] || 0;
+      const isFuture = !allowFuture && iso > todayISO;
+      const isToday = iso === todayISO;
+      let heat = 'heat-0';
+      if (spend > 0 && maxSpend > 0) {
+        const ratio = spend / maxSpend;
+        if (ratio <= 0.25) heat = 'heat-1';
+        else if (ratio <= 0.65) heat = 'heat-2';
+        else heat = 'heat-3';
+      }
+      cells.push(`
+        <button type="button" class="cal-cell cal-day ${heat}${isToday ? ' is-today' : ''}${isFuture ? ' cal-future' : ''}" data-cal-date="${iso}" ${isFuture ? 'disabled' : ''}>
+          <span class="cal-day-num">${day}</span>
+          ${spend > 0 ? `<span class="cal-day-amt">${formatCompactINR(spend)}</span>` : ''}
+        </button>
+      `);
+    }
+
+    cal.innerHTML = `
+      <div class="cal-title-row">
+        <span class="cal-month-title">${MONTH_NAMES[month]} ${year}</span>
+        <span class="cal-legend">
+          <i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i>
+        </span>
+      </div>
+      <div class="cal-weekdays">${weekdays.map((w) => `<span>${w}</span>`).join('')}</div>
+      <div class="cal-grid">${cells.join('')}</div>
+    `;
+
+    cal.querySelectorAll('.cal-day:not([disabled])').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const iso = btn.getAttribute('data-cal-date');
+        state.activeDateFilter = iso;
+        state.showCalendar = false;
+        state.view = 'list';
+        const calIdx = state.uiStack.lastIndexOf('calendar');
+        if (calIdx !== -1 && history.state && history.state.mkh === 'calendar') {
+          state.uiStack[calIdx] = 'date-filter';
+          try { history.replaceState({ mkh: 'date-filter', ts: Date.now() }, ''); } catch (_) {}
+        } else if (!state.uiStack.includes('date-filter')) {
+          pushUiState('date-filter');
+        }
+        render();
+      });
+    });
+  }
+
   function renderTransactionList(items) {
+    renderSearchSummary(items);
+    renderCalendarView();
     const container = $('transaction-groups');
     container.innerHTML = buildTransactionListMarkup(items);
 
@@ -1674,6 +1835,14 @@ function runMonthlyBackup() {
       });
     });
 
+    container.querySelectorAll('.tx-dup-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        duplicateTransaction(btn.getAttribute('data-dup-id'));
+      });
+    });
+
     container.querySelectorAll('.tx-item').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tx = state.transactions.find((t) => t.id === btn.getAttribute('data-id'));
@@ -1710,7 +1879,10 @@ function runMonthlyBackup() {
     renderBudgetBar(data.periodExpense);
 
     const chip = $('active-filter-chip');
-    if (state.categoryFilter) {
+    if (state.activeDateFilter) {
+      $('active-filter-text').textContent = `Date: ${formatReadableDate(state.activeDateFilter, true)}`;
+      chip.classList.remove('hidden');
+    } else if (state.categoryFilter) {
       const label = state.categoryFilter === '__others_grouped__'
         ? 'Others'
         : getCategory('expense', state.categoryFilter).name;
@@ -1981,6 +2153,74 @@ function runMonthlyBackup() {
       primaryBtn.textContent = 'CHOOSE CATEGORY';
       primaryBtn.classList.remove('save-mode');
     }
+
+    const hintEl = $('entry-auto-cat-hint');
+    const hintTxt = $('entry-auto-cat-text');
+    const applyBtn = $('btn-apply-auto-cat');
+    if (hintEl && hintTxt && applyBtn) {
+      if (state.entryAutoCatHint) {
+        hintTxt.textContent = state.entryAutoCatHint.applied
+          ? `Auto-matched: ${state.entryAutoCatHint.name}`
+          : `Suggested: ${state.entryAutoCatHint.name}`;
+        applyBtn.classList.toggle('hidden', !!state.entryAutoCatHint.applied);
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
+    }
+  }
+
+  function predictCategoryForNote(noteStr) {
+    const q = String(noteStr || '').trim().toLowerCase();
+    if (!q) return null;
+    const byType = new Map();
+    const anyType = new Map();
+
+    for (const tx of getActiveTransactions()) {
+      if (tx.type === 'transfer') continue;
+      if (String(tx.note || '').trim().toLowerCase() !== q) continue;
+      const ts = (Date.parse(tx.date) || 0) + (Number(tx.createdAt) || 0) % 86400000;
+      const key = `${tx.type}::${tx.category}`;
+      const recordInto = (m) => {
+        const cur = m.get(key);
+        if (cur) {
+          cur.count += 1;
+          if (ts > cur.latestTs) cur.latestTs = ts;
+        } else {
+          m.set(key, { type: tx.type, catId: tx.category, count: 1, latestTs: ts });
+        }
+      };
+      recordInto(anyType);
+      if (tx.type === state.entryType) recordInto(byType);
+    }
+
+    const pool = byType.size > 0 ? byType : anyType;
+    if (pool.size === 0) return null;
+    const best = Array.from(pool.values()).sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return b.latestTs - a.latestTs;
+    })[0];
+    const cat = getCategory(best.type, best.catId);
+    return { catId: best.catId, name: cat.name, type: best.type };
+  }
+
+  function maybeAutoSuggestCategory(noteStr) {
+    const pred = predictCategoryForNote(noteStr);
+    if (!pred) {
+      if (state.entryAutoCatHint) {
+        state.entryAutoCatHint = null;
+        updateEntryUI();
+      }
+      return;
+    }
+    if (!state.entryCategoryManual && pred.type === state.entryType) {
+      state.entryCategory = pred.catId;
+      state.entryAutoCatHint = { ...pred, applied: true };
+      updateEntryUI();
+    } else if (pred.catId !== state.entryCategory || pred.type !== state.entryType) {
+      state.entryAutoCatHint = { ...pred, applied: false };
+      updateEntryUI();
+    }
   }
 
   // -------------------- Monefy Pro-Style Note Auto-Suggest (3+ chars) --------------------
@@ -2055,8 +2295,10 @@ function runMonthlyBackup() {
       const pick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        noteInp.value = btn.getAttribute('data-note') || '';
+        const pickedNote = btn.getAttribute('data-note') || '';
+        noteInp.value = pickedNote;
         hideNoteSuggestions();
+        maybeAutoSuggestCategory(pickedNote);
       };
       btn.addEventListener('pointerdown', pick);
       btn.addEventListener('mousedown', pick);
@@ -2113,6 +2355,8 @@ function runMonthlyBackup() {
   function openCategoryPickerSheet(saveImmediately) {
     buildCategoryPickerSheet(async (catId) => {
       state.entryCategory = catId;
+      state.entryCategoryManual = true;
+      state.entryAutoCatHint = null;
       updateEntryUI();
       if (saveImmediately) {
         await saveCurrentEntry();
@@ -2170,6 +2414,8 @@ function runMonthlyBackup() {
     state.entryAccount = state.account === 'all' ? 'upi_bank' : state.account;
     state.entryDate = getTodayISO();
     state.entryCategory = categoryId || null;
+    state.entryCategoryManual = !!categoryId;
+    state.entryAutoCatHint = null;
     state.entryExpr = '0';
     $('entry-note-input').value = '';
     $('entry-note-input').blur();
@@ -2186,6 +2432,8 @@ function runMonthlyBackup() {
     state.entryAccount = tx.account || 'upi_bank';
     state.entryDate = tx.date;
     state.entryCategory = tx.category;
+    state.entryCategoryManual = true;
+    state.entryAutoCatHint = null;
     state.entryExpr = String(tx.amount);
     $('entry-note-input').value = tx.note || '';
     $('entry-note-input').blur();
@@ -3035,6 +3283,16 @@ function runMonthlyBackup() {
       render();
       return;
     }
+    if (state.view === 'list' && state.showCalendar) {
+      state.showCalendar = false;
+      render();
+      return;
+    }
+    if (state.view === 'list' && state.activeDateFilter) {
+      state.activeDateFilter = null;
+      render();
+      return;
+    }
     if (state.view === 'list') {
       state.view = 'chart';
       render();
@@ -3113,7 +3371,10 @@ function runMonthlyBackup() {
       render();
     });
     $('btn-clear-cat-filter').addEventListener('click', () => {
+      const hadDateFilter = !!state.activeDateFilter;
       state.categoryFilter = null;
+      state.activeDateFilter = null;
+      if (hadDateFilter) popUiState('date-filter');
       render();
     });
 
@@ -3125,7 +3386,17 @@ function runMonthlyBackup() {
     $('btn-side-list-left').addEventListener('click', toggleView);
     $('btn-side-list-right').addEventListener('click', toggleView);
     $('btn-toggle-from-list').addEventListener('click', toggleView);
+    $('btn-calendar-toggle').addEventListener('click', () => {
+      state.showCalendar = !state.showCalendar;
+      if (state.showCalendar) pushUiState('calendar');
+      else popUiState('calendar');
+      render();
+    });
     $('btn-sort-toggle').addEventListener('click', () => {
+      if (state.showCalendar) {
+        state.showCalendar = false;
+        popUiState('calendar');
+      }
       state.listMode = state.listMode === 'date' ? 'category' : 'date';
       localStorage.setItem('mkh_list_mode', state.listMode);
       render();
@@ -3256,7 +3527,17 @@ function runMonthlyBackup() {
       hideEntryNumpad();
       if (noteInp.value.trim().length >= 3) renderNoteSuggestions();
     });
-    noteInp.addEventListener('input', renderNoteSuggestions);
+    noteInp.addEventListener('input', () => {
+      renderNoteSuggestions();
+      maybeAutoSuggestCategory(noteInp.value);
+    });
+    $('btn-apply-auto-cat').addEventListener('click', () => {
+      if (!state.entryAutoCatHint) return;
+      state.entryType = state.entryAutoCatHint.type;
+      state.entryCategory = state.entryAutoCatHint.catId;
+      state.entryAutoCatHint = { ...state.entryAutoCatHint, applied: true };
+      updateEntryUI();
+    });
     noteInp.addEventListener('blur', () => {
       hideNoteSuggestions();
       setTimeout(showEntryNumpad, 80);

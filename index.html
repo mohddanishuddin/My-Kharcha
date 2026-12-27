@@ -120,17 +120,31 @@
               <span></span><span></span><span></span>
             </button>
             <button id="btn-balance-top" class="balance-btn compact">Balance ₹0</button>
-            <button id="btn-sort-toggle" class="list-icon-btn accent" title="Switch Date / Category view" aria-label="Toggle Date or Category view">
-              <svg id="sort-toggle-svg" viewBox="0 0 24 24" width="29" height="29" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="5" y1="4" x2="5" y2="20" />
-                <polyline points="2 17 5 20 8 17" />
-                <rect x="11" y="5" width="10" height="14" rx="2" />
-                <line x1="11" y1="10" x2="21" y2="10" />
-                <line x1="14" y1="3" x2="14" y2="6" />
-                <line x1="18" y1="3" x2="18" y2="6" />
-              </svg>
-            </button>
+            <div class="list-header-right">
+              <button id="btn-calendar-toggle" class="list-icon-btn accent" title="Calendar Heatmap" aria-label="Toggle Calendar Heatmap">
+                <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="17" rx="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                  <rect x="7" y="13" width="3" height="3" fill="currentColor" stroke="none" />
+                  <rect x="13" y="13" width="3" height="3" fill="currentColor" opacity="0.5" stroke="none" />
+                </svg>
+              </button>
+              <button id="btn-sort-toggle" class="list-icon-btn accent" title="Switch Date / Category view" aria-label="Toggle Date or Category view">
+                <svg id="sort-toggle-svg" viewBox="0 0 24 24" width="29" height="29" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="5" y1="4" x2="5" y2="20" />
+                  <polyline points="2 17 5 20 8 17" />
+                  <rect x="11" y="5" width="10" height="14" rx="2" />
+                  <line x1="11" y1="10" x2="21" y2="10" />
+                  <line x1="14" y1="3" x2="14" y2="6" />
+                  <line x1="18" y1="3" x2="18" y2="6" />
+                </svg>
+              </button>
+            </div>
           </div>
+          <div id="search-summary-bar" class="search-summary-bar hidden"></div>
+          <div id="calendar-view" class="calendar-view hidden"></div>
           <div id="list-swipe-stage" class="list-swipe-stage">
             <div id="list-track" class="list-track">
               <div id="list-slide-prev" class="list-slide"></div>
@@ -184,7 +198,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v22</span>
+        <span class="version-badge-top">v23</span>
       </header>
 
       <div class="settings-body">
@@ -200,7 +214,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v22</span>
+            <span class="version-pill">v23</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -443,7 +457,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v22</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v23</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -579,6 +593,12 @@
           <span id="entry-selected-cat-name">Category</span>
           <span class="entry-cat-change-label">Change</span>
         </button>
+
+        <!-- Auto-matched category cue -->
+        <div id="entry-auto-cat-hint" class="entry-auto-cat-hint hidden">
+          <span id="entry-auto-cat-text"></span>
+          <button id="btn-apply-auto-cat" type="button" class="auto-cat-apply-btn hidden">Apply</button>
+        </div>
       </div>
 
       <!-- Inbuilt Dark 4x4 Calculator Numpad (collapses when Note is focused) -->
