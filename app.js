@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v9';
+  const APP_VERSION = 'v10';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -500,6 +500,7 @@ function runMonthlyBackup() {
     // History stack tracker so manual close cleans up its history entry
     uiStack: [],
     ignorePopCount: 0,
+    afterPopCallbacks: [],
     // Interactive center category preview inside donut
     selectedCategory: null
   };
@@ -594,10 +595,10 @@ function runMonthlyBackup() {
     pushUiState('confirm-modal');
   }
 
-  function closeConfirmModal() {
+  function closeConfirmModal(onAfterPop = null) {
     $('confirm-modal-backdrop').classList.add('hidden');
     state.confirmCallback = null;
-    popUiState('confirm-modal');
+    popUiState('confirm-modal', onAfterPop);
   }
 
   // -------------------- Category Lookups --------------------
@@ -1451,12 +1452,15 @@ function runMonthlyBackup() {
   // -------------------- Modals: Add / Edit Transaction --------------------
   function buildCategoryPicker(type, selectedId) {
     const grid = $('tx-category-grid');
-    const list = type === 'income' ? getIncomeCategories() : getExpenseCategories();
+    const list = (type === 'income' ? getIncomeCategories() : getExpenseCategories()).map((c) => {
+      const smartSvg = SMART_ICON_MAP[c.name.trim().toLowerCase()];
+      return smartSvg ? { ...c, svg: smartSvg } : c;
+    });
     const defaultId = selectedId && list.some((c) => c.id === selectedId) ? selectedId : (list[0] && list[0].id);
 
     grid.innerHTML = list.map((c) => `
       <button type="button" class="cat-pick-btn ${c.id === defaultId ? 'selected' : ''}" data-cat-id="${c.id}">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="${c.color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${c.color}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
           ${c.svg}
         </svg>
         <span>${escapeHTML(c.name)}</span>
@@ -1819,8 +1823,7 @@ function runMonthlyBackup() {
           const cb = state.passcodeCallback;
           state.passcodeCallback = null;
           $('passcode-modal-backdrop').classList.add('hidden');
-          popUiState('passcode-modal');
-          if (cb) cb();
+          popUiState('passcode-modal', cb);
         } else {
           const fails = Number(localStorage.getItem('mkh_pin_fails') || 0) + 1;
           localStorage.setItem('mkh_pin_fails', String(fails));
@@ -2213,24 +2216,45 @@ function runMonthlyBackup() {
     } catch (_) {}
   }
 
-  function popUiState(tag) {
+  function popUiState(tag, onAfterPop = null) {
     try {
       const idx = state.uiStack.lastIndexOf(tag);
-      if (idx === -1) return;
+      if (idx === -1) {
+        if (onAfterPop) onAfterPop();
+        return;
+      }
       state.uiStack.splice(idx, 1);
       if (history.state && history.state.mkh === tag) {
+        let ran = false;
+        const finish = () => {
+          if (ran) return;
+          ran = true;
+          if (onAfterPop) onAfterPop();
+        };
         state.ignorePopCount += 1;
+        state.afterPopCallbacks.push(finish);
         history.back();
         setTimeout(() => {
-          if (state.ignorePopCount > 0) state.ignorePopCount -= 1;
+          if (!ran) {
+            if (state.ignorePopCount > 0) state.ignorePopCount -= 1;
+            const cbIdx = state.afterPopCallbacks.indexOf(finish);
+            if (cbIdx !== -1) state.afterPopCallbacks.splice(cbIdx, 1);
+            finish();
+          }
         }, 250);
+      } else {
+        if (onAfterPop) onAfterPop();
       }
-    } catch (_) {}
+    } catch (_) {
+      if (onAfterPop) onAfterPop();
+    }
   }
 
   function handlePopState() {
     if (state.ignorePopCount > 0) {
       state.ignorePopCount -= 1;
+      const finish = state.afterPopCallbacks.shift();
+      if (finish) finish();
       return;
     }
     if (state.uiStack.length > 0) {
@@ -2555,11 +2579,13 @@ function runMonthlyBackup() {
       requirePasscode(() => commitCsvImport(), 'Enter PIN to replace & import CSV');
     });
 
-    $('btn-open-recycle-bin').addEventListener('click', () => {
+    const openRecycleBin = () => {
       renderRecycleBinModal();
       $('recycle-modal-backdrop').classList.remove('hidden');
       pushUiState('recycle-modal');
-    });
+    };
+    $('btn-open-recycle-bin').addEventListener('click', openRecycleBin);
+    $('recycle-count-badge').addEventListener('click', openRecycleBin);
     $('btn-close-recycle').addEventListener('click', () => {
       $('recycle-modal-backdrop').classList.add('hidden');
       popUiState('recycle-modal');
@@ -2657,13 +2683,12 @@ function runMonthlyBackup() {
       if (e.target === $('help-modal-backdrop')) closeHelpModal();
     });
 
-    // In-App Confirm Modal
-    $('btn-close-confirm').addEventListener('click', closeConfirmModal);
-    $('btn-confirm-cancel').addEventListener('click', closeConfirmModal);
+    // In-App Confirm Modal (runs callback strictly AFTER popstate completes!)
+    $('btn-close-confirm').addEventListener('click', () => closeConfirmModal());
+    $('btn-confirm-cancel').addEventListener('click', () => closeConfirmModal());
     $('btn-confirm-ok').addEventListener('click', () => {
       const cb = state.confirmCallback;
-      closeConfirmModal();
-      if (cb) cb();
+      closeConfirmModal(cb);
     });
 
     // Pending sync banner tap-to-retry & auto-retry on network reconnect
