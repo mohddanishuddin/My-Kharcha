@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v6';
+  const APP_VERSION = 'v7';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -34,35 +34,115 @@
     '<path d="M12 2v20M5 12h14"/><circle cx="12" cy="12" r="9"/>'
   ];
 
+  // Exact Monefy Pro HD crisp line icons matching user Categories screenshots
   const SMART_ICON_MAP = {
-    'maid': '<path d="M7 10a5 5 0 0 1 10 0v2H7v-2z"/><path d="M8 12l-1 8h10l-1-8"/><path d="M12 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/><path d="M10 15.5h4"/>',
-    'commute': '<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17L9 10.5h5.5L16.5 14h2"/><path d="M13 10.5l-1.5-3.5h3"/><path d="M8.5 14h5"/>',
-    'maintenance and repair': '<path d="M18.3 3.7l-7.2 7.2 2 2 7.2-7.2a1.4 1.4 0 0 0-2-2z"/><path d="M9.7 11.3L4 17l3 3 5.7-5.7"/><path d="M6.5 14.5l3 3"/>',
-    'cloths & personal products': '<circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><path d="M8.8 7.5L17 17"/><path d="M8.8 16.5L17 7"/><line x1="20" y1="5" x2="20" y2="19"/><line x1="17.8" y1="7" x2="20" y2="7"/><line x1="17.8" y1="10" x2="20" y2="10"/><line x1="17.8" y1="13" x2="20" y2="13"/><line x1="17.8" y1="16" x2="20" y2="16"/>',
-    'education': '<path d="M2 5.5C2 5.5 6 4 12 6.5c6-2.5 10-1 10-1v13s-4-1.5-10 1c-6-2.5-10-1-10-1v-13z"/><line x1="12" y1="6.5" x2="12" y2="19.5"/>',
-    'utensils': '<path d="M3 12h18a9 9 0 0 1-18 0z"/><path d="M7 12V9M12 12V8M17 12V9"/>',
-    'renovation': '<path d="M4 13l5-5 7 7-5 5-7-7z"/><path d="M13 4l7 7-2 2-7-7 2-2z"/><path d="M5 19l-2 2"/>',
-    'essential product': '<path d="M6 8h12l1.2 12H4.8L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
-    'health': '<path d="M12 21s-7-4.5-9-9.5C1.5 7 4.5 3.5 8 4.2c1.8.4 3.2 1.8 4 3.3.8-1.5 2.2-2.9 4-3.3 3.5-.7 6.5 2.8 5 7.3C19 16.5 12 21 12 21z"/><path d="M9 12h2l1-2.5 1.5 5 1-2.5H16"/>',
-    'net income': '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/>',
-    'eating out': '<path d="M6 3v7a2 2 0 0 0 2 2v9"/><path d="M4 3v5a2 2 0 0 0 4 0V3"/><path d="M16 3v18"/><path d="M16 3c2.5 1 3 4 3 7h-3"/>',
-    'food': '<path d="M6 10a4 4 0 0 1 3-3.9 3.5 3.5 0 0 1 6 0A4 4 0 0 1 18 10v2H6v-2z"/><path d="M7.5 12v6.5a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2V12"/>',
-    'groceries': '<path d="M3 10h18l-2 9.5H5L3 10z"/><path d="M7 10l3.5-5.5M17 10l-3.5-5.5"/><path d="M8 13.5v3M12 13.5v3M16 13.5v3"/>',
-    'milk and dairy': '<path d="M8.5 3h7l-.8 3.5L17 10v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10l2.3-3.5L8.5 3z"/><line x1="7" y1="12.5" x2="17" y2="12.5"/>',
-    'milk & dairy': '<path d="M8.5 3h7l-.8 3.5L17 10v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V10l2.3-3.5L8.5 3z"/><line x1="7" y1="12.5" x2="17" y2="12.5"/>',
-    'meat and fish': '<path d="M3 12c2.8-4.5 7.2-6 11-5 2 .5 3.5 1.8 4.5 3l2.5-2v8l-2.5-2c-1 1.2-2.5 2.5-4.5 3-3.8 1-8.2-.5-11-5z"/><circle cx="8" cy="11.2" r=".8" fill="currentColor"/>',
-    'meat & fish': '<path d="M3 12c2.8-4.5 7.2-6 11-5 2 .5 3.5 1.8 4.5 3l2.5-2v8l-2.5-2c-1 1.2-2.5 2.5-4.5 3-3.8 1-8.2-.5-11-5z"/><circle cx="8" cy="11.2" r=".8" fill="currentColor"/>',
-    'fruits': '<circle cx="9.2" cy="10.2" r="2"/><circle cx="14.8" cy="10.2" r="2"/><circle cx="12" cy="10.2" r="2"/><circle cx="10.5" cy="14" r="2"/><circle cx="13.5" cy="14" r="2"/><circle cx="12" cy="17.8" r="2"/><path d="M12 8.2C12 6 13.5 4.5 15.5 4"/>',
-    'vegetables': '<path d="M12 3.5c2 0 3.2 2.4 4.8 3.2 1.8.9 4.2.5 4.2 3.1 0 2-1.8 3.1-2.5 4.8-.7 1.7-.4 4.4-2.3 5.2-1.8.8-3-.7-4.2-.7s-2.4 1.5-4.2.7c-1.9-.8-1.6-3.5-2.3-5.2-.7-1.7-2.5-2.8-2.5-4.8 0-2.6 2.4-2.2 4.2-3.1C8.8 5.9 10 3.5 12 3.5z"/><circle cx="12" cy="12" r="1.4"/>',
-    'shopping': '<path d="M6 8h12l1.2 12H4.8L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
-    'kids': '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="12.2" r=".8" fill="currentColor"/><circle cx="14.5" cy="12.2" r=".8" fill="currentColor"/><path d="M9.5 15.6a3.4 3.4 0 0 0 5 0"/><path d="M12 6c0-2 1.8-2.8 2.8-1.5"/>',
-    'pets': '<path d="M6 20v-6c0-2 1.5-4 4-4h4c2 0 3.5-2.5 4-4l1.2 1.2c.8 1 .8 2.5-.2 3.5V20"/><path d="M9 20v-4M15 20v-4"/><path d="M6 12c-2-.5-3-2-2.5-3.5"/>',
-    'home/rent': '<rect x="3" y="6" width="8" height="15"/><rect x="13" y="6" width="8" height="15"/><path d="M5.5 9.5h1M8 9.5h1M5.5 13h1M8 13h1M15.5 9.5h1M18 9.5h1M15.5 13h1M18 13h1"/>',
-    'bike/transport': '<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17L9 10.5h5.5L16.5 14h2"/><path d="M13 10.5l-1.5-3.5h3"/>',
-    'personal care': '<circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><path d="M8.8 7.5L17 17"/><path d="M8.8 16.5L17 7"/><line x1="20" y1="5" x2="20" y2="19"/><line x1="17.8" y1="8" x2="20" y2="8"/><line x1="17.8" y1="12" x2="20" y2="12"/><line x1="17.8" y1="16" x2="20" y2="16"/>',
-    'gifts': '<rect x="3" y="8.5" width="18" height="3.8" rx="1"/><rect x="5" y="12.3" width="14" height="8.5" rx="1"/><line x1="12" y1="8.5" x2="12" y2="20.8"/><path d="M12 8.5C10 4.5 6.2 4.5 6.5 7c.2 1.2 2.2 1.5 5.5 1.5z"/><path d="M12 8.5c2-4 5.8-4 5.5-1.5-.2 1.2-2.2 1.5-5.5 1.5z"/>',
-    'bills': '<path d="M20.5 13.5l-7 7a2 2 0 0 1-2.8 0L3 12.8V4h8.8l8.7 8.7a2 2 0 0 1 0 .8z"/><circle cx="7.5" cy="8.5" r="1.1"/><path d="M11 11.5h4M11 14.5h3"/>',
+    'bills': '<path d="M20.2 13.3l-6.9 6.9a2 2 0 0 1-2.8 0L3.3 13V4h9l7.9 7.9a1.4 1.4 0 0 1 0 1.4z"/><circle cx="7.4" cy="8.1" r="1"/><path d="M11.6 10.6c-.8-.6-2-.3-2.2.5-.3.8.5 1.3 1.4 1.6.9.3 1.6.8 1.3 1.6-.3.8-1.5 1-2.3.4"/><line x1="11.2" y1="9.6" x2="10.2" y2="15.5"/>',
+    'cloths & personal products': '<circle cx="6.8" cy="5.8" r="2.1"/><circle cx="6.8" cy="18.2" r="2.1"/><path d="M8.5 7.3L16 17.5"/><path d="M8.5 16.7L16 6.5"/><rect x="17.8" y="4.5" width="2.4" height="15" rx=".8"/><line x1="15.8" y1="7" x2="17.8" y2="7"/><line x1="15.8" y1="9.8" x2="17.8" y2="9.8"/><line x1="15.8" y1="12.6" x2="17.8" y2="12.6"/><line x1="15.8" y1="15.4" x2="17.8" y2="15.4"/><line x1="15.8" y1="18" x2="17.8" y2="18"/>',
+    'personal care': '<circle cx="6.8" cy="5.8" r="2.1"/><circle cx="6.8" cy="18.2" r="2.1"/><path d="M8.5 7.3L16 17.5"/><path d="M8.5 16.7L16 6.5"/><rect x="17.8" y="4.5" width="2.4" height="15" rx=".8"/><line x1="15.8" y1="7" x2="17.8" y2="7"/><line x1="15.8" y1="9.8" x2="17.8" y2="9.8"/><line x1="15.8" y1="12.6" x2="17.8" y2="12.6"/><line x1="15.8" y1="15.4" x2="17.8" y2="15.4"/><line x1="15.8" y1="18" x2="17.8" y2="18"/>',
+    'commute': '<circle cx="5.2" cy="16.8" r="2.9"/><circle cx="18.8" cy="16.8" r="2.9"/><path d="M5.2 16.8L8.5 11h5.8l2.5 2.8h2"/><path d="M13.5 11L12.2 7.5h3.2"/><path d="M8 14.2h5.2"/><path d="M14.5 14.2l1.8-1.8"/>',
+    'bike/transport': '<circle cx="5.2" cy="16.8" r="2.9"/><circle cx="18.8" cy="16.8" r="2.9"/><path d="M5.2 16.8L8.5 11h5.8l2.5 2.8h2"/><path d="M13.5 11L12.2 7.5h3.2"/><path d="M8 14.2h5.2"/><path d="M14.5 14.2l1.8-1.8"/>',
+    'eating out': '<path d="M6.2 3.2v6.6a2 2 0 0 0 2 2V21"/><path d="M4.3 3.2v4.6a2 2 0 0 0 3.8 0V3.2"/><path d="M6.2 3.2v4.5"/><path d="M15.8 3.2V21"/><path d="M15.8 3.2c2.8.8 3.6 3.5 3.6 7.5h-3.6"/>',
+    'education': '<path d="M2.5 5.2C5.2 4.3 8.8 4.8 12 6.8c3.2-2 6.8-2.5 9.5-1.6v13.2c-2.7-.9-6.3-.4-9.5 1.6-3.2-2-6.8-2.5-9.5-1.6V5.2z"/><line x1="12" y1="6.8" x2="12" y2="20"/>',
+    'essential product': '<path d="M3 10.6L12 3.2l9 7.4"/><path d="M5.5 8.8V20h13V8.8"/><rect x="10" y="13.5" width="4" height="6.5"/>',
+    'fruits': '<circle cx="9" cy="9.8" r="1.9"/><circle cx="13" cy="9.4" r="1.9"/><circle cx="16.5" cy="10.8" r="1.9"/><circle cx="10.8" cy="13.4" r="1.9"/><circle cx="14.6" cy="13.9" r="1.9"/><circle cx="9.6" cy="17" r="1.9"/><circle cx="13.2" cy="17.6" r="1.9"/><path d="M12.6 7.5c.3-2 1.8-3.4 3.6-3.8"/>',
+    'gifts': '<rect x="3.5" y="8.5" width="17" height="3.5" rx=".8"/><rect x="5" y="12" width="14" height="8.5" rx=".8"/><line x1="12" y1="8.5" x2="12" y2="20.5"/><path d="M12 8.5C9.5 4.2 6 4.4 6.5 6.8c.3 1.2 2.4 1.7 5.5 1.7z"/><path d="M12 8.5c2.5-4.3 6-4.1 5.5-1.7-.3 1.2-2.4 1.7-5.5 1.7z"/>',
+    'groceries': '<path d="M3 11.2h18l-1.9 9H4.9L3 11.2z"/><path d="M7.5 11.2l3.2-5.5M14.5 11.2l-1-3.5M16.5 11.2l-1-6h2.8l1 6"/><line x1="8.2" y1="14" x2="8.2" y2="17.6"/><line x1="12" y1="14" x2="12" y2="17.6"/><line x1="15.8" y1="14" x2="15.8" y2="17.6"/>',
+    'health': '<path d="M19.2 4.8a2.3 2.3 0 0 0-3.2 0L6.8 14a3.2 3.2 0 1 0 3.2 3.2l9.2-9.2a2.3 2.3 0 0 0 0-3.2z"/><circle cx="7.4" cy="16.6" r="1" fill="currentColor"/><line x1="9" y1="15" x2="15.2" y2="8.8"/><line x1="11" y1="10.2" x2="12.2" y2="11.4"/><line x1="13.2" y1="8" x2="14.4" y2="9.2"/>',
+    'maid': '<path d="M7.2 11a4 4 0 0 1-1.2-2.8 3.6 3.6 0 0 1 3.7-3.6 4.2 4.2 0 0 1 4.6 0A3.6 3.6 0 0 1 18 8.2a4 4 0 0 1-1.2 2.8"/><path d="M7.2 11v4a4.8 4.8 0 0 0 9.6 0v-4z"/><circle cx="10.2" cy="14.2" r=".7" fill="currentColor"/><circle cx="13.8" cy="14.2" r=".7" fill="currentColor"/><path d="M10.5 16.8a2.5 2.5 0 0 0 3 0"/>',
+    'food': '<path d="M7.2 11a4 4 0 0 1-1.2-2.8 3.6 3.6 0 0 1 3.7-3.6 4.2 4.2 0 0 1 4.6 0A3.6 3.6 0 0 1 18 8.2a4 4 0 0 1-1.2 2.8"/><path d="M7.2 11v4a4.8 4.8 0 0 0 9.6 0v-4z"/><circle cx="10.2" cy="14.2" r=".7" fill="currentColor"/><circle cx="13.8" cy="14.2" r=".7" fill="currentColor"/><path d="M10.5 16.8a2.5 2.5 0 0 0 3 0"/>',
+    'maintenance and repair': '<rect x="3" y="5.5" width="8.5" height="15"/><rect x="12.5" y="5.5" width="8.5" height="15"/><path d="M5.5 8.5h1.2M8.2 8.5h1.2M5.5 11.8h1.2M8.2 11.8h1.2M5.5 15.1h1.2M8.2 15.1h1.2M15 8.5h1.2M17.7 8.5h1.2M15 11.8h1.2M17.7 11.8h1.2M15 15.1h1.2M17.7 15.1h1.2"/>',
+    'home/rent': '<rect x="3" y="5.5" width="8.5" height="15"/><rect x="12.5" y="5.5" width="8.5" height="15"/><path d="M5.5 8.5h1.2M8.2 8.5h1.2M5.5 11.8h1.2M8.2 11.8h1.2M5.5 15.1h1.2M8.2 15.1h1.2M15 8.5h1.2M17.7 8.5h1.2M15 11.8h1.2M17.7 11.8h1.2M15 15.1h1.2M17.7 15.1h1.2"/>',
+    'meat and fish': '<path d="M3 12c2.8-4.4 7-5.8 10.8-4.8 2 .5 3.6 1.8 4.6 3l2.6-2v7.6l-2.6-2c-1 1.2-2.6 2.5-4.6 3-3.8 1-8-.4-10.8-4.8z"/><circle cx="7.8" cy="11.3" r=".8" fill="currentColor"/><path d="M11.5 8.6c1 2.2 1 4.6 0 6.8"/>',
+    'meat & fish': '<path d="M3 12c2.8-4.4 7-5.8 10.8-4.8 2 .5 3.6 1.8 4.6 3l2.6-2v7.6l-2.6-2c-1 1.2-2.6 2.5-4.6 3-3.8 1-8-.4-10.8-4.8z"/><circle cx="7.8" cy="11.3" r=".8" fill="currentColor"/><path d="M11.5 8.6c1 2.2 1 4.6 0 6.8"/>',
+    'milk and dairy': '<circle cx="12" cy="13" r="6.8"/><circle cx="9.6" cy="12.2" r=".7" fill="currentColor"/><circle cx="14.4" cy="12.2" r=".7" fill="currentColor"/><path d="M9.6 15.5a3.3 3.3 0 0 0 4.8 0"/><path d="M12 6.2c0-2 1.8-3 2.8-1.6"/><path d="M5.2 12.2a1.4 1.4 0 0 0 0 2.6M18.8 12.2a1.4 1.4 0 0 1 0 2.6"/>',
+    'milk & dairy': '<circle cx="12" cy="13" r="6.8"/><circle cx="9.6" cy="12.2" r=".7" fill="currentColor"/><circle cx="14.4" cy="12.2" r=".7" fill="currentColor"/><path d="M9.6 15.5a3.3 3.3 0 0 0 4.8 0"/><path d="M12 6.2c0-2 1.8-3 2.8-1.6"/><path d="M5.2 12.2a1.4 1.4 0 0 0 0 2.6M18.8 12.2a1.4 1.4 0 0 1 0 2.6"/>',
+    'kids': '<circle cx="12" cy="13" r="6.8"/><circle cx="9.6" cy="12.2" r=".7" fill="currentColor"/><circle cx="14.4" cy="12.2" r=".7" fill="currentColor"/><path d="M9.6 15.5a3.3 3.3 0 0 0 4.8 0"/><path d="M12 6.2c0-2 1.8-3 2.8-1.6"/><path d="M5.2 12.2a1.4 1.4 0 0 0 0 2.6M18.8 12.2a1.4 1.4 0 0 1 0 2.6"/>',
+    'pets': '<path d="M6.8 20.2v-5.6c0-2.1 1.5-3.8 3.6-3.8h3.8c1.9 0 3.3-1.4 3.5-3.2l.4-2 1.8 1.5.5 3.1v10"/><path d="M9.5 20.2v-4.2M14.2 20.2v-4.2M17.2 20.2v-4.2"/><path d="M6.8 12.8c-2.2-.3-3.4-2.2-2.6-4.2.5-1.2 1.8-1.7 2.8-1"/>',
+    'renovation': '<path d="M14.6 3.5l5.9 5.9-6.6 6.6a1.5 1.5 0 0 1-2.1 0l-3.8-3.8a1.5 1.5 0 0 1 0-2.1l6.6-6.6z"/><path d="M10.2 12.2l-5.6 5.6a1.6 1.6 0 0 0 2.2 2.2l5.6-5.6"/><line x1="12.5" y1="6.8" x2="17.2" y2="11.5"/>',
+    'sadaqah': '<path d="M9.5 6.8l-1-3h7l-1 3"/><path d="M8.5 7.2h7c2.8 2.4 4.2 5.4 4.2 8.2a5.2 5.2 0 0 1-5.2 5.1h-5a5.2 5.2 0 0 1-5.2-5.1c0-2.8 1.4-5.8 4.2-8.2z"/><path d="M12 10.5v7M13.8 12.2c-.3-.7-1-1-1.8-1s-1.8.5-1.8 1.4c0 1 .9 1.2 1.8 1.4.9.2 1.9.5 1.9 1.5s-.9 1.4-1.9 1.4c-.9 0-1.6-.3-1.9-1"/>',
+    'deposits': '<path d="M9.5 6.8l-1-3h7l-1 3"/><path d="M8.5 7.2h7c2.8 2.4 4.2 5.4 4.2 8.2a5.2 5.2 0 0 1-5.2 5.1h-5a5.2 5.2 0 0 1-5.2-5.1c0-2.8 1.4-5.8 4.2-8.2z"/><path d="M12 10.5v7M13.8 12.2c-.3-.7-1-1-1.8-1s-1.8.5-1.8 1.4c0 1 .9 1.2 1.8 1.4.9.2 1.9.5 1.9 1.5s-.9 1.4-1.9 1.4c-.9 0-1.6-.3-1.9-1"/>',
+    'shopping': '<path d="M6.2 8.2h11.6l1.3 12H4.9l1.3-12z"/><path d="M9.2 8.2V6.2a2.8 2.8 0 0 1 5.6 0v2"/>',
+    'utensils': '<path d="M4.5 10.5h15v6.8a3.2 3.2 0 0 1-3.2 3.2H7.7a3.2 3.2 0 0 1-3.2-3.2v-6.8z"/><line x1="3" y1="10.5" x2="21" y2="10.5"/><path d="M8.5 10.5V8.6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.9"/><circle cx="12" cy="5.2" r="1.1"/><line x1="2.5" y1="13" x2="4.5" y2="13"/><line x1="19.5" y1="13" x2="21.5" y2="13"/>',
+    'vegetables': '<path d="M12 3.8c2.2 0 3.4 2.4 5 3.3 1.8 1 4.2.5 4.2 3.2 0 2-1.8 3.2-2.6 4.8-.7 1.7-.4 4.3-2.3 5.1-1.8.8-3-.7-4.3-.7s-2.5 1.5-4.3.7c-1.9-.8-1.6-3.4-2.3-5.1-.8-1.6-2.6-2.8-2.6-4.8 0-2.7 2.4-2.2 4.2-3.2C8.6 6.2 9.8 3.8 12 3.8z"/><circle cx="12" cy="12.2" r="1.3" fill="currentColor"/><path d="M12 9.6v5.2M9.6 12.2h4.8"/>',
+    'gowdown rent': '<path d="M4 10v10h16V10"/><path d="M3 10l1.8-5.5h14.4L21 10a2.5 2.5 0 0 1-4.5 1.2A2.5 2.5 0 0 1 12 11.2a2.5 2.5 0 0 1-4.5 0A2.5 2.5 0 0 1 3 10z"/><rect x="9.5" y="14.5" width="5" height="5.5"/>',
+    'net income': '<path d="M3 17.5h5.5l4.2 1.8h5.2c1.2 0 2.1-.9 2.1-2s-.9-1.8-2.1-1.8H13l-2.5-1.4H6.5"/><circle cx="14.5" cy="7.5" r="2.6"/><circle cx="10.2" cy="10.4" r="2"/>',
     'others': '<circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/>'
+  };
+
+  // Clear Hinglish Help Guide for every ? button in Settings
+  const HELP_GUIDES = {
+    'group-version': {
+      title: 'App Version & Update',
+      body: 'Yahan aapka current version dikhta hai (jaise v7) aur naya update safe tareeke se reload karne ka button milta hai. Isse aapka koi bhi kharcha data delete nahi hota.'
+    },
+    'app-version': {
+      title: 'My Kharcha Version',
+      body: 'Har naye upgrade par whole number version badhta hai (v6, v7, v8...). Aapka poora data phone ke IndexedDB database mein safely save rehta hai.'
+    },
+    'check-update': {
+      title: 'Check / Reload Latest Update',
+      body: 'Jab GitHub par naya update aata hai, is button ko dabane se sirf "kharcha" ka purana cache clear hota hai aur latest version load ho jata hai.\n\nAapke Khata/Ledger apps ya IndexedDB data ko bilkul touch nahi karta.'
+    },
+    'group-balance': {
+      title: 'Balance Options',
+      body: 'Ye options tay karte hain ki Home screen ke Balance aur Donut chart mein kaun-kaun se entries aur limits ginti hon.'
+    },
+    'carry-over': {
+      title: 'Carry Over',
+      body: 'ON rakhne par pichhle mahine ka bacha hua (ya minus) balance is mahine ke Balance mein judta hai.\n\nOFF rakhne par sirf current mahine ka Income minus Expense dikhega.'
+    },
+    'budget-mode': {
+      title: 'Budget Mode',
+      body: 'ON karne par aap ek Monthly Budget set kar sakte hain (jaise ₹25,000). Month view mein upar progress bar dikhega jo batata hai ki budget ka kitna % kharch hua.'
+    },
+    'future-records': {
+      title: 'Future Recurring Records',
+      body: 'Agar koi entry aaj ke baad ki date par daali gayi hai:\n• OFF (default): Aaj ke Balance mein nahi judegi (Monefy Pro jaisa).\n• ON: Future-dated entries bhi Balance mein include ho jayengi.'
+    },
+    'group-general': {
+      title: 'General Settings',
+      body: 'Theme, currency format, aur app ki Edit/Delete security PIN yahan se manage hoti hai.'
+    },
+    'dark-theme': {
+      title: 'Dark Theme',
+      body: 'Default ON rehta hai (charcoal dark look). Ise OFF karne par Light Theme lag jata hai.'
+    },
+    'currency': {
+      title: 'Currency (INR ₹)',
+      body: 'Poori app Indian Rupee (₹) aur Indian comma format (jaise ₹14,57,500) mein amounts dikhati hai.'
+    },
+    'passcode': {
+      title: '4-Digit Edit Passcode',
+      body: 'Default PIN 7860 hai (yahan se badal sakte hain). Ye PIN in kaamon ke liye zaroori hai:\n• Entry Edit ya Delete karna\n• Sheet URL / Secret dekhna ya copy karna\n• CSV / JSON / Sheet Restore karna\n• Recycle Bin se Forever Delete karna\n\n5 galat koshishon par 1 minute ka lock lagta hai.'
+    },
+    'group-data': {
+      title: 'Data & Backup',
+      body: 'Apna poora history import, export, aur deleted entries ko 30 din ke andar wapas restore karne ke options yahan milte hain.'
+    },
+    'import-csv': {
+      title: 'Import Monefy Pro CSV',
+      body: 'Monefy Pro ki exported CSV (; ya , wali) se poori history 1-tap mein import hoti hai. Missing categories apne aap ban jati hain aur replace karne se pehle poora preview (Income/Expense/Skipped rows) dikhta hai.'
+    },
+    'recycle-bin': {
+      title: '30-Day Recycle Bin',
+      body: 'Delete ki gayi har entry seedha khatam hone ke bajay 30 din ke liye Recycle Bin mein jati hai. Yahan se aap use wapas Restore kar sakte hain ya PIN daal kar hamesha ke liye delete kar sakte hain.'
+    },
+    'export-csv': {
+      title: 'Export to CSV',
+      body: 'Aapki saari active entries ko Excel / Google Sheets khulne layak CSV file mein download kar deta hai.'
+    },
+    'export-json': {
+      title: 'Export JSON Backup',
+      body: 'Aapke saare transactions, categories, aur settings ka offline backup download karta hai.\n\nSecurity ke liye PIN, Sync Secret, aur Sheet URL is file se hata diye jate hain.'
+    },
+    'import-json': {
+      title: 'Import / Restore JSON',
+      body: 'Pehle se download kiye gaye My Kharcha JSON backup se data wapas restore karta hai. Aapke local PIN aur sync keys safe rehte hain.'
+    },
+    'group-sync': {
+      title: 'Google Sheets Sync & 2nd Mirror',
+      body: 'Aapka data automatically aapke personal Google Sheet aur 2nd Mirror Sheet (backup of backup) mein save hota hai.\n\n• URL & Script: Ready-made Apps Script copy karein.\n• Auto-sync: Har entry par background sync.\n• Health Check: Phone aur Google Sheet ke counts/totals compare karein.\n• Anti-overwrite guard: Doosre phone ya >50% drop se data bachata hai.'
+    }
   };
 
   const EXTRA_COLORS = [
@@ -934,8 +1014,8 @@ function runMonthlyBackup() {
   function buildDonutMarkup(data, isInteractive = true) {
     const cx = 200;
     const cy = 235;
-    const rOuter = 108;
-    const rInner = 75;
+    const rOuter = 114;
+    const rInner = 80;
     const totalExp = data.periodExpense;
     const { chosen, adjustedTotals } = pickDisplayCategories(data.categoryTotals);
 
@@ -989,9 +1069,9 @@ function runMonthlyBackup() {
       parts.push(`<circle cx="${cx}" cy="${cy}" r="${rInner - 1}" fill="var(--bg-main)" />`);
       const carryColor = data.carryOver >= 0 ? 'var(--green)' : 'var(--red)';
       parts.push(`
-        <text x="${cx}" y="${cy - 19}" text-anchor="middle" fill="var(--green)" font-size="18.5" font-weight="700">${formatINR(data.periodIncome)}</text>
-        <text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="var(--red)" font-size="18.5" font-weight="700">${formatINR(data.periodExpense)}</text>
-        <text x="${cx}" y="${cy + 31}" text-anchor="middle" fill="${carryColor}" font-size="15.5" font-weight="600" opacity="${data.carryOver === 0 ? '0.68' : '1'}">${formatINR(data.carryOver)}</text>
+        <text x="${cx}" y="${cy - 20}" text-anchor="middle" fill="var(--green)" font-size="20" font-weight="700">${formatINR(data.periodIncome)}</text>
+        <text x="${cx}" y="${cy + 8}" text-anchor="middle" fill="var(--red)" font-size="20" font-weight="700">${formatINR(data.periodExpense)}</text>
+        <text x="${cx}" y="${cy + 34}" text-anchor="middle" fill="${carryColor}" font-size="16.5" font-weight="600" opacity="${data.carryOver === 0 ? '0.7' : '1'}">${formatINR(data.carryOver)}</text>
       `);
     }
 
@@ -1028,11 +1108,11 @@ function runMonthlyBackup() {
       const isActive = state.selectedCategory === cat.id || state.categoryFilter === cat.id;
       iconNodes.push(`
         <g class="cat-node ${isActive ? 'active' : ''}" data-cat="${cat.id}" transform="translate(${slot.x}, ${slot.y})">
-          <circle class="cat-hit" r="29" fill="${isActive ? '#FFFFFF' : cat.color}" opacity="${isActive ? '0.26' : '0'}" />
-          <g transform="translate(-17, -23) scale(1.42)" fill="none" stroke="${cat.color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="${val > 0 ? '1' : '0.68'}">
+          <circle class="cat-hit" r="30" fill="${isActive ? '#FFFFFF' : cat.color}" opacity="${isActive ? '0.26' : '0'}" />
+          <g transform="translate(-19, -27) scale(1.6)" fill="none" stroke="${cat.color}" stroke-width="1.28" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision" opacity="${val > 0 ? '1' : '0.72'}">
             ${cat.svg}
           </g>
-          <text y="29" text-anchor="middle" fill="${val > 0 ? 'var(--text-primary)' : 'var(--text-muted)'}" font-size="15.5" font-weight="${val > 0 ? '600' : '400'}">${pct}%</text>
+          <text y="30" text-anchor="middle" fill="${val > 0 ? 'var(--text-primary)' : 'var(--text-muted)'}" font-size="16.5" font-weight="${val > 0 ? '700' : '500'}">${pct}%</text>
           <title>${escapeHTML(cat.name)}: ${formatINR(val)} (${pct}%)</title>
         </g>
       `);
@@ -2145,6 +2225,7 @@ function runMonthlyBackup() {
     }
     // Priority order: close topmost modal -> drawer -> settings -> list -> home
     const modals = [
+      'help-modal-backdrop',
       'passcode-modal-backdrop',
       'confirm-modal-backdrop',
       'script-modal-backdrop',
@@ -2536,6 +2617,29 @@ function runMonthlyBackup() {
     $('btn-copy-script').addEventListener('click', async () => {
       await navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE);
       showToast('Google Apps Script copied');
+    });
+
+    // ? Help Info Modal buttons in Settings
+    function closeHelpModal() {
+      $('help-modal-backdrop').classList.add('hidden');
+      popUiState('help-modal');
+    }
+    document.querySelectorAll('.help-q-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const key = btn.getAttribute('data-help');
+        const info = HELP_GUIDES[key];
+        if (!info) return;
+        $('help-modal-title').textContent = info.title;
+        $('help-modal-body').textContent = info.body;
+        $('help-modal-backdrop').classList.remove('hidden');
+        pushUiState('help-modal');
+      });
+    });
+    $('btn-close-help').addEventListener('click', closeHelpModal);
+    $('btn-help-ok').addEventListener('click', closeHelpModal);
+    $('help-modal-backdrop').addEventListener('click', (e) => {
+      if (e.target === $('help-modal-backdrop')) closeHelpModal();
     });
 
     // In-App Confirm Modal

@@ -178,50 +178,70 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v6</span>
+        <span class="version-badge-top">v7</span>
       </header>
 
       <div class="settings-body">
         <!-- App Version & Update -->
         <div class="settings-group">
-          <div class="settings-group-header">APP VERSION &amp; UPDATE</div>
+          <div class="settings-group-header">
+            <span>APP VERSION &amp; UPDATE</span>
+            <button type="button" class="help-q-btn" data-help="group-version" aria-label="Help">?</button>
+          </div>
           <div class="settings-row">
             <div class="settings-row-info">
               <span class="settings-row-title">My Kharcha</span>
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
-            <span class="version-pill">v6</span>
+            <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
+            <span class="version-pill">v7</span>
           </div>
-          <button id="btn-check-update" class="settings-row action-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Check / Reload Latest Update</span>
-              <span class="settings-row-desc">Clears only Kharcha app cache (keeps all data safe)</span>
-            </div>
+          <div class="settings-row action-row" id="row-check-update">
+            <button type="button" id="btn-check-update" class="settings-row-btn">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Check / Reload Latest Update</span>
+                <span class="settings-row-desc">Clears only Kharcha app cache (keeps all data safe)</span>
+              </div>
+            </button>
+            <button type="button" class="help-q-btn" data-help="check-update" aria-label="Help">?</button>
             <span class="settings-value-pill">Reload</span>
-          </button>
+          </div>
         </div>
 
         <!-- Balance Options -->
         <div class="settings-group">
-          <div class="settings-group-header">BALANCE</div>
+          <div class="settings-group-header">
+            <span>BALANCE</span>
+            <button type="button" class="help-q-btn" data-help="group-balance" aria-label="Help">?</button>
+          </div>
 
-          <label class="settings-row toggle-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Carry over</span>
-              <span class="settings-row-desc">Include previous period net balance</span>
-            </div>
-            <input id="setting-carry-over" type="checkbox" class="toggle-input" />
-            <span class="toggle-switch"></span>
-          </label>
+          <div class="settings-row">
+            <label class="settings-row-main" for="setting-carry-over">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Carry over</span>
+                <span class="settings-row-desc">Include previous period net balance</span>
+              </div>
+            </label>
+            <button type="button" class="help-q-btn" data-help="carry-over" aria-label="Help">?</button>
+            <label class="switch-wrap">
+              <input id="setting-carry-over" type="checkbox" class="toggle-input" />
+              <span class="toggle-switch"></span>
+            </label>
+          </div>
 
-          <label class="settings-row toggle-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Budget mode</span>
-              <span class="settings-row-desc">Track spending against a monthly limit</span>
-            </div>
-            <input id="setting-budget-mode" type="checkbox" class="toggle-input" />
-            <span class="toggle-switch"></span>
-          </label>
+          <div class="settings-row">
+            <label class="settings-row-main" for="setting-budget-mode">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Budget mode</span>
+                <span class="settings-row-desc">Track spending against a monthly limit</span>
+              </div>
+            </label>
+            <button type="button" class="help-q-btn" data-help="budget-mode" aria-label="Help">?</button>
+            <label class="switch-wrap">
+              <input id="setting-budget-mode" type="checkbox" class="toggle-input" />
+              <span class="toggle-switch"></span>
+            </label>
+          </div>
 
           <div id="budget-amount-row" class="settings-row input-row hidden">
             <div class="settings-row-info">
@@ -230,96 +250,134 @@
             <input id="setting-budget-amount" type="number" min="0" step="100" placeholder="25000" class="inline-number-input" />
           </div>
 
-          <label class="settings-row toggle-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Future recurring records</span>
-              <span class="settings-row-desc">Include future-dated entries after today (default OFF)</span>
-            </div>
-            <input id="setting-future-records" type="checkbox" class="toggle-input" />
-            <span class="toggle-switch"></span>
-          </label>
+          <div class="settings-row">
+            <label class="settings-row-main" for="setting-future-records">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Future recurring records</span>
+                <span class="settings-row-desc">Include future-dated entries after today</span>
+              </div>
+            </label>
+            <button type="button" class="help-q-btn" data-help="future-records" aria-label="Help">?</button>
+            <label class="switch-wrap">
+              <input id="setting-future-records" type="checkbox" class="toggle-input" />
+              <span class="toggle-switch"></span>
+            </label>
+          </div>
         </div>
 
         <!-- General Settings -->
         <div class="settings-group">
-          <div class="settings-group-header">GENERAL</div>
+          <div class="settings-group-header">
+            <span>GENERAL</span>
+            <button type="button" class="help-q-btn" data-help="group-general" aria-label="Help">?</button>
+          </div>
 
-          <label class="settings-row toggle-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Dark theme</span>
-              <span class="settings-row-desc">Charcoal dark UI (default ON)</span>
-            </div>
-            <input id="setting-dark-theme" type="checkbox" class="toggle-input" checked />
-            <span class="toggle-switch"></span>
-          </label>
+          <div class="settings-row">
+            <label class="settings-row-main" for="setting-dark-theme">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Dark theme</span>
+                <span class="settings-row-desc">Charcoal dark UI (default ON)</span>
+              </div>
+            </label>
+            <button type="button" class="help-q-btn" data-help="dark-theme" aria-label="Help">?</button>
+            <label class="switch-wrap">
+              <input id="setting-dark-theme" type="checkbox" class="toggle-input" checked />
+              <span class="toggle-switch"></span>
+            </label>
+          </div>
 
           <div class="settings-row">
             <div class="settings-row-info">
               <span class="settings-row-title">Currency</span>
               <span class="settings-row-desc">Indian numbering format (₹1,23,456)</span>
             </div>
+            <button type="button" class="help-q-btn" data-help="currency" aria-label="Help">?</button>
             <span class="settings-value-pill">INR (₹)</span>
           </div>
 
-          <button id="btn-passcode-setting" class="settings-row action-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">4-Digit Edit Passcode</span>
-              <span id="passcode-status-desc" class="settings-row-desc">Protects Edit, Delete, Restore &amp; Secrets</span>
-            </div>
+          <div class="settings-row action-row">
+            <button type="button" id="btn-passcode-setting" class="settings-row-btn">
+              <div class="settings-row-info">
+                <span class="settings-row-title">4-Digit Edit Passcode</span>
+                <span id="passcode-status-desc" class="settings-row-desc">Protects Edit, Delete, Restore &amp; Secrets</span>
+              </div>
+            </button>
+            <button type="button" class="help-q-btn" data-help="passcode" aria-label="Help">?</button>
             <span id="passcode-badge" class="settings-value-pill">Change PIN</span>
-          </button>
+          </div>
         </div>
 
         <!-- Data & Backup -->
         <div class="settings-group">
-          <div class="settings-group-header">DATA &amp; BACKUP</div>
+          <div class="settings-group-header">
+            <span>DATA &amp; BACKUP</span>
+            <button type="button" class="help-q-btn" data-help="group-data" aria-label="Help">?</button>
+          </div>
 
-          <label class="settings-row action-row file-label">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Import Monefy Pro CSV (;)</span>
-              <span class="settings-row-desc">1-tap full history import with preview &amp; auto-categories</span>
-            </div>
-            <span class="settings-value-pill">Import CSV</span>
-            <input id="input-import-monefy" type="file" accept=".csv,text/csv,text/plain" hidden />
-          </label>
+          <div class="settings-row action-row">
+            <label class="settings-row-main file-label">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Import Monefy Pro CSV (;)</span>
+                <span class="settings-row-desc">1-tap full history import with preview</span>
+              </div>
+              <input id="input-import-monefy" type="file" accept=".csv,text/csv,text/plain" hidden />
+            </label>
+            <button type="button" class="help-q-btn" data-help="import-csv" aria-label="Help">?</button>
+            <span class="settings-value-pill">Import</span>
+          </div>
 
-          <button id="btn-open-recycle-bin" class="settings-row action-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">30-Day Recycle Bin</span>
-              <span class="settings-row-desc">Restore deleted entries or delete forever</span>
-            </div>
+          <div class="settings-row action-row">
+            <button type="button" id="btn-open-recycle-bin" class="settings-row-btn">
+              <div class="settings-row-info">
+                <span class="settings-row-title">30-Day Recycle Bin</span>
+                <span class="settings-row-desc">Restore deleted entries or delete forever</span>
+              </div>
+            </button>
+            <button type="button" class="help-q-btn" data-help="recycle-bin" aria-label="Help">?</button>
             <span id="recycle-count-badge" class="count-badge muted">0</span>
-          </button>
+          </div>
 
-          <button id="btn-export-csv" class="settings-row action-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Export to CSV</span>
-              <span class="settings-row-desc">Spreadsheet-ready transaction list</span>
-            </div>
+          <div class="settings-row action-row">
+            <button type="button" id="btn-export-csv" class="settings-row-btn">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Export to CSV</span>
+                <span class="settings-row-desc">Spreadsheet-ready transaction list</span>
+              </div>
+            </button>
+            <button type="button" class="help-q-btn" data-help="export-csv" aria-label="Help">?</button>
             <span class="settings-chevron">&rsaquo;</span>
-          </button>
+          </div>
 
-          <button id="btn-export-json" class="settings-row action-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Export JSON backup</span>
-              <span class="settings-row-desc">Full offline backup of data, categories &amp; settings</span>
-            </div>
+          <div class="settings-row action-row">
+            <button type="button" id="btn-export-json" class="settings-row-btn">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Export JSON backup</span>
+                <span class="settings-row-desc">Safe offline backup (PIN &amp; keys stripped)</span>
+              </div>
+            </button>
+            <button type="button" class="help-q-btn" data-help="export-json" aria-label="Help">?</button>
             <span class="settings-chevron">&rsaquo;</span>
-          </button>
+          </div>
 
-          <label class="settings-row action-row file-label">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Import / Restore JSON backup</span>
-              <span class="settings-row-desc">Restore from a My Kharcha JSON file</span>
-            </div>
+          <div class="settings-row action-row">
+            <label class="settings-row-main file-label">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Import / Restore JSON backup</span>
+                <span class="settings-row-desc">Restore from a My Kharcha JSON file</span>
+              </div>
+              <input id="input-import-json" type="file" accept=".json,application/json" hidden />
+            </label>
+            <button type="button" class="help-q-btn" data-help="import-json" aria-label="Help">?</button>
             <span class="settings-chevron">&rsaquo;</span>
-            <input id="input-import-json" type="file" accept=".json,application/json" hidden />
-          </label>
+          </div>
         </div>
 
         <!-- Google Sheets Auto-Sync + 2nd Mirror Sheet -->
         <div class="settings-group">
-          <div class="settings-group-header">GOOGLE SHEETS SYNC &amp; MIRROR BACKUP</div>
+          <div class="settings-group-header">
+            <span>GOOGLE SHEETS SYNC &amp; MIRROR</span>
+            <button type="button" class="help-q-btn" data-help="group-sync" aria-label="Help">?</button>
+          </div>
 
           <div class="settings-row stacked-row">
             <div class="sync-header-line">
@@ -379,7 +437,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v6</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v7</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -618,6 +676,22 @@
           <pre id="apps-script-code" class="script-code-box"></pre>
           <div class="modal-actions">
             <button type="button" id="btn-copy-script" class="btn-primary">Copy Full Script</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== HELP INFO MODAL (? Button Guide) ==================== -->
+    <div id="help-modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet compact-modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h2 id="help-modal-title">Help</h2>
+          <button id="btn-close-help" class="icon-btn small" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p id="help-modal-body" class="help-modal-text"></p>
+          <div class="modal-actions">
+            <button type="button" id="btn-help-ok" class="btn-primary">Samajh Aa Gaya</button>
           </div>
         </div>
       </div>

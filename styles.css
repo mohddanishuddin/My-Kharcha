@@ -103,10 +103,13 @@ button {
   z-index: 20;
   background-color: #2B2B2B;
   transform: translate3d(100%, 0, 0);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.45);
 }
 
 .settings-screen.active {
   transform: translate3d(0, 0, 0);
+  opacity: 1;
 }
 
 html[data-theme="light"] .settings-screen {
@@ -201,21 +204,21 @@ html[data-theme="light"] .settings-screen {
   letter-spacing: 0.4px;
 }
 
-/* Period / Month Strip */
+/* Period / Month Strip (BIG & Bold!) */
 .period-strip {
-  height: 34px;
-  min-height: 34px;
+  height: 46px;
+  min-height: 46px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px;
+  padding: 0 8px;
   background-color: var(--bg-main);
 }
 
 .strip-nav {
-  width: 30px;
-  height: 30px;
-  font-size: 22px;
+  width: 34px;
+  height: 34px;
+  font-size: 26px;
   line-height: 1;
   color: var(--green);
   border-radius: 50%;
@@ -233,22 +236,24 @@ html[data-theme="light"] .settings-screen {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 26px;
-  font-size: 16.5px;
-  font-weight: 500;
+  gap: 28px;
+  font-size: 22px;
+  font-weight: 600;
   color: var(--green);
   overflow: hidden;
 }
 
 .period-label-prev {
   opacity: 0.52;
-  font-size: 15px;
+  font-size: 18px;
+  font-weight: 500;
   cursor: pointer;
 }
 
 .period-label-current {
   color: var(--green);
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 22px;
   white-space: nowrap;
 }
 
@@ -672,16 +677,16 @@ html[data-theme="light"] .settings-screen {
 }
 
 .balance-btn {
-  min-width: 204px;
-  height: 42px;
-  padding: 0 22px;
+  min-width: 230px;
+  height: 48px;
+  padding: 0 24px;
   border-radius: 6px;
   background-color: var(--green);
   color: #FFFFFF;
-  font-size: 17.5px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  font-size: 19.5px;
+  font-weight: 700;
+  letter-spacing: 0.25px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
   transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
 }
 
@@ -690,9 +695,9 @@ html[data-theme="light"] .settings-screen {
 }
 
 .balance-btn.compact {
-  min-width: 192px;
-  height: 39px;
-  font-size: 16.5px;
+  min-width: 204px;
+  height: 42px;
+  font-size: 17.5px;
 }
 
 .balance-btn:active {
@@ -707,8 +712,8 @@ html[data-theme="light"] .settings-screen {
 }
 
 .fab-outline {
-  width: clamp(72px, 11.2dvh, 92px);
-  height: clamp(72px, 11.2dvh, 92px);
+  width: clamp(76px, 11.6dvh, 96px);
+  height: clamp(76px, 11.6dvh, 96px);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -718,12 +723,12 @@ html[data-theme="light"] .settings-screen {
 }
 
 .fab-outline.expense {
-  border: 6px solid var(--red-ring);
+  border: 6.5px solid var(--red-ring);
   color: var(--red-ring);
 }
 
 .fab-outline.income {
-  border: 6px solid var(--green);
+  border: 6.5px solid var(--green);
   color: var(--green);
 }
 
@@ -866,14 +871,17 @@ html[data-theme="light"] .settings-group {
 }
 
 .settings-group-header {
-  padding: 9px 18px;
-  font-size: 12.5px;
+  padding: 11px 16px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.6px;
-  color: var(--text-secondary);
+  color: var(--text-primary);
   background-color: #363636;
   border-top: 1px solid var(--border-subtle);
   border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 html[data-theme="light"] .settings-group-header {
@@ -885,22 +893,38 @@ html[data-theme="light"] .settings-group-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 13px 18px;
-  gap: 12px;
+  padding: 15px 16px;
+  gap: 10px;
   border-bottom: 1px solid var(--border-subtle);
   text-align: left;
+}
+
+.settings-row-main,
+.settings-row-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  text-align: left;
   cursor: pointer;
+}
+
+.switch-wrap {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .settings-row.stacked-row {
   flex-direction: column;
   align-items: stretch;
   cursor: default;
-  gap: 10px;
+  gap: 12px;
 }
 
 .settings-row.action-row:active {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: rgba(255, 255, 255, 0.06);
 }
 
 .settings-row-info {
@@ -911,15 +935,47 @@ html[data-theme="light"] .settings-group-header {
 }
 
 .settings-row-title {
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 17px;
+  font-weight: 600;
   color: var(--text-primary);
+  line-height: 1.25;
 }
 
 .settings-row-desc {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+/* Circular ? Help Button */
+.help-q-btn {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(105, 201, 136, 0.65);
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: rgba(105, 201, 136, 0.1);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.help-q-btn:active {
+  transform: scale(0.9);
+  background-color: rgba(105, 201, 136, 0.25);
+}
+
+.help-modal-text {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  white-space: pre-line;
 }
 
 .version-pill {

@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first personal expense tracker (v6) with smooth Monefy Pro-inspired UI, swipe navigation, Indian Rupee (INR) formatting, Monefy CSV import, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
-  "version": "6",
+  "description": "Offline-first personal expense tracker (v7) with HD Monefy Pro-style icons, larger readable UI, ? help guides, smooth animations, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
+  "version": "7",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
