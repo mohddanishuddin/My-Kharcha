@@ -77,6 +77,8 @@
         </div>
         <div class="budget-track">
           <div id="budget-fill" class="budget-fill"></div>
+          <div id="budget-over-fill" class="budget-over-fill hidden"></div>
+          <div id="budget-limit-marker" class="budget-limit-marker hidden"></div>
         </div>
       </div>
 
@@ -114,12 +116,8 @@
         <!-- LIST: Date-Wise Collapsible Transactions with Smooth Swipe Carousel -->
         <div id="list-view" class="view-panel">
           <div class="list-balance-header">
-            <button id="btn-toggle-from-list" class="list-icon-btn" title="Chart view" aria-label="Switch to chart view">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="4" y1="7" x2="20" y2="7" />
-                <line x1="4" y1="12" x2="20" y2="12" />
-                <line x1="4" y1="17" x2="20" y2="17" />
-              </svg>
+            <button id="btn-toggle-from-list" class="side-bars-btn list-side-bars-btn" title="Chart view" aria-label="Switch to chart view">
+              <span></span><span></span><span></span>
             </button>
             <button id="btn-balance-top" class="balance-btn compact">Balance ₹0</button>
             <button id="btn-sort-toggle" class="list-icon-btn accent" title="Switch Date / Category view" aria-label="Toggle Date or Category view">
@@ -186,7 +184,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v16</span>
+        <span class="version-badge-top">v17</span>
       </header>
 
       <div class="settings-body">
@@ -202,7 +200,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v16</span>
+            <span class="version-pill">v17</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -445,7 +443,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v16</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v17</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>

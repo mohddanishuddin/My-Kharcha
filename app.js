@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v16';
+  const APP_VERSION = 'v17';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -991,30 +991,41 @@ function runMonthlyBackup() {
     nextBtn.classList.toggle('disabled', !allowNext);
 
     if (state.periodType === 'month') {
+      const fmtShortMonth = (d) => `${MONTH_SHORT[d.getMonth()].toUpperCase()} ${String(d.getFullYear()).slice(-2)}`;
       const currDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth(), 1);
       const prevDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth() - 1, 1);
+      const nextDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth() + 1, 1);
+      labels.classList.add('month-mode');
       labels.innerHTML = `
-        <span class="period-label-prev" id="lbl-prev-month">${MONTH_SHORT[prevDate.getMonth()]} ${prevDate.getFullYear()}</span>
-        <span class="period-label-current">${MONTH_NAMES[currDate.getMonth()]} ${currDate.getFullYear()}</span>
+        <span class="period-label-side period-label-prev" id="lbl-prev-month">${fmtShortMonth(prevDate)}</span>
+        <span class="period-label-current">${fmtShortMonth(currDate)}</span>
+        ${allowNext
+          ? `<span class="period-label-side period-label-next" id="lbl-next-month">${fmtShortMonth(nextDate)}</span>`
+          : `<span class="period-label-side period-label-next empty" aria-hidden="true"></span>`}
       `;
       const prevEl = $('lbl-prev-month');
       if (prevEl) prevEl.onclick = () => shiftPeriod(-1);
-    } else if (state.periodType === 'year') {
-      labels.innerHTML = `<span class="period-label-current">${state.anchorDate.getFullYear()}</span>`;
-    } else if (state.periodType === 'all') {
-      const todayISO = getTodayISO();
-      const active = getActiveTransactions().filter((t) => t.date <= todayISO);
-      if (active.length > 0) {
-        const sorted = active.map((t) => t.date).sort();
-        const endDate = sorted[sorted.length - 1] > todayISO ? todayISO : sorted[sorted.length - 1];
-        labels.innerHTML = `<span class="period-label-current">${formatReadableDate(sorted[0], true)} - ${formatReadableDate(endDate, true)}</span>`;
-      } else {
-        labels.innerHTML = `<span class="period-label-current">All time</span>`;
+      const nextEl = $('lbl-next-month');
+      if (nextEl) nextEl.onclick = () => shiftPeriod(1);
+    } else {
+      labels.classList.remove('month-mode');
+      if (state.periodType === 'year') {
+        labels.innerHTML = `<span class="period-label-current">${state.anchorDate.getFullYear()}</span>`;
+      } else if (state.periodType === 'all') {
+        const todayISO = getTodayISO();
+        const active = getActiveTransactions().filter((t) => t.date <= todayISO);
+        if (active.length > 0) {
+          const sorted = active.map((t) => t.date).sort();
+          const endDate = sorted[sorted.length - 1] > todayISO ? todayISO : sorted[sorted.length - 1];
+          labels.innerHTML = `<span class="period-label-current">${formatReadableDate(sorted[0], true)} - ${formatReadableDate(endDate, true)}</span>`;
+        } else {
+          labels.innerHTML = `<span class="period-label-current">All time</span>`;
+        }
+      } else if (start && end && start !== end) {
+        labels.innerHTML = `<span class="period-label-current">${formatReadableDate(start, true)} - ${formatReadableDate(end, true)}</span>`;
+      } else if (start) {
+        labels.innerHTML = `<span class="period-label-current">${formatReadableDate(start, true)}</span>`;
       }
-    } else if (start && end && start !== end) {
-      labels.innerHTML = `<span class="period-label-current">${formatReadableDate(start, true)} - ${formatReadableDate(end, true)}</span>`;
-    } else if (start) {
-      labels.innerHTML = `<span class="period-label-current">${formatReadableDate(start, true)}</span>`;
     }
   }
 
@@ -1027,12 +1038,37 @@ function runMonthlyBackup() {
     }
     bar.classList.remove('hidden');
     const budget = Number(state.settings.budgetAmount) || 1;
-    const pct = Math.min(100, Math.round((periodExpense / budget) * 100));
-    $('budget-bar-label').textContent = `Budget (${pct}%)`;
-    $('budget-bar-values').textContent = `${formatINR(periodExpense)} / ${formatINR(budget)}`;
+    const rawPct = Math.round((periodExpense / budget) * 100);
+    const labelEl = $('budget-bar-label');
     const fill = $('budget-fill');
-    fill.style.width = `${pct}%`;
-    fill.classList.toggle('over', periodExpense > budget);
+    const overFill = $('budget-over-fill');
+    const marker = $('budget-limit-marker');
+    $('budget-bar-values').textContent = `${formatINR(periodExpense)} / ${formatINR(budget)}`;
+
+    if (periodExpense <= budget) {
+      labelEl.textContent = `Budget (${rawPct}%)`;
+      labelEl.classList.remove('over');
+      fill.style.width = `${Math.max(0, rawPct)}%`;
+      fill.classList.remove('over');
+      if (overFill) overFill.classList.add('hidden');
+      if (marker) marker.classList.add('hidden');
+    } else {
+      const overPct = rawPct - 100;
+      const limitPct = Math.max(20, Math.min(92, (budget / periodExpense) * 100));
+      labelEl.textContent = `Budget (${rawPct}% • +${overPct}% over)`;
+      labelEl.classList.add('over');
+      fill.style.width = `${limitPct}%`;
+      fill.classList.remove('over');
+      if (overFill) {
+        overFill.style.left = `${limitPct}%`;
+        overFill.style.width = `${100 - limitPct}%`;
+        overFill.classList.remove('hidden');
+      }
+      if (marker) {
+        marker.style.left = `${limitPct}%`;
+        marker.classList.remove('hidden');
+      }
+    }
   }
 
   function polarToCartesian(cx, cy, r, angleDeg) {
@@ -1334,12 +1370,11 @@ function runMonthlyBackup() {
       });
 
       const rowsHtml = sortedItems.map((tx) => {
-        const accTag = state.account === 'all' ? `<div class="tx-account-tag">${ACCOUNT_LABELS[tx.account] || ''}</div>` : '';
         const amtPrefix = tx.type === 'income' ? '+' : '';
         return `
           <button type="button" class="tx-item" data-id="${tx.id}">
             <div class="tx-item-left">
-              <span class="tx-dot" style="background-color:${cat.color}"></span>
+              <span class="tx-dot ${tx.type}"></span>
               <div class="tx-info">
                 <div class="tx-cat">${formatReadableDate(tx.date, true)}</div>
                 ${tx.note ? `<div class="tx-note">${escapeHTML(tx.note)}</div>` : ''}
@@ -1347,7 +1382,6 @@ function runMonthlyBackup() {
             </div>
             <div class="tx-amount-col">
               <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
-              ${accTag}
             </div>
           </button>
         `;
@@ -1400,7 +1434,11 @@ function runMonthlyBackup() {
     );
 
     return sortedDates.map((dateStr) => {
-      const dayItems = groups[dateStr].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const dayItems = groups[dateStr].sort((a, b) => {
+        const diff = (Number(b.amount) || 0) - (Number(a.amount) || 0);
+        if (diff !== 0) return diff;
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
       let dayNet = 0;
       for (const tx of dayItems) {
         if (tx.type === 'income') dayNet += Number(tx.amount) || 0;
@@ -1416,14 +1454,11 @@ function runMonthlyBackup() {
         const noteText = tx.type === 'transfer'
           ? `${ACCOUNT_LABELS[tx.fromAccount] || ''} → ${ACCOUNT_LABELS[tx.toAccount] || ''}${tx.note ? ' • ' + tx.note : ''}`
           : (tx.note || '');
-        const accTag = state.account === 'all' && tx.type !== 'transfer'
-          ? `<div class="tx-account-tag">${ACCOUNT_LABELS[tx.account] || ''}</div>`
-          : '';
         const amtPrefix = tx.type === 'income' ? '+' : '';
         return `
           <button type="button" class="tx-item" data-id="${tx.id}">
             <div class="tx-item-left">
-              <span class="tx-dot" style="background-color:${cat.color}"></span>
+              <span class="tx-dot ${tx.type}"></span>
               <div class="tx-info">
                 <div class="tx-cat">${escapeHTML(cat.name)}</div>
                 ${noteText ? `<div class="tx-note">${escapeHTML(noteText)}</div>` : ''}
@@ -1431,7 +1466,6 @@ function runMonthlyBackup() {
             </div>
             <div class="tx-amount-col">
               <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
-              ${accTag}
             </div>
           </button>
         `;
