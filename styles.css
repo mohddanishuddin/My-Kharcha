@@ -709,13 +709,13 @@ html[data-theme="light"] .settings-screen {
 }
 
 .balance-btn {
-  min-width: 230px;
+  min-width: 236px;
   height: 48px;
-  padding: 0 24px;
+  padding: 0 26px;
   border-radius: 6px;
   background-color: var(--green);
   color: #FFFFFF;
-  font-size: 19.5px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.25px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
@@ -727,7 +727,7 @@ html[data-theme="light"] .settings-screen {
 }
 
 .balance-btn.compact {
-  min-width: 204px;
+  min-width: 208px;
   height: 42px;
   font-size: 17.5px;
 }
@@ -740,12 +740,12 @@ html[data-theme="light"] .settings-screen {
   display: flex;
   align-items: center;
   justify-content: space-around;
-  padding: 0 6px;
+  padding: 2px 4px 0;
 }
 
 .fab-outline {
-  width: clamp(76px, 11.6dvh, 96px);
-  height: clamp(76px, 11.6dvh, 96px);
+  width: clamp(92px, 13.6dvh, 120px);
+  height: clamp(92px, 13.6dvh, 120px);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -755,12 +755,12 @@ html[data-theme="light"] .settings-screen {
 }
 
 .fab-outline.expense {
-  border: 6.5px solid var(--red-ring);
+  border: 7.5px solid var(--red-ring);
   color: var(--red-ring);
 }
 
 .fab-outline.income {
-  border: 6.5px solid var(--green);
+  border: 7.5px solid var(--green);
   color: var(--green);
 }
 

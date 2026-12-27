@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v10';
+  const APP_VERSION = 'v11';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -181,28 +181,27 @@
     { id: 'other-income', name: 'Other Income', type: 'income', color: '#86EFAC', svg: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>' }
   ];
 
-  // Strict 4x4 perimeter around centered donut (200, 240), rOuter 112, rInner 79
+  // STRICT 14-slot Monefy Pro perimeter grid inside viewBox="0 0 400 474"
+  // Top: 4 | Right: 3 | Bottom: 4 | Left: 3 (generous breathing room around centered donut)
   const PERIMETER_SLOTS = [
-    // Top row (4)
-    { x: 42,  y: 44 },
-    { x: 146, y: 44 },
-    { x: 254, y: 44 },
-    { x: 358, y: 44 },
-    // Right column (4)
-    { x: 360, y: 132 },
-    { x: 360, y: 204 },
-    { x: 360, y: 276 },
-    { x: 360, y: 348 },
+    // Top row (4, left -> right)
+    { x: 46,  y: 44,  side: 'top' },
+    { x: 148, y: 44,  side: 'top' },
+    { x: 252, y: 44,  side: 'top' },
+    { x: 354, y: 44,  side: 'top' },
+    // Right side middle (3, top -> bottom)
+    { x: 356, y: 142, side: 'right' },
+    { x: 356, y: 237, side: 'right' },
+    { x: 356, y: 332, side: 'right' },
     // Bottom row (4, right -> left)
-    { x: 358, y: 434 },
-    { x: 254, y: 434 },
-    { x: 146, y: 434 },
-    { x: 42,  y: 434 },
-    // Left column (4, bottom -> top)
-    { x: 40,  y: 348 },
-    { x: 40,  y: 276 },
-    { x: 40,  y: 204 },
-    { x: 40,  y: 132 }
+    { x: 354, y: 422, side: 'bottom' },
+    { x: 252, y: 422, side: 'bottom' },
+    { x: 148, y: 422, side: 'bottom' },
+    { x: 46,  y: 422, side: 'bottom' },
+    // Left side middle (3, bottom -> top)
+    { x: 44,  y: 332, side: 'left' },
+    { x: 44,  y: 237, side: 'left' },
+    { x: 44,  y: 142, side: 'left' }
   ];
 
   const MONTH_NAMES = [
@@ -984,7 +983,7 @@ function runMonthlyBackup() {
     ].join(' ');
   }
 
-  // Pick up to 16 categories to display around the donut ring (prioritize those with spend!)
+  // Strict 14-slot picker: top 13 by spend + ONE '...' (Others) slot when >14 active categories
   function pickDisplayCategories(categoryTotals) {
     const allExp = getExpenseCategories().map((c) => {
       const smartSvg = SMART_ICON_MAP[c.name.trim().toLowerCase()];
@@ -995,18 +994,27 @@ function runMonthlyBackup() {
       .sort((a, b) => (categoryTotals[b.id] || 0) - (categoryTotals[a.id] || 0));
     const withoutSpend = allExp.filter((c) => !(categoryTotals[c.id] || 0));
 
-    let chosen = [...withSpend, ...withoutSpend].slice(0, 16);
-    const chosenIds = new Set(chosen.map((c) => c.id));
+    const othersTemplate = {
+      id: '__others_grouped__',
+      name: 'Others',
+      type: 'expense',
+      color: '#F97316',
+      svg: '<circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/>'
+    };
 
+    let chosen;
     const adjustedTotals = {};
-    chosen.forEach((c) => { adjustedTotals[c.id] = categoryTotals[c.id] || 0; });
-    let overflow = 0;
-    Object.keys(categoryTotals).forEach((id) => {
-      if (!chosenIds.has(id)) overflow += categoryTotals[id];
-    });
-    if (overflow > 0) {
-      const othersCat = chosen.find((c) => c.id === 'others') || chosen[chosen.length - 1];
-      if (othersCat) adjustedTotals[othersCat.id] = (adjustedTotals[othersCat.id] || 0) + overflow;
+
+    if (withSpend.length > 14) {
+      // Display top 13 categories + group ALL remaining smaller categories into ONE '...' Others slot
+      const top13 = withSpend.slice(0, 13);
+      const restSum = withSpend.slice(13).reduce((sum, c) => sum + (categoryTotals[c.id] || 0), 0);
+      chosen = [...top13, othersTemplate];
+      top13.forEach((c) => { adjustedTotals[c.id] = categoryTotals[c.id] || 0; });
+      adjustedTotals[othersTemplate.id] = restSum;
+    } else {
+      chosen = [...withSpend, ...withoutSpend].slice(0, 14);
+      chosen.forEach((c) => { adjustedTotals[c.id] = categoryTotals[c.id] || 0; });
     }
 
     return { chosen, adjustedTotals };
@@ -1014,16 +1022,16 @@ function runMonthlyBackup() {
 
   function buildDonutMarkup(data, isInteractive = true) {
     const cx = 200;
-    const cy = 235;
-    const rOuter = 114;
-    const rInner = 80;
+    const cy = 237;
+    const rOuter = 100;
+    const rInner = 67;
     const totalExp = data.periodExpense;
     const { chosen, adjustedTotals } = pickDisplayCategories(data.categoryTotals);
 
     const slotWithAngle = PERIMETER_SLOTS.map((s, idx) => {
       let ang = (Math.atan2(s.y - cy, s.x - cx) * 180 / Math.PI) + 90;
       if (ang < 0) ang += 360;
-      return { ...s, y: s.y - 5, idx, ang };
+      return { ...s, idx, ang };
     }).sort((a, b) => a.ang - b.ang);
 
     const parts = [];
@@ -1031,6 +1039,9 @@ function runMonthlyBackup() {
     let currentAngle = 0;
     const catSlotMap = {};
     chosen.forEach((cat, i) => { catSlotMap[cat.id] = slotWithAngle[i]; });
+
+    // Subtle smooth outer shadow ring for crisp circular silhouette
+    parts.push(`<circle cx="${cx}" cy="${cy}" r="${rOuter + 1.5}" fill="rgba(0,0,0,0.2)" shape-rendering="geometricPrecision" />`);
 
     const activeOrdered = chosen.filter((c) => (adjustedTotals[c.id] || 0) > 0);
     if (totalExp > 0) {
@@ -1040,14 +1051,16 @@ function runMonthlyBackup() {
         const startA = currentAngle;
         const endA = currentAngle + sweep;
         sliceMidAngles[cat.id] = startA + sweep / 2;
+        const d = describeArcPath(cx, cy, rOuter, rInner - 0.5, startA, endA);
+        // Hairline matching stroke removes sub-pixel seams & guarantees razor-smooth curves
         parts.push(
-          `<path class="donut-slice" d="${describeArcPath(cx, cy, rOuter, rInner, startA, endA)}" fill="${cat.color}" data-cat="${cat.id}" aria-label="${escapeHTML(cat.name)}: ${formatINR(val)}"></path>`
+          `<path class="donut-slice" d="${d}" fill="${cat.color}" stroke="${cat.color}" stroke-width="0.65" stroke-linejoin="round" shape-rendering="geometricPrecision" data-cat="${cat.id}" aria-label="${escapeHTML(cat.name)}: ${formatINR(val)}"></path>`
         );
         currentAngle = endA;
       }
     } else {
       parts.push(
-        `<circle cx="${cx}" cy="${cy}" r="${(rOuter + rInner) / 2}" fill="none" stroke="rgba(170,170,170,0.22)" stroke-width="${rOuter - rInner}" />`
+        `<circle cx="${cx}" cy="${cy}" r="${(rOuter + rInner) / 2}" fill="none" stroke="rgba(170,170,170,0.22)" stroke-width="${rOuter - rInner}" shape-rendering="geometricPrecision" />`
       );
     }
 
@@ -1058,21 +1071,22 @@ function runMonthlyBackup() {
       const pVal = adjustedTotals[previewCat.id] || 0;
       parts.push(`
         <g class="donut-center-preview" data-preview-cat="${previewCat.id}">
-          <circle cx="${cx}" cy="${cy}" r="${rInner - 2}" fill="#69C988" stroke="#1E1E1E" stroke-width="2" />
-          <g transform="translate(${cx - 18}, ${cy - 44}) scale(1.5)" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="${cx}" cy="${cy}" r="${rInner}" fill="#69C988" stroke="#1E1E1E" stroke-width="2" shape-rendering="geometricPrecision" />
+          <g transform="translate(${cx - 19}, ${cy - 42}) scale(1.58)" fill="none" stroke="#FFFFFF" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
             ${previewCat.svg}
           </g>
-          <text x="${cx}" y="${cy + 15}" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="600">${escapeHTML(previewCat.name)}</text>
-          <text x="${cx}" y="${cy + 36}" text-anchor="middle" fill="#FFFFFF" font-size="15.5" font-weight="700">${formatINR(pVal)}</text>
+          <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#FFFFFF" font-size="14.5" font-weight="600">${escapeHTML(previewCat.name)}</text>
+          <text x="${cx}" y="${cy + 34}" text-anchor="middle" fill="#FFFFFF" font-size="14.5" font-weight="700">${formatINR(pVal)}</text>
         </g>
       `);
     } else {
-      parts.push(`<circle cx="${cx}" cy="${cy}" r="${rInner - 1}" fill="var(--bg-main)" />`);
+      // Concentric crisp dark inner mask circle for 100% smooth inner edge
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="${rInner + 0.4}" fill="var(--bg-main)" shape-rendering="geometricPrecision" />`);
       const carryColor = data.carryOver >= 0 ? 'var(--green)' : 'var(--red)';
       parts.push(`
-        <text x="${cx}" y="${cy - 20}" text-anchor="middle" fill="var(--green)" font-size="20" font-weight="700">${formatINR(data.periodIncome)}</text>
-        <text x="${cx}" y="${cy + 8}" text-anchor="middle" fill="var(--red)" font-size="20" font-weight="700">${formatINR(data.periodExpense)}</text>
-        <text x="${cx}" y="${cy + 34}" text-anchor="middle" fill="${carryColor}" font-size="16.5" font-weight="600" opacity="${data.carryOver === 0 ? '0.7' : '1'}">${formatINR(data.carryOver)}</text>
+        <text x="${cx}" y="${cy - 18}" text-anchor="middle" fill="var(--green)" font-size="18.5" font-weight="700">${formatINR(data.periodIncome)}</text>
+        <text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="var(--red)" font-size="18.5" font-weight="700">${formatINR(data.periodExpense)}</text>
+        <text x="${cx}" y="${cy + 29}" text-anchor="middle" fill="${carryColor}" font-size="15" font-weight="600" opacity="${data.carryOver === 0 ? '0.7' : '1'}">${formatINR(data.carryOver)}</text>
       `);
     }
 
@@ -1092,13 +1106,17 @@ function runMonthlyBackup() {
         target = { x: cx - Math.cos(ang) * (rOuter + 2), y: cy - Math.sin(ang) * (rOuter + 2) };
       }
 
+      // Stop connector lines cleanly OUTSIDE the icon + percentage bounding box (zero overlap!)
+      const startMarginX = slot.side === 'left' || slot.side === 'right' ? 36 : 24;
+      const startMarginYTop = slot.side === 'top' ? 40 : 32;
+      const startMarginYBot = slot.side === 'bottom' ? 38 : 32;
       const lineAng = Math.atan2(target.y - slot.y, target.x - slot.x);
-      const startX = slot.x + Math.cos(lineAng) * 28;
-      const startY = slot.y + Math.sin(lineAng) * 28;
+      let startX = slot.x + Math.cos(lineAng) * startMarginX;
+      let startY = slot.y + Math.sin(lineAng) * (Math.sin(lineAng) >= 0 ? startMarginYTop : startMarginYBot);
 
       if (val > 0) {
         connectorLines.push(
-          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1.2" opacity="0.88" />`
+          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1.15" opacity="0.78" stroke-linecap="round" shape-rendering="geometricPrecision" />`
         );
       } else {
         connectorLines.push(
@@ -1107,13 +1125,14 @@ function runMonthlyBackup() {
       }
 
       const isActive = state.selectedCategory === cat.id || state.categoryFilter === cat.id;
+      // ~40px crisp HD outline icons with 18px bold percentage labels cleanly underneath
       iconNodes.push(`
         <g class="cat-node ${isActive ? 'active' : ''}" data-cat="${cat.id}" transform="translate(${slot.x}, ${slot.y})">
-          <circle class="cat-hit" r="30" fill="${isActive ? '#FFFFFF' : cat.color}" opacity="${isActive ? '0.26' : '0'}" />
-          <g transform="translate(-19, -27) scale(1.6)" fill="none" stroke="${cat.color}" stroke-width="1.28" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision" opacity="${val > 0 ? '1' : '0.72'}">
+          <circle class="cat-hit" r="32" fill="${isActive ? '#FFFFFF' : cat.color}" opacity="${isActive ? '0.26' : '0'}" />
+          <g transform="translate(-20.4, -30) scale(1.7)" fill="none" stroke="${cat.color}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision" opacity="${val > 0 ? '1' : '0.72'}">
             ${cat.svg}
           </g>
-          <text y="30" text-anchor="middle" fill="${val > 0 ? 'var(--text-primary)' : 'var(--text-muted)'}" font-size="16.5" font-weight="${val > 0 ? '700' : '500'}">${pct}%</text>
+          <text y="30" text-anchor="middle" fill="${val > 0 ? 'var(--text-primary)' : 'var(--text-muted)'}" font-size="18" font-weight="${val > 0 ? '700' : '500'}">${pct}%</text>
           <title>${escapeHTML(cat.name)}: ${formatINR(val)} (${pct}%)</title>
         </g>
       `);
@@ -1136,7 +1155,7 @@ function runMonthlyBackup() {
 
   function renderDonutChart(data) {
     const svg = $('donut-svg');
-    svg.setAttribute('viewBox', '0 0 400 470');
+    svg.setAttribute('viewBox', '0 0 400 474');
     svg.innerHTML = buildDonutMarkup(data, true);
 
     // Pre-render adjacent prev & next period slides for smooth 60fps swipe!
@@ -1144,8 +1163,8 @@ function runMonthlyBackup() {
     const prevSlide = $('donut-slide-prev');
     const nextSlide = $('donut-slide-next');
     if (canSwipe && prevSlide && nextSlide) {
-      prevSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 470" preserveAspectRatio="xMidYMid meet">${buildDonutMarkup(getDataForOffset(-1), false)}</svg>`;
-      nextSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 470" preserveAspectRatio="xMidYMid meet">${buildDonutMarkup(getDataForOffset(1), false)}</svg>`;
+      prevSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 474" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(-1), false)}</svg>`;
+      nextSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 474" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(1), false)}</svg>`;
     } else if (prevSlide && nextSlide) {
       prevSlide.innerHTML = '';
       nextSlide.innerHTML = '';
@@ -1154,7 +1173,13 @@ function runMonthlyBackup() {
     svg.querySelectorAll('.cat-node').forEach((node) => {
       node.addEventListener('click', () => {
         const catId = node.getAttribute('data-cat');
-        openTransactionModal('expense', catId);
+        if (catId === '__others_grouped__') {
+          state.view = 'list';
+          pushUiState('list');
+          render();
+        } else {
+          openTransactionModal('expense', catId);
+        }
       });
     });
 

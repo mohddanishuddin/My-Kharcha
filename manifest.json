@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first personal expense tracker (v8) with smooth swipe carousels on both Chart & Transaction List views, HD icons, ? help guides, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
-  "version": "10",
+  "description": "Offline-first personal expense tracker (v11) with clean 14-slot Monefy Pro donut layout, razor-smooth HD icons, large controls, ? help guides, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
+  "version": "11",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
