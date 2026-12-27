@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v14';
+  const APP_VERSION = 'v15';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -210,8 +210,8 @@
   ];
   const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  // Complete Copyable Google Apps Script v3 (Plain-Text Date Guard + Mirror Sheet + Guards)
-  const APPS_SCRIPT_TEMPLATE = `// ===== MY KHARCHA v3 - GOOGLE APPS SCRIPT BACKUP & MIRROR =====
+  // Complete Copyable Google Apps Script v15 (Plain-Text Date Guard + Mirror Sheet + Guards)
+  const APPS_SCRIPT_TEMPLATE = `// ===== MY KHARCHA v15 - GOOGLE APPS SCRIPT BACKUP & MIRROR =====
 // 1. Create a 2nd Google Sheet for your Mirror Backup (Backup of Backup).
 // 2. Paste its Sheet ID into MIRROR_SHEET_ID below.
 // 3. Set your own SYNC_SECRET password below (must match app Settings).
@@ -386,8 +386,8 @@ function doPost(e) {
       return jsonOut({ status: 'CLOUD_NEWER', meta: meta, message: 'Another device synced a newer version.' });
     }
 
-    if (!force && meta.ActiveCount >= 10 && activeIncoming < meta.ActiveCount * 0.5) {
-      return jsonOut({ status: 'OVERWRITE_BLOCKED', meta: meta, message: 'Blocked >50% entry drop.' });
+    if (!force && meta.ActiveCount > 0 && (activeIncoming === 0 || (meta.ActiveCount >= 2 && activeIncoming < meta.ActiveCount * 0.5))) {
+      return jsonOut({ status: 'OVERWRITE_BLOCKED', meta: meta, message: 'Blocked empty or >50% entry drop.' });
     }
 
     // Snapshot previous backup (undo) as plain text
@@ -482,6 +482,7 @@ function runMonthlyBackup() {
     sortDesc: true,
     searchQuery: '',
     categoryFilter: null,
+    othersCatIds: [],
     collapsedDates: new Set(),
     expandedCats: new Set(),
     editingTxId: null,
@@ -938,7 +939,13 @@ function runMonthlyBackup() {
         periodTransferNet += computeAccountImpact(tx, acc) || 0;
       }
 
-      if (state.categoryFilter && tx.category !== state.categoryFilter) continue;
+      if (state.categoryFilter) {
+        if (state.categoryFilter === '__others_grouped__') {
+          if (tx.type === 'transfer' || !state.othersCatIds.includes(tx.category)) continue;
+        } else if (tx.category !== state.categoryFilter) {
+          continue;
+        }
+      }
 
       if (q) {
         const cat = getCategory(tx.type, tx.category);
@@ -1053,7 +1060,7 @@ function runMonthlyBackup() {
   }
 
   // Strict 14-slot picker: top 13 by spend + ONE '...' (Others) slot when >14 active categories
-  function pickDisplayCategories(categoryTotals) {
+  function pickDisplayCategories(categoryTotals, saveOthers = false) {
     const allExp = getExpenseCategories().map((c) => {
       const smartSvg = SMART_ICON_MAP[c.name.trim().toLowerCase()];
       return smartSvg ? { ...c, svg: smartSvg } : c;
@@ -1077,13 +1084,16 @@ function runMonthlyBackup() {
     if (withSpend.length > 14) {
       // Display top 13 categories + group ALL remaining smaller categories into ONE '...' Others slot
       const top13 = withSpend.slice(0, 13);
-      const restSum = withSpend.slice(13).reduce((sum, c) => sum + (categoryTotals[c.id] || 0), 0);
+      const rest = withSpend.slice(13);
+      const restSum = rest.reduce((sum, c) => sum + (categoryTotals[c.id] || 0), 0);
       chosen = [...top13, othersTemplate];
       top13.forEach((c) => { adjustedTotals[c.id] = categoryTotals[c.id] || 0; });
       adjustedTotals[othersTemplate.id] = restSum;
+      if (saveOthers) state.othersCatIds = rest.map((c) => c.id);
     } else {
       chosen = [...withSpend, ...withoutSpend].slice(0, 14);
       chosen.forEach((c) => { adjustedTotals[c.id] = categoryTotals[c.id] || 0; });
+      if (saveOthers) state.othersCatIds = [];
     }
 
     return { chosen, adjustedTotals };
@@ -1095,7 +1105,7 @@ function runMonthlyBackup() {
     const rOuter = 100;
     const rInner = 67;
     const totalExp = data.periodExpense;
-    const { chosen, adjustedTotals } = pickDisplayCategories(data.categoryTotals);
+    const { chosen, adjustedTotals } = pickDisplayCategories(data.categoryTotals, isInteractive);
 
     const slotWithAngle = PERIMETER_SLOTS.map((s, idx) => {
       let ang = (Math.atan2(s.y - cy, s.x - cx) * 180 / Math.PI) + 90;
@@ -1246,6 +1256,8 @@ function runMonthlyBackup() {
       node.addEventListener('click', () => {
         const catId = node.getAttribute('data-cat');
         if (catId === '__others_grouped__') {
+          state.selectedCategory = null;
+          state.categoryFilter = '__others_grouped__';
           state.view = 'list';
           pushUiState('list');
           render();
@@ -1520,8 +1532,10 @@ function runMonthlyBackup() {
 
     const chip = $('active-filter-chip');
     if (state.categoryFilter) {
-      const c = getCategory('expense', state.categoryFilter);
-      $('active-filter-text').textContent = `Filtered: ${c.name}`;
+      const label = state.categoryFilter === '__others_grouped__'
+        ? 'Others'
+        : getCategory('expense', state.categoryFilter).name;
+      $('active-filter-text').textContent = `Filtered: ${label}`;
       chip.classList.remove('hidden');
     } else {
       chip.classList.add('hidden');
@@ -1672,14 +1686,23 @@ function runMonthlyBackup() {
     while (i < trimmed.length) {
       const ch = trimmed[i];
       if ((ch === '+' || ch === '-') && (tokens.length === 0 || typeof tokens[tokens.length - 1] === 'string')) {
-        // Unary sign
-        let numStr = ch;
-        i++;
+        // Chained unary signs (e.g., "--5" -> 5, "+-5" -> -5)
+        let sign = 1;
+        while (i < trimmed.length && (trimmed[i] === '+' || trimmed[i] === '-')) {
+          if (trimmed[i] === '-') sign = -sign;
+          i++;
+        }
+        let numStr = '';
+        let dotSeen = false;
         while (i < trimmed.length && /[0-9.]/.test(trimmed[i])) {
+          if (trimmed[i] === '.') {
+            if (dotSeen) { i++; continue; }
+            dotSeen = true;
+          }
           numStr += trimmed[i++];
         }
         const n = parseFloat(numStr);
-        tokens.push(Number.isFinite(n) ? n : 0);
+        tokens.push(Number.isFinite(n) ? sign * n : 0);
       } else if (/[0-9.]/.test(ch)) {
         let numStr = '';
         let dotSeen = false;
@@ -2205,6 +2228,7 @@ function runMonthlyBackup() {
       $('passcode-error').textContent = '';
       updatePasscodeDots();
       $('passcode-modal-backdrop').classList.remove('hidden');
+      pushUiState('passcode-modal');
     }, 'Enter current PIN to change');
   }
 
@@ -2269,6 +2293,7 @@ function runMonthlyBackup() {
         if (state.passcodeInput === state.passcodeTemp) {
           await saveSetting('passcode', state.passcodeInput);
           $('passcode-modal-backdrop').classList.add('hidden');
+          popUiState('passcode-modal');
           showToast('Passcode updated');
         } else {
           $('passcode-error').textContent = 'PINs do not match';
@@ -2447,16 +2472,14 @@ function runMonthlyBackup() {
         <button type="button" id="hc-restore-sheet" class="btn-secondary">Restore Sheet</button>
       `;
 
-      // SAFE: default Sync Now is NON-FORCED (runSync(false))
+      // SAFE: default Sync Now is NON-FORCED (runSync(false)) and waits for popstate
       $('hc-sync-now').onclick = () => {
         $('health-modal-backdrop').classList.add('hidden');
-        popUiState('health-modal');
-        runSync(false, false);
+        popUiState('health-modal', () => runSync(false, false));
       };
       $('hc-restore-sheet').onclick = () => {
         $('health-modal-backdrop').classList.add('hidden');
-        popUiState('health-modal');
-        restoreFromGoogleSheet();
+        popUiState('health-modal', () => restoreFromGoogleSheet());
       };
     } catch (err) {
       $('health-body').innerHTML = `<div class="warning-callout">Could not reach Google Sheet. Check internet &amp; Web App URL.</div>`;
@@ -2480,6 +2503,10 @@ function runMonthlyBackup() {
       }
 
       const activeSheet = data.transactions.filter((t) => t && !t.deletedAt);
+      if (activeSheet.length === 0) {
+        showToast('Restore rejected: Sheet has no active entries');
+        return;
+      }
       const sheetIncome = activeSheet.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const sheetExpense = activeSheet.filter((t) => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const sheetNet = sheetIncome - sheetExpense;
@@ -2570,15 +2597,25 @@ function runMonthlyBackup() {
           showToast('Invalid JSON backup file');
           return;
         }
+        const validTxs = parsed.transactions.filter((tx) => tx && tx.id && tx.date && tx.amount !== undefined);
+        if (parsed.transactions.length === 0 || validTxs.length === 0) {
+          showToast('Import rejected: JSON backup is empty or invalid');
+          return;
+        }
+        const activeImport = validTxs.filter((t) => !t.deletedAt);
+        if (activeImport.length === 0) {
+          showToast('Import rejected: JSON backup has no active entries');
+          return;
+        }
         requirePasscode(() => {
           showConfirmModal(
             'Restore JSON Backup?',
-            `Replace current entries with ${parsed.transactions.length} transactions from backup?`,
+            `Replace current entries with ${activeImport.length} active entries (${validTxs.length} total) from backup?`,
             'Restore',
             async () => {
               await dbClear(STORE_TX);
-              for (const tx of parsed.transactions) {
-                if (tx && tx.id && tx.date && tx.amount !== undefined) await dbPut(STORE_TX, tx);
+              for (const tx of validTxs) {
+                await dbPut(STORE_TX, tx);
               }
               if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
                 await dbClear(STORE_CATS);
@@ -2708,11 +2745,19 @@ function runMonthlyBackup() {
       return;
     }
     if ($('filter-drawer').classList.contains('open')) {
-      closeDrawer();
+      closeDrawer(true);
       return;
     }
     if ($('settings-screen').classList.contains('active')) {
-      closeSettingsPage();
+      closeSettingsPage(true);
+      return;
+    }
+    if (!$('search-bar').classList.contains('hidden')) {
+      $('search-input').blur();
+      $('search-bar').classList.add('hidden');
+      state.searchQuery = '';
+      $('search-input').value = '';
+      render();
       return;
     }
     if (state.view === 'list') {
@@ -2727,21 +2772,21 @@ function runMonthlyBackup() {
     $('filter-drawer-backdrop').classList.remove('hidden');
     pushUiState('drawer');
   }
-  function closeDrawer() {
+  function closeDrawer(fromPop = false) {
     const wasOpen = $('filter-drawer').classList.contains('open');
     $('filter-drawer').classList.remove('open');
     $('filter-drawer-backdrop').classList.add('hidden');
-    if (wasOpen) popUiState('drawer');
+    if (wasOpen && !fromPop) popUiState('drawer');
   }
   function openSettingsPage() {
     $('settings-screen').classList.add('active');
     syncSettingsUI();
     pushUiState('settings');
   }
-  function closeSettingsPage() {
+  function closeSettingsPage(fromPop = false) {
     const wasActive = $('settings-screen').classList.contains('active');
     $('settings-screen').classList.remove('active');
-    if (wasActive) popUiState('settings');
+    if (wasActive && !fromPop) popUiState('settings');
     render();
   }
   function toggleView() {
@@ -2754,22 +2799,27 @@ function runMonthlyBackup() {
   // -------------------- Wire Events --------------------
   function bindEvents() {
     $('btn-filter-drawer').addEventListener('click', openDrawer);
-    $('btn-close-drawer').addEventListener('click', closeDrawer);
-    $('filter-drawer-backdrop').addEventListener('click', closeDrawer);
+    $('btn-close-drawer').addEventListener('click', () => closeDrawer(false));
+    $('filter-drawer-backdrop').addEventListener('click', () => closeDrawer(false));
     $('btn-settings').addEventListener('click', openSettingsPage);
-    $('btn-settings-back').addEventListener('click', closeSettingsPage);
+    $('btn-settings-back').addEventListener('click', () => closeSettingsPage(false));
 
     // Search
     $('btn-search').addEventListener('click', () => {
       const bar = $('search-bar');
-      bar.classList.toggle('hidden');
-      if (!bar.classList.contains('hidden')) {
+      const willOpen = bar.classList.contains('hidden');
+      if (willOpen) {
+        bar.classList.remove('hidden');
         state.view = 'list';
+        pushUiState('search');
         render();
         $('search-input').focus();
       } else {
+        $('search-input').blur();
+        bar.classList.add('hidden');
         state.searchQuery = '';
         $('search-input').value = '';
+        popUiState('search');
         render();
       }
     });
@@ -2779,9 +2829,12 @@ function runMonthlyBackup() {
       render();
     });
     $('btn-search-clear').addEventListener('click', () => {
+      $('search-input').blur();
       state.searchQuery = '';
       $('search-input').value = '';
+      const wasVisible = !$('search-bar').classList.contains('hidden');
       $('search-bar').classList.add('hidden');
+      if (wasVisible) popUiState('search');
       render();
     });
     $('btn-clear-cat-filter').addEventListener('click', () => {
@@ -2987,14 +3040,24 @@ function runMonthlyBackup() {
     });
 
     // Transfer Modal
+    const updateTransferFutureWarning = () => {
+      const warn = $('transfer-future-warning');
+      if (!warn) return;
+      const d = $('transfer-date').value;
+      const isFuture = !!d && d > getTodayISO() && !state.settings.futureRecords;
+      warn.classList.toggle('hidden', !isFuture);
+    };
     $('btn-transfer').addEventListener('click', () => {
       $('transfer-amount').value = '';
       $('transfer-note').value = '';
       $('transfer-date').value = getTodayISO();
+      updateTransferFutureWarning();
       $('transfer-modal-backdrop').classList.remove('hidden');
       pushUiState('transfer-modal');
       setTimeout(() => $('transfer-amount').focus(), 80);
     });
+    $('transfer-date').addEventListener('change', updateTransferFutureWarning);
+    $('transfer-date').addEventListener('input', updateTransferFutureWarning);
     $('btn-close-transfer').addEventListener('click', () => {
       $('transfer-modal-backdrop').classList.add('hidden');
       popUiState('transfer-modal');

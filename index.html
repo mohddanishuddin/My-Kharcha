@@ -186,7 +186,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v14</span>
+        <span class="version-badge-top">v15</span>
       </header>
 
       <div class="settings-body">
@@ -202,7 +202,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v14</span>
+            <span class="version-pill">v15</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -445,7 +445,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v14</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v15</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -655,6 +655,9 @@
             <span>Date</span>
             <input id="transfer-date" type="date" required />
           </label>
+          <div id="transfer-future-warning" class="warning-callout hidden">
+            This date is in the future. Because <strong>Future recurring records</strong> is OFF, it won't affect your current Balance until enabled.
+          </div>
           <label class="form-field">
             <span>Note</span>
             <input id="transfer-note" type="text" placeholder="e.g., ATM withdrawal" />
@@ -744,7 +747,7 @@
     <div id="script-modal-backdrop" class="modal-backdrop hidden">
       <div class="modal-sheet tall-modal" role="dialog" aria-modal="true">
         <div class="modal-header">
-          <h2>Google Apps Script (v4)</h2>
+          <h2>Google Apps Script (v15)</h2>
           <button id="btn-close-script" class="icon-btn small" aria-label="Close">&times;</button>
         </div>
         <div class="modal-body">
