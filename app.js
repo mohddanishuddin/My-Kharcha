@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v23';
+  const APP_VERSION = 'v24';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -93,7 +93,11 @@
     },
     'budget-mode': {
       title: 'Budget Mode',
-      body: 'ON karne par aap ek Monthly Budget set kar sakte hain (jaise ₹25,000). Month view mein upar progress bar dikhega jo batata hai ki budget ka kitna % kharch hua.'
+      body: 'ON karne par Month view mein Monthly Budget bar, Daily Safe-to-Spend guide, aur Category-wise limits dikhte hain.\n\nDefault mein pichhle completed months ka average apne aap use hota hai — aap kabhi bhi custom ₹ limit set kar sakte hain.'
+    },
+    'cat-budgets': {
+      title: 'Category Monthly Budgets',
+      body: 'Har expense category ke liye pichhle completed months ka auto-average monthly limit lagta hai.\n\nKisi category par apni custom ₹ cap lagani ho to number daalein; blank ya 0 chhodne par Auto Avg wapas lag jayega.'
     },
     'future-records': {
       title: 'Future Recurring Records',
@@ -459,6 +463,8 @@ function runMonthlyBackup() {
       carryOver: true,
       budgetMode: false,
       budgetAmount: 25000,
+      autoMonthlyBudget: true,
+      categoryBudgets: {},
       futureRecords: false, // default OFF matching Monefy Pro
       darkTheme: true,
       passcode: DEFAULT_PIN,
@@ -493,6 +499,7 @@ function runMonthlyBackup() {
     entryAccount: 'upi_bank',
     entryDate: '',
     entryCategory: null,
+    entryCategoryAuto: false,
     entryCategoryManual: false,
     entryAutoCatHint: null,
     entryExpr: '0',
@@ -741,6 +748,10 @@ function runMonthlyBackup() {
     state.settings = {
       ...state.settings,
       ...map,
+      autoMonthlyBudget: map.autoMonthlyBudget === undefined ? true : !!map.autoMonthlyBudget,
+      categoryBudgets: (map.categoryBudgets && typeof map.categoryBudgets === 'object' && !Array.isArray(map.categoryBudgets))
+        ? map.categoryBudgets
+        : {},
       passcode: (map.passcode && String(map.passcode).length === 4) ? String(map.passcode) : DEFAULT_PIN
     };
 
@@ -1036,15 +1047,74 @@ function runMonthlyBackup() {
     }
   }
 
+  // -------------------- Completed-Months Auto Budget Helpers (v24) --------------------
+  function computeCompletedMonthsStats() {
+    const today = new Date();
+    const currentMonthStart = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+    const monthsSet = new Set();
+    let totalCompletedExpense = 0;
+    const catCompletedTotals = {};
+
+    for (const tx of getActiveTransactions()) {
+      if (tx.type !== 'expense') continue;
+      if (!tx.date || tx.date >= currentMonthStart) continue;
+      const amt = Number(tx.amount) || 0;
+      if (amt <= 0) continue;
+      monthsSet.add(tx.date.slice(0, 7));
+      totalCompletedExpense += amt;
+      if (tx.category) {
+        catCompletedTotals[tx.category] = (catCompletedTotals[tx.category] || 0) + amt;
+      }
+    }
+
+    const completedMonthCount = monthsSet.size;
+    const autoMonthlyBudget = completedMonthCount > 0
+      ? Math.round(totalCompletedExpense / completedMonthCount)
+      : (Number(state.settings.budgetAmount) || 25000);
+
+    return {
+      completedMonthCount,
+      totalCompletedExpense,
+      autoMonthlyBudget,
+      catCompletedTotals
+    };
+  }
+
+  function getEffectiveMonthlyBudget(statsOpt = null) {
+    if (state.settings.autoMonthlyBudget) {
+      const stats = statsOpt || computeCompletedMonthsStats();
+      return stats.autoMonthlyBudget;
+    }
+    return Number(state.settings.budgetAmount) || 0;
+  }
+
+  function getEffectiveCategoryBudget(catId, statsOpt = null) {
+    const customMap = state.settings.categoryBudgets || {};
+    const customVal = Number(customMap[catId]);
+    if (customVal > 0) {
+      return { limit: customVal, isCustom: true };
+    }
+    const stats = statsOpt || computeCompletedMonthsStats();
+    const avg = stats.completedMonthCount > 0
+      ? Math.round((stats.catCompletedTotals[catId] || 0) / stats.completedMonthCount)
+      : 0;
+    return { limit: avg, isCustom: false };
+  }
+
   function renderBudgetBar(periodExpense) {
     const bar = $('budget-bar');
+    const safeLine = $('budget-safe-line');
     // Show monthly budget bar ONLY in Month view
-    if (state.periodType !== 'month' || !state.settings.budgetMode || !state.settings.budgetAmount) {
+    const stats = (state.periodType === 'month' && state.settings.budgetMode)
+      ? computeCompletedMonthsStats()
+      : null;
+    const budget = stats ? getEffectiveMonthlyBudget(stats) : 0;
+    if (state.periodType !== 'month' || !state.settings.budgetMode || !budget) {
       bar.classList.add('hidden');
+      if (safeLine) safeLine.classList.add('hidden');
       return;
     }
     bar.classList.remove('hidden');
-    const budget = Number(state.settings.budgetAmount) || 1;
     const rawPct = Math.round((periodExpense / budget) * 100);
     const labelEl = $('budget-bar-label');
     const fill = $('budget-fill');
@@ -1074,6 +1144,31 @@ function runMonthlyBackup() {
       if (marker) {
         marker.style.left = `${limitPct}%`;
         marker.classList.remove('hidden');
+      }
+    }
+
+    // Daily Safe-to-Spend guide (current calendar month only)
+    if (safeLine) {
+      const today = new Date();
+      const isCurrentMonth = state.anchorDate.getFullYear() === today.getFullYear() &&
+        state.anchorDate.getMonth() === today.getMonth();
+      if (!isCurrentMonth) {
+        safeLine.classList.add('hidden');
+        safeLine.textContent = '';
+      } else {
+        const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+        const remainingDays = Math.max(1, daysInMonth - today.getDate() + 1);
+        const remainingBudget = budget - periodExpense;
+        if (remainingBudget > 0) {
+          safeLine.textContent = `Safe: ${formatINR(Math.floor(remainingBudget / remainingDays))}/day (${remainingDays}d left)`;
+          safeLine.classList.add('safe');
+          safeLine.classList.remove('over');
+        } else {
+          safeLine.textContent = `₹0/day left (${remainingDays}d left)`;
+          safeLine.classList.add('over');
+          safeLine.classList.remove('safe');
+        }
+        safeLine.classList.remove('hidden');
       }
     }
   }
@@ -1510,9 +1605,29 @@ function runMonthlyBackup() {
     const expenseGroups = groups.filter((g) => g.type !== 'income').sort((a, b) => b.total - a.total);
     const ordered = [...incomeGroups, ...expenseGroups];
 
+    const showCatBudgets = state.periodType === 'month' && !!state.settings.budgetMode;
+    const completedStats = showCatBudgets ? computeCompletedMonthsStats() : null;
+
     return ordered.map((g) => {
       const cat = getCategory(g.type, g.category);
       const isExpanded = state.expandedCats.has(g.key);
+      let miniBudgetHtml = '';
+      if (showCatBudgets && g.type === 'expense') {
+        const eff = getEffectiveCategoryBudget(g.category, completedStats);
+        if (eff.limit > 0) {
+          const pct = Math.round((g.total / eff.limit) * 100);
+          const fillPct = Math.min(100, Math.max(0, pct));
+          const isOver = g.total > eff.limit;
+          miniBudgetHtml = `
+            <div class="cat-budget-mini">
+              <div class="cat-budget-mini-track">
+                <div class="cat-budget-mini-fill${isOver ? ' over' : ''}" style="width:${fillPct}%"></div>
+              </div>
+              <div class="cat-budget-mini-label${isOver ? ' over' : ''}">${formatINR(g.total)} / ${formatINR(eff.limit)} (${pct}%)</div>
+            </div>
+          `;
+        }
+      }
       const sortedItems = g.items.slice().sort((a, b) => {
         if (b.date !== a.date) return b.date.localeCompare(a.date);
         return (b.createdAt || 0) - (a.createdAt || 0);
@@ -1561,6 +1676,7 @@ function runMonthlyBackup() {
             </div>
             <span class="cat-group-total ${g.type}">${formatINR(g.total)}</span>
           </button>
+          ${miniBudgetHtml}
           <div class="date-group-items">${rowsHtml}</div>
         </div>
       `;
@@ -1724,18 +1840,27 @@ function runMonthlyBackup() {
     const allowFuture = !!state.settings.futureRecords;
     const acc = state.account;
 
+    // Historical per-day average expense across ALL active spending days up to today
+    const allDailyTotals = {};
     const dailyExp = {};
-    let maxSpend = 0;
     for (const tx of getActiveTransactions()) {
       if (tx.type !== 'expense') continue;
-      if (!allowFuture && tx.date > todayISO) continue;
       if (acc !== 'all' && tx.account !== acc) continue;
+      const amt = Number(tx.amount) || 0;
+      if (amt <= 0) continue;
+      if (tx.date <= todayISO) {
+        allDailyTotals[tx.date] = (allDailyTotals[tx.date] || 0) + amt;
+      }
+      if (!allowFuture && tx.date > todayISO) continue;
       const d = parseISODate(tx.date);
       if (d.getFullYear() !== year || d.getMonth() !== month) continue;
       const day = d.getDate();
-      dailyExp[day] = (dailyExp[day] || 0) + (Number(tx.amount) || 0);
-      if (dailyExp[day] > maxSpend) maxSpend = dailyExp[day];
+      dailyExp[day] = (dailyExp[day] || 0) + amt;
     }
+
+    const spendingDaysCount = Object.keys(allDailyTotals).length;
+    const totalAllExpenses = Object.values(allDailyTotals).reduce((s, v) => s + v, 0);
+    const avgDailySpend = spendingDaysCount > 0 ? (totalAllExpenses / spendingDaysCount) : 0;
 
     const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const cells = [];
@@ -1747,15 +1872,20 @@ function runMonthlyBackup() {
       const spend = dailyExp[day] || 0;
       const isFuture = !allowFuture && iso > todayISO;
       const isToday = iso === todayISO;
-      let heat = 'heat-0';
-      if (spend > 0 && maxSpend > 0) {
-        const ratio = spend / maxSpend;
-        if (ratio <= 0.25) heat = 'heat-1';
-        else if (ratio <= 0.65) heat = 'heat-2';
-        else heat = 'heat-3';
+      let heatClass = 'cal-zero';
+      if (spend > 0) {
+        if (avgDailySpend <= 0) {
+          heatClass = 'cal-mid';
+        } else if (spend < avgDailySpend * 0.70) {
+          heatClass = 'cal-low';
+        } else if (spend <= avgDailySpend * 1.30) {
+          heatClass = 'cal-mid';
+        } else {
+          heatClass = 'cal-high';
+        }
       }
       cells.push(`
-        <button type="button" class="cal-cell cal-day ${heat}${isToday ? ' is-today' : ''}${isFuture ? ' cal-future' : ''}" data-cal-date="${iso}" ${isFuture ? 'disabled' : ''}>
+        <button type="button" class="cal-cell cal-day ${heatClass}${isToday ? ' is-today' : ''}${isFuture ? ' cal-future' : ''}" data-cal-date="${iso}" ${isFuture ? 'disabled' : ''}>
           <span class="cal-day-num">${day}</span>
           ${spend > 0 ? `<span class="cal-day-amt">${formatCompactINR(spend)}</span>` : ''}
         </button>
@@ -1766,7 +1896,10 @@ function runMonthlyBackup() {
       <div class="cal-title-row">
         <span class="cal-month-title">${MONTH_NAMES[month]} ${year}</span>
         <span class="cal-legend">
-          <i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i>
+          <i class="cal-low" title="Below avg (-30%)"></i>
+          <i class="cal-mid" title="Around avg (±30%)"></i>
+          <i class="cal-high" title="Above avg (+30%)"></i>
+          <span class="cal-avg-label">Avg ${formatINR(Math.round(avgDailySpend))}/day</span>
         </span>
       </div>
       <div class="cal-weekdays">${weekdays.map((w) => `<span>${w}</span>`).join('')}</div>
@@ -1776,8 +1909,12 @@ function runMonthlyBackup() {
     cal.querySelectorAll('.cal-day:not([disabled])').forEach((btn) => {
       btn.addEventListener('click', () => {
         const iso = btn.getAttribute('data-cal-date');
+        // Bug 2 fix: update anchorDate + periodType='date' so Day/Week/Month/Year/All never mask tapped date
+        state.anchorDate = parseISODate(iso);
+        state.periodType = 'date';
         state.activeDateFilter = iso;
         state.showCalendar = false;
+        state.listMode = 'date';
         state.view = 'list';
         const calIdx = state.uiStack.lastIndexOf('calendar');
         if (calIdx !== -1 && history.state && history.state.mkh === 'calendar') {
@@ -1913,7 +2050,35 @@ function runMonthlyBackup() {
     $('setting-carry-over').checked = !!state.settings.carryOver;
     $('setting-budget-mode').checked = !!state.settings.budgetMode;
     $('budget-amount-row').classList.toggle('hidden', !state.settings.budgetMode);
-    $('setting-budget-amount').value = state.settings.budgetAmount || '';
+    const catBudgetRow = $('row-category-budgets');
+    if (catBudgetRow) catBudgetRow.classList.toggle('hidden', !state.settings.budgetMode);
+    const stats = computeCompletedMonthsStats();
+    const isAuto = !!state.settings.autoMonthlyBudget;
+    const autoBtn = $('btn-use-auto-budget');
+    if (autoBtn) {
+      autoBtn.classList.toggle('active', isAuto);
+      autoBtn.textContent = isAuto ? 'Auto Avg' : 'Use Auto Avg';
+    }
+    const descEl = $('budget-amount-desc');
+    if (descEl) {
+      if (isAuto) {
+        descEl.textContent = stats.completedMonthCount > 0
+          ? `Auto: avg of ${stats.completedMonthCount} completed month${stats.completedMonthCount === 1 ? '' : 's'}`
+          : 'Auto: default (no completed months yet)';
+      } else {
+        descEl.textContent = 'Custom monthly limit (tap Use Auto Avg to reset)';
+      }
+    }
+    $('setting-budget-amount').value = isAuto
+      ? (stats.completedMonthCount > 0 ? stats.autoMonthlyBudget : (state.settings.budgetAmount || ''))
+      : (state.settings.budgetAmount || '');
+    const customCount = Object.values(state.settings.categoryBudgets || {}).filter((v) => Number(v) > 0).length;
+    const catDesc = $('cat-budgets-desc');
+    if (catDesc) {
+      catDesc.textContent = customCount > 0
+        ? `${customCount} custom cap${customCount === 1 ? '' : 's'} • others use Auto Avg`
+        : 'Auto monthly limits per category (customizable)';
+    }
     $('setting-future-records').checked = !!state.settings.futureRecords;
     $('setting-dark-theme').checked = !!state.settings.darkTheme;
     $('setting-sheets-url').value = state.settings.sheetsUrl || '';
@@ -2204,20 +2369,93 @@ function runMonthlyBackup() {
     return { catId: best.catId, name: cat.name, type: best.type };
   }
 
+  function renderCategoryBudgetsModal() {
+    const container = $('cat-budgets-list');
+    if (!container) return;
+    const stats = computeCompletedMonthsStats();
+    const customMap = state.settings.categoryBudgets || {};
+    const expCats = getExpenseCategories().map((c) => {
+      const smartSvg = SMART_ICON_MAP[c.name.trim().toLowerCase()];
+      return smartSvg ? { ...c, svg: smartSvg } : c;
+    });
+
+    container.innerHTML = expCats.map((c) => {
+      const autoAvg = stats.completedMonthCount > 0
+        ? Math.round((stats.catCompletedTotals[c.id] || 0) / stats.completedMonthCount)
+        : 0;
+      const customVal = Number(customMap[c.id]) > 0 ? Number(customMap[c.id]) : '';
+      const hasCustom = customVal !== '';
+      return `
+        <div class="cat-budget-item" data-cat-id="${escapeHTML(c.id)}">
+          <span class="cat-budget-item-icon">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${c.color}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">${c.svg}</svg>
+          </span>
+          <div class="cat-budget-item-info">
+            <span class="cat-budget-item-name">${escapeHTML(c.name)}</span>
+            <span class="cat-budget-item-avg">${autoAvg > 0 ? `Auto avg: ${formatINR(autoAvg)}` : 'No past data'}</span>
+          </div>
+          <div class="cat-budget-item-controls">
+            ${hasCustom ? `<button type="button" class="cat-budget-reset-btn" data-reset-cat-budget="${escapeHTML(c.id)}">Reset</button>` : ''}
+            <input type="number" min="0" step="100" class="cat-budget-input" data-cat-budget-input="${escapeHTML(c.id)}" value="${customVal}" placeholder="${autoAvg > 0 ? autoAvg : 'Auto'}" aria-label="${escapeHTML(c.name)} monthly budget" />
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    container.querySelectorAll('[data-cat-budget-input]').forEach((inp) => {
+      inp.addEventListener('change', async () => {
+        const catId = inp.getAttribute('data-cat-budget-input');
+        const nextMap = { ...(state.settings.categoryBudgets || {}) };
+        const val = Math.max(0, Math.round(Number(inp.value) || 0));
+        if (val > 0) nextMap[catId] = val;
+        else delete nextMap[catId];
+        await saveSetting('categoryBudgets', nextMap);
+        renderCategoryBudgetsModal();
+        render();
+        showToast(val > 0 ? 'Category cap saved' : 'Reset to Auto Avg');
+      });
+    });
+
+    container.querySelectorAll('[data-reset-cat-budget]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const catId = btn.getAttribute('data-reset-cat-budget');
+        const nextMap = { ...(state.settings.categoryBudgets || {}) };
+        delete nextMap[catId];
+        await saveSetting('categoryBudgets', nextMap);
+        renderCategoryBudgetsModal();
+        render();
+        showToast('Category reset to Auto Avg');
+      });
+    });
+  }
+
   function maybeAutoSuggestCategory(noteStr) {
     const pred = predictCategoryForNote(noteStr);
     if (!pred) {
+      let changed = false;
+      // Bug 1 fix: if category was auto-filled from Note (NOT manually chosen) and note no longer matches, clear it!
+      if (state.entryCategoryAuto) {
+        state.entryCategory = null;
+        state.entryCategoryAuto = false;
+        changed = true;
+      }
       if (state.entryAutoCatHint) {
         state.entryAutoCatHint = null;
-        updateEntryUI();
+        changed = true;
       }
+      if (changed) updateEntryUI();
       return;
     }
     if (!state.entryCategoryManual && pred.type === state.entryType) {
       state.entryCategory = pred.catId;
+      state.entryCategoryAuto = true;
       state.entryAutoCatHint = { ...pred, applied: true };
       updateEntryUI();
     } else if (pred.catId !== state.entryCategory || pred.type !== state.entryType) {
+      if (state.entryCategoryAuto && !state.entryCategoryManual) {
+        state.entryCategory = null;
+        state.entryCategoryAuto = false;
+      }
       state.entryAutoCatHint = { ...pred, applied: false };
       updateEntryUI();
     }
@@ -2355,6 +2593,7 @@ function runMonthlyBackup() {
   function openCategoryPickerSheet(saveImmediately) {
     buildCategoryPickerSheet(async (catId) => {
       state.entryCategory = catId;
+      state.entryCategoryAuto = false;
       state.entryCategoryManual = true;
       state.entryAutoCatHint = null;
       updateEntryUI();
@@ -2414,6 +2653,7 @@ function runMonthlyBackup() {
     state.entryAccount = state.account === 'all' ? 'upi_bank' : state.account;
     state.entryDate = getTodayISO();
     state.entryCategory = categoryId || null;
+    state.entryCategoryAuto = false;
     state.entryCategoryManual = !!categoryId;
     state.entryAutoCatHint = null;
     state.entryExpr = '0';
@@ -2432,6 +2672,7 @@ function runMonthlyBackup() {
     state.entryAccount = tx.account || 'upi_bank';
     state.entryDate = tx.date;
     state.entryCategory = tx.category;
+    state.entryCategoryAuto = false;
     state.entryCategoryManual = true;
     state.entryAutoCatHint = null;
     state.entryExpr = String(tx.amount);
@@ -3240,6 +3481,7 @@ function runMonthlyBackup() {
     }
     // Priority order: close topmost modal -> drawer -> settings -> list -> home
     const modals = [
+      'cat-budgets-modal-backdrop',
       'cat-picker-backdrop',
       'help-modal-backdrop',
       'passcode-modal-backdrop',
@@ -3342,8 +3584,12 @@ function runMonthlyBackup() {
       const bar = $('search-bar');
       const willOpen = bar.classList.contains('hidden');
       if (willOpen) {
+        // Bug 3 fix: push 'list' before 'search' when opened from Chart so Back #1 -> List, Back #2 -> Chart
+        if (state.view !== 'list') {
+          state.view = 'list';
+          pushUiState('list');
+        }
         bar.classList.remove('hidden');
-        state.view = 'list';
         pushUiState('search');
         render();
         $('search-input').focus();
@@ -3483,6 +3729,9 @@ function runMonthlyBackup() {
     $('btn-entry-switch-type').addEventListener('click', () => {
       state.entryType = state.entryType === 'expense' ? 'income' : 'expense';
       state.entryCategory = null;
+      state.entryCategoryAuto = false;
+      state.entryCategoryManual = false;
+      state.entryAutoCatHint = null;
       updateEntryUI();
       showToast(state.entryType === 'income' ? 'Switched to Income' : 'Switched to Expense');
     });
@@ -3535,6 +3784,8 @@ function runMonthlyBackup() {
       if (!state.entryAutoCatHint) return;
       state.entryType = state.entryAutoCatHint.type;
       state.entryCategory = state.entryAutoCatHint.catId;
+      state.entryCategoryAuto = true;
+      state.entryCategoryManual = false;
       state.entryAutoCatHint = { ...state.entryAutoCatHint, applied: true };
       updateEntryUI();
     });
@@ -3665,8 +3916,35 @@ function runMonthlyBackup() {
     $('btn-reload-pill').addEventListener('click', checkAndReloadUpdate);
     $('passcode-badge').addEventListener('click', openPasscodeChanger);
     $('setting-carry-over').addEventListener('change', async (e) => saveSetting('carryOver', e.target.checked));
-    $('setting-budget-mode').addEventListener('change', async (e) => { await saveSetting('budgetMode', e.target.checked); syncSettingsUI(); });
-    $('setting-budget-amount').addEventListener('change', async (e) => { await saveSetting('budgetAmount', Math.max(0, Number(e.target.value) || 0)); showToast('Budget saved'); });
+    $('setting-budget-mode').addEventListener('change', async (e) => { await saveSetting('budgetMode', e.target.checked); render(); });
+    $('setting-budget-amount').addEventListener('change', async (e) => {
+      const val = Math.max(0, Number(e.target.value) || 0);
+      await saveSetting('budgetAmount', val);
+      await saveSetting('autoMonthlyBudget', false);
+      render();
+      showToast('Custom budget saved');
+    });
+    $('btn-use-auto-budget').addEventListener('click', async () => {
+      await saveSetting('autoMonthlyBudget', true);
+      render();
+      const stats = computeCompletedMonthsStats();
+      showToast(stats.completedMonthCount > 0 ? `Auto budget: ${formatINR(stats.autoMonthlyBudget)}/mo` : 'Auto Avg enabled');
+    });
+    $('btn-open-cat-budgets').addEventListener('click', () => {
+      renderCategoryBudgetsModal();
+      $('cat-budgets-modal-backdrop').classList.remove('hidden');
+      pushUiState('cat-budgets-modal');
+    });
+    $('btn-close-cat-budgets').addEventListener('click', () => {
+      $('cat-budgets-modal-backdrop').classList.add('hidden');
+      popUiState('cat-budgets-modal');
+    });
+    $('cat-budgets-modal-backdrop').addEventListener('click', (e) => {
+      if (e.target === $('cat-budgets-modal-backdrop')) {
+        $('cat-budgets-modal-backdrop').classList.add('hidden');
+        popUiState('cat-budgets-modal');
+      }
+    });
     $('setting-future-records').addEventListener('change', async (e) => {
       await saveSetting('futureRecords', e.target.checked);
       clampAnchorToCurrentIfNeeded();
@@ -3898,6 +4176,60 @@ function runMonthlyBackup() {
     attachSwipeCarousel($('donut-stage'), $('donut-track'));
     // 2. Swipe on Transaction List View (January / February / etc.)
     attachSwipeCarousel($('list-swipe-stage'), $('list-track'));
+    // 2b. Smooth Horizontal Swipe directly on Calendar View (hard-cap at current month)
+    const calView = $('calendar-view');
+    if (calView) {
+      let csx = 0;
+      let csy = 0;
+      let cdx = 0;
+      let cDragging = false;
+      let cAxis = null;
+      calView.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        csx = e.touches[0].clientX;
+        csy = e.touches[0].clientY;
+        cdx = 0;
+        cDragging = true;
+        cAxis = null;
+      }, { passive: true });
+      calView.addEventListener('touchmove', (e) => {
+        if (!cDragging || e.touches.length !== 1) return;
+        const deltaX = e.touches[0].clientX - csx;
+        const deltaY = e.touches[0].clientY - csy;
+        if (!cAxis && (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8)) {
+          cAxis = Math.abs(deltaX) > Math.abs(deltaY) ? 'x' : 'y';
+        }
+        if (cAxis === 'x') cdx = deltaX;
+      }, { passive: true });
+      calView.addEventListener('touchend', () => {
+        if (!cDragging) return;
+        cDragging = false;
+        if (cAxis !== 'x' || Math.abs(cdx) < 45) return;
+        const dir = cdx > 0 ? -1 : 1; // right swipe = prev month, left swipe = next month
+        if (dir === 1) {
+          const today = new Date();
+          const a = state.anchorDate;
+          if (a.getFullYear() > today.getFullYear() ||
+            (a.getFullYear() === today.getFullYear() && a.getMonth() >= today.getMonth())) {
+            return; // hard-cap at current month
+          }
+        }
+        if (state.periodType === 'month') {
+          shiftPeriod(dir);
+        } else {
+          const a = state.anchorDate;
+          const next = new Date(a.getFullYear(), a.getMonth() + dir, 1);
+          const today = new Date();
+          if (next.getFullYear() > today.getFullYear() ||
+            (next.getFullYear() === today.getFullYear() && next.getMonth() > today.getMonth())) {
+            state.anchorDate = new Date(today.getFullYear(), today.getMonth(), 1);
+          } else {
+            state.anchorDate = next;
+          }
+          render();
+        }
+      }, { passive: true });
+    }
     // 3. Swipe directly on the Month/Year strip header
     const strip = $('period-strip');
     if (strip) {

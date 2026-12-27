@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first personal expense tracker (v23) with Note auto-category prediction, Search total summary bar, 1-tap Duplicate entry with UNDO, Calendar spending heatmap, long-press category preview, smart donut slot assignment, 40px Category-Wise List, calculator entry screen, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
-  "version": "23",
+  "description": "Offline-first personal expense tracker (v24) with auto monthly & category-wise budgets, safe-to-spend guide, ±30% calendar heatmap with swipe, fixed note auto-category & search back stack, long-press preview, 40px Category-Wise List, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
+  "version": "24",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

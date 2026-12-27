@@ -80,6 +80,7 @@
           <div id="budget-over-fill" class="budget-over-fill hidden"></div>
           <div id="budget-limit-marker" class="budget-limit-marker hidden"></div>
         </div>
+        <div id="budget-safe-line" class="budget-safe-line hidden"></div>
       </div>
 
       <!-- Search Bar (hidden by default) -->
@@ -198,7 +199,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v23</span>
+        <span class="version-badge-top">v24</span>
       </header>
 
       <div class="settings-body">
@@ -214,7 +215,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v23</span>
+            <span class="version-pill">v24</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -266,8 +267,23 @@
           <div id="budget-amount-row" class="settings-row input-row hidden">
             <div class="settings-row-info">
               <span class="settings-row-title">Monthly budget (₹)</span>
+              <span id="budget-amount-desc" class="settings-row-desc">Auto: average of completed months</span>
             </div>
-            <input id="setting-budget-amount" type="number" min="0" step="100" placeholder="25000" class="inline-number-input" />
+            <div class="budget-input-controls">
+              <button type="button" id="btn-use-auto-budget" class="settings-value-pill auto-avg-pill">Auto Avg</button>
+              <input id="setting-budget-amount" type="number" min="0" step="100" placeholder="25000" class="inline-number-input" />
+            </div>
+          </div>
+
+          <div id="row-category-budgets" class="settings-row action-row hidden">
+            <button type="button" id="btn-open-cat-budgets" class="settings-row-btn">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Category budgets</span>
+                <span id="cat-budgets-desc" class="settings-row-desc">Auto monthly limits per category (customizable)</span>
+              </div>
+            </button>
+            <button type="button" class="help-q-btn" data-help="cat-budgets" aria-label="Help">?</button>
+            <span class="settings-chevron">&rsaquo;</span>
           </div>
 
           <div class="settings-row">
@@ -457,7 +473,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v23</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v24</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -777,6 +793,20 @@
           <div class="modal-actions">
             <button type="button" id="btn-copy-script" class="btn-primary">Copy Full Script</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CATEGORY BUDGETS MODAL (v24) ==================== -->
+    <div id="cat-budgets-modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet tall-modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h2>Category Monthly Budgets</h2>
+          <button id="btn-close-cat-budgets" class="icon-btn small" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-note">Leave blank or 0 to use each category's auto-average across completed months. Enter a custom ₹ cap to override.</p>
+          <div id="cat-budgets-list" class="cat-budgets-list"></div>
         </div>
       </div>
     </div>
