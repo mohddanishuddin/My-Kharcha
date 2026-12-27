@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v4';
+  const APP_VERSION = 'v5';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -398,7 +398,10 @@ function runMonthlyBackup() {
     passcodeInput: '',
     lockTimer: null,
     // In-app confirm modal
-    confirmCallback: null
+    confirmCallback: null,
+    // History stack tracker so manual close cleans up its history entry
+    uiStack: [],
+    ignorePopCount: 0
   };
 
   // -------------------- Helpers --------------------
@@ -494,6 +497,7 @@ function runMonthlyBackup() {
   function closeConfirmModal() {
     $('confirm-modal-backdrop').classList.add('hidden');
     state.confirmCallback = null;
+    popUiState('confirm-modal');
   }
 
   // -------------------- Category Lookups --------------------
@@ -1348,6 +1352,7 @@ function runMonthlyBackup() {
 
   function closeTxModal() {
     $('tx-modal-backdrop').classList.add('hidden');
+    popUiState('tx-modal');
   }
 
   // -------------------- Monefy Pro CSV Importer (supports ; and , delimiters) --------------------
@@ -1553,6 +1558,7 @@ function runMonthlyBackup() {
     state.transactions = [...transactions, ...keepDeleted];
     state.pendingCsvImport = null;
     $('csv-preview-backdrop').classList.add('hidden');
+    popUiState('csv-preview');
     state.periodType = 'all';
     render();
     showToast(`Imported ${transactions.length} entries (guarded sync queued)`);
@@ -1643,6 +1649,7 @@ function runMonthlyBackup() {
           const cb = state.passcodeCallback;
           state.passcodeCallback = null;
           $('passcode-modal-backdrop').classList.add('hidden');
+          popUiState('passcode-modal');
           if (cb) cb();
         } else {
           const fails = Number(localStorage.getItem('mkh_pin_fails') || 0) + 1;
@@ -1852,10 +1859,12 @@ function runMonthlyBackup() {
       // SAFE: default Sync Now is NON-FORCED (runSync(false))
       $('hc-sync-now').onclick = () => {
         $('health-modal-backdrop').classList.add('hidden');
+        popUiState('health-modal');
         runSync(false, false);
       };
       $('hc-restore-sheet').onclick = () => {
         $('health-modal-backdrop').classList.add('hidden');
+        popUiState('health-modal');
         restoreFromGoogleSheet();
       };
     } catch (err) {
@@ -2029,11 +2038,34 @@ function runMonthlyBackup() {
   // -------------------- History / Back Button Navigation (Android PWA) --------------------
   function pushUiState(tag) {
     try {
+      state.uiStack.push(tag);
       history.pushState({ mkh: tag, ts: Date.now() }, '');
     } catch (_) {}
   }
 
+  function popUiState(tag) {
+    try {
+      const idx = state.uiStack.lastIndexOf(tag);
+      if (idx === -1) return;
+      state.uiStack.splice(idx, 1);
+      if (history.state && history.state.mkh === tag) {
+        state.ignorePopCount += 1;
+        history.back();
+        setTimeout(() => {
+          if (state.ignorePopCount > 0) state.ignorePopCount -= 1;
+        }, 250);
+      }
+    } catch (_) {}
+  }
+
   function handlePopState() {
+    if (state.ignorePopCount > 0) {
+      state.ignorePopCount -= 1;
+      return;
+    }
+    if (state.uiStack.length > 0) {
+      state.uiStack.pop();
+    }
     // Priority order: close topmost modal -> drawer -> settings -> list -> home
     const modals = [
       'passcode-modal-backdrop',
@@ -2078,8 +2110,10 @@ function runMonthlyBackup() {
     pushUiState('drawer');
   }
   function closeDrawer() {
+    const wasOpen = $('filter-drawer').classList.contains('open');
     $('filter-drawer').classList.remove('open');
     $('filter-drawer-backdrop').classList.add('hidden');
+    if (wasOpen) popUiState('drawer');
   }
   function openSettingsPage() {
     $('settings-screen').classList.add('active');
@@ -2087,12 +2121,15 @@ function runMonthlyBackup() {
     pushUiState('settings');
   }
   function closeSettingsPage() {
+    const wasActive = $('settings-screen').classList.contains('active');
     $('settings-screen').classList.remove('active');
+    if (wasActive) popUiState('settings');
     render();
   }
   function toggleView() {
     state.view = state.view === 'chart' ? 'list' : 'chart';
     if (state.view === 'list') pushUiState('list');
+    else popUiState('list');
     render();
   }
 
@@ -2190,7 +2227,10 @@ function runMonthlyBackup() {
       });
     });
 
-    $('btn-close-date-modal').addEventListener('click', () => $('date-modal-backdrop').classList.add('hidden'));
+    $('btn-close-date-modal').addEventListener('click', () => {
+      $('date-modal-backdrop').classList.add('hidden');
+      popUiState('date-modal');
+    });
     $('date-filter-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const startVal = $('filter-start-date').value;
@@ -2205,6 +2245,7 @@ function runMonthlyBackup() {
         state.anchorDate = parseISODate(startVal);
       }
       $('date-modal-backdrop').classList.add('hidden');
+      popUiState('date-modal');
       render();
     });
 
@@ -2276,7 +2317,10 @@ function runMonthlyBackup() {
       pushUiState('transfer-modal');
       setTimeout(() => $('transfer-amount').focus(), 80);
     });
-    $('btn-close-transfer').addEventListener('click', () => $('transfer-modal-backdrop').classList.add('hidden'));
+    $('btn-close-transfer').addEventListener('click', () => {
+      $('transfer-modal-backdrop').classList.add('hidden');
+      popUiState('transfer-modal');
+    });
     $('transfer-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fromAccount = $('transfer-from').value;
@@ -2305,6 +2349,7 @@ function runMonthlyBackup() {
       await dbPut(STORE_TX, tx);
       state.transactions.push(tx);
       $('transfer-modal-backdrop').classList.add('hidden');
+      popUiState('transfer-modal');
       render();
       showToast('Transfer saved');
       queueSync();
@@ -2325,8 +2370,14 @@ function runMonthlyBackup() {
       if (f) handleMonefyCsvFile(f);
       e.target.value = '';
     });
-    $('btn-close-csv-preview').addEventListener('click', () => $('csv-preview-backdrop').classList.add('hidden'));
-    $('btn-cancel-csv-import').addEventListener('click', () => $('csv-preview-backdrop').classList.add('hidden'));
+    $('btn-close-csv-preview').addEventListener('click', () => {
+      $('csv-preview-backdrop').classList.add('hidden');
+      popUiState('csv-preview');
+    });
+    $('btn-cancel-csv-import').addEventListener('click', () => {
+      $('csv-preview-backdrop').classList.add('hidden');
+      popUiState('csv-preview');
+    });
     $('btn-confirm-csv-import').addEventListener('click', () => {
       requirePasscode(() => commitCsvImport(), 'Enter PIN to replace & import CSV');
     });
@@ -2336,7 +2387,10 @@ function runMonthlyBackup() {
       $('recycle-modal-backdrop').classList.remove('hidden');
       pushUiState('recycle-modal');
     });
-    $('btn-close-recycle').addEventListener('click', () => $('recycle-modal-backdrop').classList.add('hidden'));
+    $('btn-close-recycle').addEventListener('click', () => {
+      $('recycle-modal-backdrop').classList.add('hidden');
+      popUiState('recycle-modal');
+    });
 
     $('btn-export-csv').addEventListener('click', exportCSV);
     $('btn-export-json').addEventListener('click', exportJSON);
@@ -2387,7 +2441,10 @@ function runMonthlyBackup() {
     $('setting-auto-sync').addEventListener('change', async (e) => saveSetting('autoSync', e.target.checked));
     $('btn-sync-now').addEventListener('click', () => runSync(false, false));
     $('btn-health-check').addEventListener('click', openHealthCheck);
-    $('btn-close-health').addEventListener('click', () => $('health-modal-backdrop').classList.add('hidden'));
+    $('btn-close-health').addEventListener('click', () => {
+      $('health-modal-backdrop').classList.add('hidden');
+      popUiState('health-modal');
+    });
 
     // Apps Script Modal
     $('btn-open-script-guide').addEventListener('click', () => {
@@ -2395,7 +2452,10 @@ function runMonthlyBackup() {
       $('script-modal-backdrop').classList.remove('hidden');
       pushUiState('script-modal');
     });
-    $('btn-close-script').addEventListener('click', () => $('script-modal-backdrop').classList.add('hidden'));
+    $('btn-close-script').addEventListener('click', () => {
+      $('script-modal-backdrop').classList.add('hidden');
+      popUiState('script-modal');
+    });
     $('btn-copy-script').addEventListener('click', async () => {
       await navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE);
       showToast('Google Apps Script copied');
@@ -2427,6 +2487,7 @@ function runMonthlyBackup() {
       $('passcode-modal-backdrop').classList.add('hidden');
       state.passcodeCallback = null;
       clearInterval(state.lockTimer);
+      popUiState('passcode-modal');
     });
     document.querySelectorAll('.keypad-grid button').forEach((btn) => {
       btn.addEventListener('click', () => handlePasscodeKey(btn.getAttribute('data-key')));
