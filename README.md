@@ -1,19 +1,107 @@
-# My Kharcha (v4) — Personal Expense Tracker PWA
+<div align="center">
 
-Offline-first Personal Expense Tracker Progressive Web App inspired by Monefy Pro, built with Indian Rupee (`₹` / INR) formatting, dark charcoal theme by default, **Monefy Pro CSV import**, **30-day Recycle Bin**, and **Google Sheets Mirror Backup**.
+# My Kharcha
 
-## What's New in v4
+**Offline-First, Privacy-Focused Personal Expense Tracker PWA for India**
 
-- **Complete Android/Browser Back Button Support**: `popstate` history tracking now covers **all** modals (`Recycle Bin`, `Confirm`, `PIN Passcode`, `Transfer`, `Date/Interval`, `Apps Script`, `Transaction`, `CSV Preview`, `Health Check`), Filter Drawer, Settings, and List view — pressing Back unwinds cleanly to Home without accidentally closing the app.
-- **CSV Single Decimal Comma Fix**: `parseMonefyAmount` now parses single decimal commas like `-12,5` as `-12.5` (matching `-12,50`), while keeping thousands commas like `26,500` and `1,25,000` accurate.
-- **Auto-Retry Pending Sync on Launch**: When the app opens online with a `pendingSync` flag, it automatically retries a guarded non-forced sync without requiring a manual banner tap.
-- **Mobile Apps Script Modal Scroll Fix**: `Copy Full Script` button is always visible inside the modal on small mobile screens.
+[![Version](https://img.shields.io/badge/Version-v25-69C988?style=flat-square)](./CHANGELOG.md)
+[![Offline-First PWA](https://img.shields.io/badge/PWA-Offline--First-2B2B2B?style=flat-square&logo=pwa&logoColor=69C988)](https://mohddanishuddin.github.io/My-Kharcha/)
+[![Vanilla JS](https://img.shields.io/badge/JavaScript-Vanilla%20ES6+-F7DF1E?style=flat-square&logo=javascript&logoColor=1E1E1E)](#tech-stack--architecture)
+[![IndexedDB](https://img.shields.io/badge/Storage-IndexedDB-4B5563?style=flat-square)](#tech-stack--architecture)
+[![Zero Ads](https://img.shields.io/badge/Privacy-Zero%20Ads%20%7C%20Zero%20Tracking-15803D?style=flat-square)](#key-features)
 
-## Core Architecture (Unchanged from v3)
+**[Live Demo — Try My Kharcha →](https://mohddanishuddin.github.io/My-Kharcha/)**
 
-- **IndexedDB**: `my_kharcha_db` (v2 schema preserved — zero data loss for existing entries).
-- **Apps Script Plain-Text Date Guard**: `.setNumberFormat('@')` before every `.setValues(...)` write on Main & Mirror Sheets + `normalizeDateCell()` in `Asia/Kolkata`.
-- **Safe Non-Forced Sync & Restore**: Guarded sync by default; forced overwrite & Sheet restore both require confirmation + 4-digit Edit Passcode.
-- **Sanitized JSON Backup Export**: Strips `passcode`, `syncSecret`, and `sheetsUrl`.
-- **30-Day Recycle Bin**: Soft-delete with 1-tap `UNDO` toast, Restore, and passcode-gated Delete Forever.
-- **Safe Cache Refresh**: `Check / Reload Latest Update` clears **only** caches matching `kharcha` (never touches `khata` or `ledger` caches or IndexedDB).
+</div>
+
+---
+
+## Screenshots
+
+| Home Donut & Budget Bar | Date-Wise Transaction List | Calendar Heatmap (±30%) | Card-Based Settings |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/home-donut.png" width="210" alt="My Kharcha Home Donut Chart" /> | <img src="docs/screenshots/list-view.png" width="210" alt="My Kharcha Date-Wise Transaction List" /> | <img src="docs/screenshots/calendar-heatmap.png" width="210" alt="My Kharcha Calendar Spending Heatmap" /> | <img src="docs/screenshots/settings.png" width="210" alt="My Kharcha Settings and Backup" /> |
+| Hairline SVG donut, auto monthly budget, & daily Safe-to-Spend | Monefy Pro-sized typography, equal-clarity notes & 1-tap duplicate | Green / brown / red daily spend vs. historical average | Distinct cards, dark/light themes & 30-day Recycle Bin |
+
+---
+
+## Why I Built My Kharcha
+
+I wanted the speed, visual clarity, and everyday polish of classic expense trackers like Monefy Pro — without subscriptions, forced cloud lock-in, or ads. Most trackers either hide basic backups behind a paywall or keep your financial history on someone else's servers. **My Kharcha** is built for Indian spending habits (`₹` / INR formatting in Lakhs & Crores, Cash + UPI/Bank accounts), works instantaneously offline on your phone's private IndexedDB, and gives you 100% ownership of your data — optionally backed up to your own personal Google Sheet and a second Mirror Sheet.
+
+---
+
+## Key Features
+
+- **Visual Donut & Long-Press Peek:** Interactive 14-slot perimeter donut chart with symmetrical `24×24` hairline SVG icons, largest-first nearest-slot assignment, strict non-crossing connector lines, `<1%` tiny-share formatting, and a `380ms` long-press category amount preview.
+- **Smart Auto-Budgets & Daily Safe-to-Spend:** Automatically calculates your monthly budget (and per-category budgets) as the average of all completed past months, with optional custom overrides, an uncapped over-budget meter, and a live `Safe: ₹X/day (Nd left)` guide for the current month.
+- **±30% Daily Average Calendar Heatmap:** Monthly 7-column heatmap comparing every day's spend against your historical per-day average — green (`< 70%`), brown (`70%–130%`), and red (`> 130%`) — with smooth horizontal month swipe and 1-tap date filtering.
+- **Smart Note Auto-Suggest & Auto-Category:** Upward Monefy Pro-style note dropdown (after `3+` characters, ranked by prefix/frequency/recency) that predicts and auto-selects the matching category without overwriting manual picks, and clears the auto-selection if you edit the note into something else.
+- **Full-Screen Calculator Entry Screen:** Inbuilt dark 4×4 arithmetic calculator (safe parser, zero `eval()`), PC physical keyboard support, and zero mobile keyboard overlap (auto-collapses numpad when typing notes).
+- **1-Tap Duplicate & Drag-to-Date:** Clone any transaction for today with **UNDO**, or long-press (`380ms`) any Date-wise row to drag and drop it onto a Quick Date Strip pill (including empty dates) or any date header with instant **UNDO**.
+- **Offline-First IndexedDB + Google Sheets Mirror Sync:** All records stay locally in `my_kharcha_db` (v2) with service-worker offline support (`my-kharcha-v25`). Optional Google Apps Script sync adds single-flight queuing, `SYNC_SECRET` protection, a 2nd Mirror Sheet, `CLOUD_NEWER` / `>50%` anti-overwrite guards, pending-sync auto-retry, and a Health Check comparison modal.
+- **30-Day Recycle Bin & 4-Digit Edit PIN:** Soft-deleted entries stay safe for 30 days with restore / **UNDO** support; sensitive actions (Edit/Delete, Restore, Import Replace, URL/Secret reveal, Permanent Delete) require your 4-digit PIN (5 wrong attempts lock for 1 minute).
+- **Monefy Pro CSV & Sanitized JSON Import/Export:** 1-tap `;` and `,` CSV import (handles `DD/MM/YYYY`, Indian thousands commas, European decimal commas like `12,50` / `12,5`, skipped-row report, auto-created categories, and preview modal). Exported JSON backups automatically strip your PIN, secret key, and Apps Script URL.
+- **Date-Wise & Category-Wise List Views + Combined Filters:** Toggle between large Monefy Pro-style Date-wise rows and `40px`-icon Category-wise totals (sorted highest-to-lowest), combine Account + Period + Calendar Date + Category + Search filters, and see instant Search count/total summaries.
+
+---
+
+## Tech Stack & Architecture
+
+- **Frontend:** Pure vanilla HTML5, CSS3, and ES6+ JavaScript (zero build step, zero framework bloat)
+- **Local Storage:** IndexedDB (`my_kharcha_db`, schema v2) with separate `transactions`, `categories`, and `settings` stores
+- **PWA / Offline:** `manifest.json` + `sw.js` (isolated cache cleanup that only touches `kharcha` caches)
+- **Optional Cloud Backup:** Self-hosted Google Apps Script Web App (`SYNC_SECRET`, plain-text `'@'` date protection, `MIRROR_SHEET_ID`, 7-day rolling snapshots)
+- **Verification:** Automated real headless Chromium (CDP WebSocket) QA suite covering fresh & 5,000-entry upgrade profiles, `360×640` & `390×800` touch viewports, offline reload, local fake Google Sheets endpoint, and static safety scans
+
+```text
+My-Kharcha/
+├── index.html          # App shell, screens, cards & modals
+├── styles.css          # Dark & light themes, responsive layout, animations
+├── app.js              # IndexedDB, charts, calculator, drag & drop, sync engine
+├── sw.js               # Service worker (offline cache: my-kharcha-v25)
+├── manifest.json       # PWA metadata & icons
+├── icons/              # 192×192 & 512×512 app icons
+├── docs/screenshots/   # Privacy-safe mobile screenshots for README
+├── CHANGELOG.md        # Complete version history (v1 – v25)
+└── AGENTS.md           # Safety & QA rules for AI-assisted changes
+```
+
+---
+
+## Quick Setup
+
+### Option A — Use Instantly (GitHub Pages)
+1. Open **[https://mohddanishuddin.github.io/My-Kharcha/](https://mohddanishuddin.github.io/My-Kharcha/)** in Chrome / Safari on your phone.
+2. Tap **Add to Home Screen** (Install App) for a full-screen offline-first PWA experience.
+3. Fresh installs start completely clean with `0` entries.
+
+### Option B — Self-Host Your Own Fork
+1. Fork this repository on GitHub.
+2. Enable **Settings → Pages → Deploy from branch (`main`, `/root`)**.
+3. Open your fork's GitHub Pages URL and install as a PWA.
+
+### Optional — Connect Your Own Google Sheet (+ 2nd Mirror Backup)
+1. Create a new Google Sheet (and optionally a 2nd Sheet as your Mirror Backup).
+2. In **My Kharcha → Settings → 4. Google Sheets Cloud Sync**, tap **URL & Script** and copy the complete Google Apps Script.
+3. Paste it into **Extensions → Apps Script** on your main Google Sheet, set your own `SYNC_SECRET` and optional `MIRROR_SHEET_ID`, then click **Deploy → New deployment → Web app** (*Execute as: Me*, *Who has access: Anyone*).
+4. In the app, unlock the URL & Secret fields with your 4-digit Edit PIN (change the default PIN in Settings first!), paste the Web App URL and `SYNC_SECRET`, and run **Sync Now** + **Backup Health Check**.
+
+> **Privacy Note:** This repository contains zero personal data, phone numbers, real expense records, PINs, secrets, or Sheet URLs. All screenshots use clean sample data only.
+
+---
+
+## Version History
+
+See the full release log in **[CHANGELOG.md](./CHANGELOG.md)** (`v1` through `v25`).
+
+**Latest — `v25`:** Monefy Pro-exact large Date-wise typography (`20px`/`19.5px`/`19px`), distinct card-based Settings redesign (Dark & Light themes + warm amber Recycle Bin card), long-press drag & drop to a Quick Date Strip with **UNDO**, and toast tap-through fix (`pointer-events: none`).
+
+---
+
+## About the Developer
+
+**Mohd. Danish Uddin** — Bhopal, India
+SAP Consultant & indie web-app builder passionate about fast, privacy-first personal utility apps that put users in complete control of their own data.
+
+- GitHub: **[@mohddanishuddin](https://github.com/mohddanishuddin)**

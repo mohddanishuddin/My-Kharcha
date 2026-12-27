@@ -1,0 +1,109 @@
+# Changelog
+
+All notable changes to **My Kharcha** are documented in this file.
+Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
+
+## v25 — 2026-12-28
+- **Monefy Pro-Exact Date-Wise List Typography:** Upgraded date header and total sizes to `20px`, category and amount to `19.5px`, and note/comment text to `19px` (`opacity: 1`) for equal clarity, with crisp light-theme contrast and clean `360px` spacing.
+- **Card-Based Settings Redesign:** Reorganized Settings into distinct rounded cards (`Local Storage Info`, `1. App Version & Update`, `2. Balance & Budgets`, `3. General & Security`, `4. Google Sheets Cloud Sync`, `5. Backup & Import`, and warm amber `6. Recycle Bin (30 Days Safe)`) across both dark and light themes.
+- **Date-Wise Long-Press Drag & Drop + Quick Date Strip:** Added `380ms` conflict-free long-press dragging on Date-wise list rows to move entries onto any day pill in `#quick-date-strip` (including empty dates) or any visible `.date-group-header`, with **UNDO** toast, edge auto-scroll, disabled future dates, and Android Back cancel support.
+- **Toast Tap-Through Fix:** Set `pointer-events: none` on `.toast` (keeping `pointer-events: auto` on `.toast-action`) so toast messages never block buttons like Balance.
+- **Version & Cache:** Bumped `manifest.json` (`"version": "25"`), `APP_VERSION` (`v25`), and `sw.js` cache (`my-kharcha-v25`).
+- Added `AGENTS.md` with project safety and verification rules.
+
+## v24 — 2026-12-28
+- **Auto Monthly Budget & Daily Safe-to-Spend:** Added `computeCompletedMonthsStats()` using strictly completed past months (default `autoMonthlyBudget: true` in `STORE_SETTINGS`), an `Auto Avg` / `Use Auto Avg` control in Settings, and a `Safe: ₹X/day (Nd left)` guide in the current month view.
+- **Category-Wise Monthly Budgets:** Added completed-months per-category auto-average caps, custom overrides via a new `Category budgets` Settings modal (`#cat-budgets-modal-backdrop`), and sleek 3px mini progress bars in the Category-wise Month view.
+- **Calendar Heatmap ±30% Average System & Swipe:** Switched calendar coloring to historical daily average (`< 70%` green, `70%–130%` brown, `> 130%` red, `0` neutral) with `Avg ₹X/day` legend and direct horizontal touch swipe (`>= 45px`, hard-capped at current month).
+- **Bug Fixes:** Fixed Note auto-category reset when editing a matched note (`state.entryCategoryAuto`), fixed tapping a calendar date while in `Day`/`Week`/`Month`/`Year`/`All` modes, and fixed Search Back-button stack (`Chart → Search → Back → List → Back → Chart`).
+
+## v23 — 2026-12-27
+- **Note → Auto-Category Prediction:** Predicts the most frequent category for the typed/picked note and auto-selects it unless the user manually picked one (shows a non-blocking `Apply` cue).
+- **Search Summary Bar:** Displays matching entry count, expense total, and income total above the list while searching.
+- **1-Tap Duplicate / Repeat Entry:** Added compact duplicate buttons on Date-wise and Category-wise rows that clone the entry for today with an **UNDO** toast.
+- **Calendar Spending Heatmap:** Added a 7-column Sun–Sat monthly heatmap toggle inside the list header with balanced `calendar` / `date-filter` Back-button handling.
+
+## v22 — 2026-12-27
+- **Long-Press Category Amount Preview:** Added `380ms` long-press preview on Home Donut perimeter icons showing a solid filled icon circle and an embossed green center badge with category name and total INR amount.
+- Added tap-outside dismissal, `>10px` move cancellation for swipes, and `user-select: none` / `-webkit-touch-callout: none`.
+
+## v21 — 2026-12-27
+- **Largest-First Smart Donut Slot Assignment:** Assigned active categories largest-to-smallest to the nearest unused perimeter slot so major slices sit beside their own icons.
+- **Strict Line-of-Sight Connectors:** Added tiny-sliver clutter guard, outward normal check, max angular reach, and zero crossing / icon-box intersection checks.
+
+## v20 — 2026-12-27
+- **40px Category-Wise List Overhaul:** Enlarged Category-wise icons to crisp `40×40` hairlines (`stroke-width="1.05"`), matched `20px` regular typography and squircle count badges, tightened group spacing to `2px`, and fixed bottom scroll clipping above `-`/`+` buttons.
+
+## v19 — 2026-12-27
+- **Dynamic Active-Only Home Icons:** Stopped padding zero-spend (`₹0`) categories on the Home Donut; displays only active spending categories (capped at top 13 + `...` Others when >14).
+- **Tiny Expense Formatting:** Rendered small non-zero shares as `<1%` instead of `0%`.
+- **Smart Note Auto-Suggest Dropdown:** Added upward Monefy Pro-style note suggestions when typing `3+` characters (case-insensitive dedup, prefix-first ranking).
+
+## v18 — 2026-12-27
+- **Symmetrical Hairline Icon Overhaul:** Upgraded `SMART_ICON_MAP` to clean symmetrical `24×24` Monefy Pro-style hairline SVG outlines.
+- **Cleaner Over-Budget Label:** Replaced the bullet format with `Budget 133% (+₹X)` / `Budget 68%`.
+
+## v17 — 2026-12-27
+- **3-Slot Short Month Strip:** Updated Month view strip to uppercase `OCT 26 | NOV 26 | DEC 26` with future cap.
+- **Uncapped Over-Budget Meter:** Added proportional 100% white limit tick marker and red overrun bar for spending above budget.
+- **Monefy Pro List Polish:** Updated list header toggle button, indentation, squircle badges, and highest-to-lowest same-date sorting.
+
+## v16 — 2026-12-27
+- **Enlarged Home Screen Donut:** Expanded SVG viewBox to `400×520` (`rOuter=114`, `rInner=70`), tightened dead top/bottom gaps, switched to exact ray-vs-box connector clipping, and enlarged `-`/`+` circular buttons.
+
+## v15 — 2026-12-27
+- **Data-Safety Guards:** Added empty and all-deleted guards to both JSON backup import and Google Sheet restore; strengthened small-dataset overwrite protection in the copyable Apps Script template.
+- **History & Back Fixes:** Balanced Search bar, PIN changer, Drawer, Settings (`fromPop`), and Health Check `onAfterPop` callbacks.
+- **Bug Fixes:** Fixed `__others_grouped__` (`Others ...`) filtering, chained unary signs in `safeEvaluateExpression` (e.g., `--5`), and added future-date warning in the Transfer modal.
+
+## v14 — 2026-12-27
+- **Category-Wise & Date-Wise List Toggle:** Added sort toggle switching between chronological Date-wise grouping and Category-wise highest-to-lowest grouping across all periods.
+- **Full-Screen Dark Calculator Entry Screen:** Replaced the popup entry form with a full-screen dark New/Edit screen featuring an inbuilt 4×4 arithmetic calculator (safe evaluator, zero `eval()`), PC keyboard support, and zero mobile keyboard overlap (hides numpad when Note is focused).
+
+## v13 — 2026-12-27
+- **Permanent Current-Period Cap:** Hard-capped forward navigation strictly at today's current Day/Week/Month/Year across arrows, swipes, and mode switches.
+- **Year in Month Strip:** Displayed the year alongside month labels.
+- **Unclipped Fixed PWA Layout:** Switched `.screen` to a rock-solid `position: fixed; inset: 0` flex layout so bottom `-` and `+` buttons remain unclipped on mobile viewports.
+
+## v12 — 2026-12-27
+- **Strict Future-Period Blocking:** Disabled forward navigation past the current period when `Future recurring records` is OFF and clamped `All` view end labels.
+- **Mobile Safe-Area Sizing:** Tightened vertical spacing and bottom safe-area padding for `-`/`+` buttons.
+
+## v11 — 2026-12-27
+- **Strict 14-Slot Perimeter Grid:** Locked the Home Donut perimeter to 14 evenly spaced slots (top 4, right 3, bottom 4, left 3), grouping overflow into `...` (Others), with larger HD icons and bolder `-`/`+` buttons.
+
+## v10 — 2026-12-27
+- **Layout & Swipe Fixes:** Added `.app-shell { overflow: clip; }` and `.list-slide { touch-action: pan-y; }`.
+- **Back Chain Fix:** Updated passcode and confirm modals to run callbacks strictly after `popUiState`'s `popstate` fires.
+- Wired tapping the Recycle Bin count badge to open the bin and applied `SMART_ICON_MAP` in the Add form category picker.
+
+## v9 — 2026-12-27
+- **Settings Button Fixes:** Wired `#btn-reload-pill` (`Reload`), `#passcode-badge` (`Change PIN`), and clickable `Import` label for CSV import.
+
+## v8 — 2026-12-27
+- **Smooth Swipe Carousels:** Added 3-slide swipe carousels on both the Home Donut Chart and Transaction List views.
+
+## v7 — 2026-12-27
+- **HD Icons, Larger UI & Help Guides:** Upgraded category icons, enlarged Settings typography and Home controls, and added circular `?` help guide modals explaining every Settings section.
+
+## v6 — 2026-12-27
+- **Smooth UI & Animations:** Added smoother screen/panel transitions and initial swipe navigation inspired by Monefy Pro.
+
+## v5 — 2026-12-27
+- **History Stack Cleanup:** Updated modal close actions (`×` / Save) and screen closes to call `popUiState` (`history.back()`) so extra Back presses don't accumulate.
+
+## v4 — 2026-12-27
+- **CSV Decimal & Auto-Retry Fixes:** Fixed single European decimal comma parsing (`-12,5` → `-12.5`), improved Recycle Bin/script modal Back handling, and auto-retried pending sync on app reopen when online.
+
+## v3 — 2026-12-27
+- **Apps Script Plain-Text Date Fix:** Added `.setNumberFormat('@')` before `.setValues(...)` and `normalizeDateCell()` using `Utilities.formatDate(..., 'Asia/Kolkata', 'yyyy-MM-dd')`.
+- **Sync Safety & Visibility:** Made Health Check `Sync Now` non-forced by default, rejected empty/invalid Sheet restores, added visible pending-sync banner with `online` auto-retry, sanitized JSON backup exports (stripped PIN, secret, URL), and removed sample seed entries on fresh installs.
+- **CSV & Transfer Fixes:** Added `,`/`;` delimiter detection, skipped-row reporting, European decimal comma handling, and account-level transfer balance inclusion.
+
+## v2 — 2026-12-27
+- **UI & Space Optimization:** Enlarged the Home Donut chart, category icons, and bottom `-`/`+` buttons to match Monefy Pro proportions.
+- **Monefy Pro CSV Importer:** Added `;`-separated full-history CSV importer with `DD/MM/YYYY` parsing, automatic missing category creation, and verified preview modal.
+- **Backup & Safety Architecture:** Added 30-day Recycle Bin with **UNDO**, Google Sheets Auto-Sync + 2nd Mirror Sheet (`SYNC_SECRET` & `MIRROR_SHEET_ID`), single-flight sync queue, same-device recovery, Health Check comparison, and 4-digit Edit Passcode with 5-attempt lockout.
+
+## v1 — 2026-12-27
+- **Initial Release:** Built offline-first **My Kharcha** PWA with IndexedDB storage, dark charcoal theme, Indian Rupee (`₹`) formatting, interactive Home Donut chart, Date-wise collapsible transaction list, Left Filter Drawer (accounts & period filters), full-page Settings, Transfer support, CSV/JSON export & import, manifest, service worker, and 192×192 / 512×512 app icons.
