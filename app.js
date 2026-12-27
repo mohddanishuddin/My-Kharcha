@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v24';
+  const APP_VERSION = 'v25';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -522,7 +522,10 @@ function runMonthlyBackup() {
     afterPopCallbacks: [],
     // Interactive center category preview inside donut
     selectedCategory: null,
-    lastLongPressAt: 0
+    lastLongPressAt: 0,
+    // Date-wise long-press drag & drop state (v25)
+    draggingTx: null,
+    lastDragAt: 0
   };
 
   // -------------------- Helpers --------------------
@@ -1754,7 +1757,7 @@ function runMonthlyBackup() {
 
       return `
         <div class="date-group ${isCollapsed ? 'collapsed' : ''}" data-date="${dateStr}">
-          <button type="button" class="date-group-header" data-toggle-date="${dateStr}">
+          <button type="button" class="date-group-header" data-toggle-date="${dateStr}" data-date="${dateStr}">
             <div class="date-header-left">
               <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="18 15 12 9 6 15" />
@@ -1928,6 +1931,212 @@ function runMonthlyBackup() {
     });
   }
 
+  // -------------------- v25: Date-Wise Long-Press Drag & Drop + Quick Date Strip --------------------
+  function formatShortDateLabel(iso) {
+    const d = parseISODate(iso);
+    return `${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
+  }
+
+  function buildQuickDateStrip(sourceDateISO) {
+    const strip = $('quick-date-strip');
+    if (!strip) return;
+    const srcDate = parseISODate(sourceDateISO);
+    const year = srcDate.getFullYear();
+    const month = srcDate.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const todayISO = getTodayISO();
+    const allowFuture = !!state.settings.futureRecords;
+    const dowNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    const pills = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dow = dowNames[new Date(year, month, day).getDay()];
+      const isSource = iso === sourceDateISO;
+      const isDisabled = !allowFuture && iso > todayISO;
+      pills.push(`
+        <button type="button" class="quick-date-pill${isSource ? ' is-source' : ''}${isDisabled ? ' is-disabled' : ''}" data-date="${iso}" ${isDisabled ? 'disabled' : ''}>
+          <span class="qd-day">${day}</span>
+          <span class="qd-dow">${dow}</span>
+        </button>
+      `);
+    }
+    strip.innerHTML = pills.join('');
+    strip.classList.remove('hidden');
+
+    // Center source date pill horizontally inside the strip
+    const srcPill = strip.querySelector(`.quick-date-pill[data-date="${sourceDateISO}"]`);
+    if (srcPill) {
+      const targetScroll = srcPill.offsetLeft - (strip.clientWidth / 2) + (srcPill.offsetWidth / 2);
+      strip.scrollLeft = Math.max(0, targetScroll);
+    }
+  }
+
+  function clearDropHighlights() {
+    document.querySelectorAll('.drop-target-active').forEach((el) => el.classList.remove('drop-target-active'));
+  }
+
+  function updateDragGhostPosition(clientX, clientY) {
+    const ghost = $('tx-drag-ghost');
+    if (!ghost) return;
+    const gw = ghost.offsetWidth || 220;
+    const x = Math.max(10, Math.min(window.innerWidth - gw - 10, clientX - gw / 2));
+    const y = Math.max(8, clientY - 72);
+    ghost.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  }
+
+  function getValidDropTarget(clientX, clientY) {
+    const hit = document.elementFromPoint(clientX, clientY);
+    if (!hit) return null;
+    const pill = hit.closest('.quick-date-pill');
+    if (pill && !pill.classList.contains('is-disabled') && !pill.disabled) {
+      return { el: pill, date: pill.getAttribute('data-date') };
+    }
+    const hdr = hit.closest('.date-group-header[data-date]');
+    if (hdr) {
+      return { el: hdr, date: hdr.getAttribute('data-date') };
+    }
+    return null;
+  }
+
+  function cancelActiveDrag(fromPop = false) {
+    const drag = state.draggingTx;
+    if (!drag) return;
+    state.draggingTx = null;
+    state.lastDragAt = Date.now();
+    if (drag.sourceEl) drag.sourceEl.classList.remove('dragging-source');
+    const slide = $('list-slide-curr');
+    if (slide) slide.style.overflowY = '';
+    const ghost = $('tx-drag-ghost');
+    if (ghost) {
+      ghost.classList.add('hidden');
+      ghost.innerHTML = '';
+      ghost.style.transform = 'translate3d(-9999px, -9999px, 0)';
+    }
+    const strip = $('quick-date-strip');
+    if (strip) {
+      strip.classList.add('hidden');
+      strip.innerHTML = '';
+    }
+    clearDropHighlights();
+    if (!fromPop && drag.pushedHistory) {
+      popUiState('tx-drag');
+    }
+  }
+
+  async function moveTransactionToDate(txId, targetDate) {
+    const tx = state.transactions.find((t) => t.id === txId && !t.deletedAt);
+    if (!tx || !targetDate || targetDate === tx.date) return;
+    if (!state.settings.futureRecords && targetDate > getTodayISO()) return;
+    const oldDate = tx.date;
+    tx.date = targetDate;
+    await dbPut(STORE_TX, tx);
+    render();
+    showToast(`Moved to ${formatShortDateLabel(targetDate)}`, 'UNDO', async () => {
+      tx.date = oldDate;
+      await dbPut(STORE_TX, tx);
+      render();
+      showToast(`Restored to ${formatShortDateLabel(oldDate)}`);
+      queueSync();
+    });
+    queueSync();
+  }
+
+  function startTxDrag(tx, sourceEl, clientX, clientY) {
+    if (state.draggingTx) cancelActiveDrag(false);
+    if (navigator.vibrate) {
+      try { navigator.vibrate(15); } catch (_) {}
+    }
+    state.lastDragAt = Date.now();
+    const cat = getCategory(tx.type, tx.category);
+    const noteText = tx.type === 'transfer'
+      ? `${ACCOUNT_LABELS[tx.fromAccount] || ''} → ${ACCOUNT_LABELS[tx.toAccount] || ''}${tx.note ? ' • ' + tx.note : ''}`
+      : (tx.note || '');
+    const amtPrefix = tx.type === 'income' ? '+' : '';
+
+    const ghost = $('tx-drag-ghost');
+    if (ghost) {
+      ghost.innerHTML = `
+        <div class="tx-drag-ghost-info">
+          <div class="tx-drag-ghost-cat">${escapeHTML(cat.name)}</div>
+          ${noteText ? `<div class="tx-drag-ghost-note">${escapeHTML(noteText)}</div>` : ''}
+        </div>
+        <div class="tx-drag-ghost-amt ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
+      `;
+      ghost.classList.remove('hidden');
+      updateDragGhostPosition(clientX, clientY);
+    }
+
+    sourceEl.classList.add('dragging-source');
+    const slide = $('list-slide-curr');
+    if (slide) slide.style.overflowY = 'hidden';
+
+    buildQuickDateStrip(tx.date);
+    state.draggingTx = {
+      txId: tx.id,
+      oldDate: tx.date,
+      sourceEl,
+      hoverDate: null,
+      pushedHistory: true
+    };
+    pushUiState('tx-drag');
+  }
+
+  function bindGlobalTxDragListeners() {
+    window.addEventListener('pointermove', (e) => {
+      const drag = state.draggingTx;
+      if (!drag) return;
+      updateDragGhostPosition(e.clientX, e.clientY);
+
+      // Edge auto-scroll on Quick Date Strip when hovering within 36px of edges
+      const strip = $('quick-date-strip');
+      if (strip && !strip.classList.contains('hidden')) {
+        const sr = strip.getBoundingClientRect();
+        if (e.clientY >= sr.top - 28 && e.clientY <= sr.bottom + 28) {
+          if (e.clientX < sr.left + 36) strip.scrollLeft -= 12;
+          else if (e.clientX > sr.right - 36) strip.scrollLeft += 12;
+        }
+      }
+
+      clearDropHighlights();
+      const target = getValidDropTarget(e.clientX, e.clientY);
+      if (target && target.date) {
+        target.el.classList.add('drop-target-active');
+        drag.hoverDate = target.date;
+      } else {
+        drag.hoverDate = null;
+      }
+    });
+
+    const finishDrag = (e, cancelled) => {
+      const drag = state.draggingTx;
+      if (!drag) return;
+      let dropDate = null;
+      if (!cancelled) {
+        const target = e && typeof e.clientX === 'number'
+          ? getValidDropTarget(e.clientX, e.clientY)
+          : null;
+        dropDate = (target && target.date) ? target.date : drag.hoverDate;
+      }
+      const txId = drag.txId;
+      const oldDate = drag.oldDate;
+      cancelActiveDrag(false);
+      if (!cancelled && dropDate && dropDate !== oldDate) {
+        moveTransactionToDate(txId, dropDate);
+      }
+    };
+
+    window.addEventListener('pointerup', (e) => finishDrag(e, false));
+    window.addEventListener('pointercancel', (e) => finishDrag(e, true));
+
+    // Lock scroll ONLY while actively dragging (zero overhead during normal scrolling)
+    window.addEventListener('touchmove', (e) => {
+      if (state.draggingTx) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
+
   function renderTransactionList(items) {
     renderSearchSummary(items);
     renderCalendarView();
@@ -1981,7 +2190,53 @@ function runMonthlyBackup() {
     });
 
     container.querySelectorAll('.tx-item').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      let lpTimer = null;
+      let startX = 0;
+      let startY = 0;
+      const cancelLp = () => {
+        if (lpTimer) {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        }
+      };
+
+      // Strictly scope long-press drag & drop to Date-wise list rows (NOT Category-wise mode)
+      if (state.listMode === 'date') {
+        btn.addEventListener('contextmenu', (e) => {
+          if (state.draggingTx) e.preventDefault();
+        });
+        btn.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          if (e.target.closest('.tx-dup-btn')) return;
+          const tx = state.transactions.find((t) => t.id === btn.getAttribute('data-id') && !t.deletedAt);
+          if (!tx) return;
+          startX = e.clientX;
+          startY = e.clientY;
+          cancelLp();
+          lpTimer = setTimeout(() => {
+            lpTimer = null;
+            startTxDrag(tx, btn, startX, startY);
+          }, 380);
+        });
+        btn.addEventListener('pointermove', (e) => {
+          if (!lpTimer) return;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+            cancelLp();
+          }
+        });
+        btn.addEventListener('pointerup', cancelLp);
+        btn.addEventListener('pointercancel', cancelLp);
+        btn.addEventListener('pointerleave', (e) => {
+          if (e.pointerType === 'mouse') cancelLp();
+        });
+      }
+
+      btn.addEventListener('click', (e) => {
+        if (Date.now() - state.lastDragAt < 600) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         const tx = state.transactions.find((t) => t.id === btn.getAttribute('data-id'));
         if (!tx) return;
         requirePasscode(() => {
@@ -3479,6 +3734,11 @@ function runMonthlyBackup() {
     if (state.uiStack.length > 0) {
       state.uiStack.pop();
     }
+    // Cancel active Date-wise drag cleanly WITHOUT closing list view
+    if (state.draggingTx) {
+      cancelActiveDrag(true);
+      return;
+    }
     // Priority order: close topmost modal -> drawer -> settings -> list -> home
     const modals = [
       'cat-budgets-modal-backdrop',
@@ -4262,6 +4522,7 @@ function runMonthlyBackup() {
       state.db = await openDB();
       await loadAllData();
       bindEvents();
+      bindGlobalTxDragListeners();
       bindSwipeCarousel();
       render();
       registerServiceWorker();

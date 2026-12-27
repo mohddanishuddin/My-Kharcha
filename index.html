@@ -144,6 +144,7 @@
               </button>
             </div>
           </div>
+          <div id="quick-date-strip" class="quick-date-strip hidden" aria-label="Drop onto date"></div>
           <div id="search-summary-bar" class="search-summary-bar hidden"></div>
           <div id="calendar-view" class="calendar-view hidden"></div>
           <div id="list-swipe-stage" class="list-swipe-stage">
@@ -199,14 +200,22 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v24</span>
+        <span class="version-badge-top">v25</span>
       </header>
 
       <div class="settings-body">
-        <!-- App Version & Update -->
-        <div class="settings-group">
-          <div class="settings-group-header">
-            <span>APP VERSION &amp; UPDATE</span>
+        <!-- Local Storage Info Banner -->
+        <div class="settings-info-card">
+          <div class="settings-info-title">🔒 Local Storage Info</div>
+          <p class="settings-info-text">
+            Aapka data phone ke private <strong>IndexedDB</strong> (persistent storage) mein save hota hai aur app update karne se delete nahi hota. Phone badalne ya browser data clear hone se bachne ke liye <strong>Google Sheets Sync</strong> ya <strong>JSON backup</strong> zaroor rakhein.
+          </p>
+        </div>
+
+        <!-- 1. App Version & Update -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="settings-card-title">1. App Version &amp; Update</span>
             <button type="button" class="help-q-btn" data-help="group-version" aria-label="Help">?</button>
           </div>
           <div class="settings-row">
@@ -215,7 +224,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v24</span>
+            <span class="version-pill">v25</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -229,10 +238,10 @@
           </div>
         </div>
 
-        <!-- Balance Options -->
-        <div class="settings-group">
-          <div class="settings-group-header">
-            <span>BALANCE</span>
+        <!-- 2. Balance & Budgets -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="settings-card-title">2. Balance &amp; Budgets</span>
             <button type="button" class="help-q-btn" data-help="group-balance" aria-label="Help">?</button>
           </div>
 
@@ -301,10 +310,10 @@
           </div>
         </div>
 
-        <!-- General Settings -->
-        <div class="settings-group">
-          <div class="settings-group-header">
-            <span>GENERAL</span>
+        <!-- 3. General & Security -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="settings-card-title">3. General &amp; Security</span>
             <button type="button" class="help-q-btn" data-help="group-general" aria-label="Help">?</button>
           </div>
 
@@ -343,75 +352,10 @@
           </div>
         </div>
 
-        <!-- Data & Backup -->
-        <div class="settings-group">
-          <div class="settings-group-header">
-            <span>DATA &amp; BACKUP</span>
-            <button type="button" class="help-q-btn" data-help="group-data" aria-label="Help">?</button>
-          </div>
-
-          <div class="settings-row action-row">
-            <label class="settings-row-main file-label">
-              <div class="settings-row-info">
-                <span class="settings-row-title">Import Monefy Pro CSV (;)</span>
-                <span class="settings-row-desc">1-tap full history import with preview</span>
-              </div>
-              <input id="input-import-monefy" type="file" accept=".csv,text/csv,text/plain" hidden />
-            </label>
-            <button type="button" class="help-q-btn" data-help="import-csv" aria-label="Help">?</button>
-            <label for="input-import-monefy" class="settings-value-pill" style="cursor:pointer;">Import</label>
-          </div>
-
-          <div class="settings-row action-row">
-            <button type="button" id="btn-open-recycle-bin" class="settings-row-btn">
-              <div class="settings-row-info">
-                <span class="settings-row-title">30-Day Recycle Bin</span>
-                <span class="settings-row-desc">Restore deleted entries or delete forever</span>
-              </div>
-            </button>
-            <button type="button" class="help-q-btn" data-help="recycle-bin" aria-label="Help">?</button>
-            <button type="button" id="recycle-count-badge" class="count-badge muted" aria-label="Open Recycle Bin">0</button>
-          </div>
-
-          <div class="settings-row action-row">
-            <button type="button" id="btn-export-csv" class="settings-row-btn">
-              <div class="settings-row-info">
-                <span class="settings-row-title">Export to CSV</span>
-                <span class="settings-row-desc">Spreadsheet-ready transaction list</span>
-              </div>
-            </button>
-            <button type="button" class="help-q-btn" data-help="export-csv" aria-label="Help">?</button>
-            <span class="settings-chevron">&rsaquo;</span>
-          </div>
-
-          <div class="settings-row action-row">
-            <button type="button" id="btn-export-json" class="settings-row-btn">
-              <div class="settings-row-info">
-                <span class="settings-row-title">Export JSON backup</span>
-                <span class="settings-row-desc">Safe offline backup (PIN &amp; keys stripped)</span>
-              </div>
-            </button>
-            <button type="button" class="help-q-btn" data-help="export-json" aria-label="Help">?</button>
-            <span class="settings-chevron">&rsaquo;</span>
-          </div>
-
-          <div class="settings-row action-row">
-            <label class="settings-row-main file-label">
-              <div class="settings-row-info">
-                <span class="settings-row-title">Import / Restore JSON backup</span>
-                <span class="settings-row-desc">Restore from a My Kharcha JSON file</span>
-              </div>
-              <input id="input-import-json" type="file" accept=".json,application/json" hidden />
-            </label>
-            <button type="button" class="help-q-btn" data-help="import-json" aria-label="Help">?</button>
-            <span class="settings-chevron">&rsaquo;</span>
-          </div>
-        </div>
-
-        <!-- Google Sheets Auto-Sync + 2nd Mirror Sheet -->
-        <div class="settings-group">
-          <div class="settings-group-header">
-            <span>GOOGLE SHEETS SYNC &amp; MIRROR</span>
+        <!-- 4. Google Sheets Cloud Sync -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="settings-card-title">4. Google Sheets Cloud Sync</span>
             <button type="button" class="help-q-btn" data-help="group-sync" aria-label="Help">?</button>
           </div>
 
@@ -472,8 +416,79 @@
           </div>
         </div>
 
+        <!-- 5. Backup & Import -->
+        <div class="settings-card">
+          <div class="settings-card-header">
+            <span class="settings-card-title">5. Backup &amp; Import</span>
+            <button type="button" class="help-q-btn" data-help="group-data" aria-label="Help">?</button>
+          </div>
+
+          <div class="settings-row action-row">
+            <label class="settings-row-main file-label">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Import Monefy Pro CSV (;)</span>
+                <span class="settings-row-desc">1-tap full history import with preview</span>
+              </div>
+              <input id="input-import-monefy" type="file" accept=".csv,text/csv,text/plain" hidden />
+            </label>
+            <button type="button" class="help-q-btn" data-help="import-csv" aria-label="Help">?</button>
+            <label for="input-import-monefy" class="settings-value-pill" style="cursor:pointer;">Import</label>
+          </div>
+
+          <div class="settings-row action-row">
+            <button type="button" id="btn-export-csv" class="settings-row-btn">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Export to CSV</span>
+                <span class="settings-row-desc">Spreadsheet-ready transaction list</span>
+              </div>
+            </button>
+            <button type="button" class="help-q-btn" data-help="export-csv" aria-label="Help">?</button>
+            <span class="settings-chevron">&rsaquo;</span>
+          </div>
+
+          <div class="settings-row action-row">
+            <button type="button" id="btn-export-json" class="settings-row-btn">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Export JSON backup</span>
+                <span class="settings-row-desc">Safe offline backup (PIN &amp; keys stripped)</span>
+              </div>
+            </button>
+            <button type="button" class="help-q-btn" data-help="export-json" aria-label="Help">?</button>
+            <span class="settings-chevron">&rsaquo;</span>
+          </div>
+
+          <div class="settings-row action-row">
+            <label class="settings-row-main file-label">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Import / Restore JSON backup</span>
+                <span class="settings-row-desc">Restore from a My Kharcha JSON file</span>
+              </div>
+              <input id="input-import-json" type="file" accept=".json,application/json" hidden />
+            </label>
+            <button type="button" class="help-q-btn" data-help="import-json" aria-label="Help">?</button>
+            <span class="settings-chevron">&rsaquo;</span>
+          </div>
+        </div>
+
+        <!-- 6. Recycle Bin (30 Days Safe) -->
+        <div class="settings-card card-recycle">
+          <div class="settings-card-header">
+            <span class="settings-card-title">6. Recycle Bin (30 Days Safe)</span>
+            <button type="button" class="help-q-btn" data-help="recycle-bin" aria-label="Help">?</button>
+          </div>
+          <div class="settings-row action-row">
+            <button type="button" id="btn-open-recycle-bin" class="settings-row-btn">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Open 30-Day Recycle Bin</span>
+                <span class="settings-row-desc">Deleted entries stay safe for 30 days before permanent removal</span>
+              </div>
+            </button>
+            <button type="button" id="recycle-count-badge" class="count-badge muted" aria-label="Open Recycle Bin">0</button>
+          </div>
+        </div>
+
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v24</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v25</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -872,6 +887,9 @@
         </div>
       </div>
     </div>
+
+    <!-- Floating Ghost Card for Date-Wise Long-Press Drag & Drop (v25) -->
+    <div id="tx-drag-ghost" class="tx-drag-ghost hidden" aria-hidden="true"></div>
 
     <!-- Toast Notification with optional UNDO button -->
     <div id="toast" class="toast hidden" role="status" aria-live="polite">
