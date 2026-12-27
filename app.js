@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v2';
+  const APP_VERSION = 'v3';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -113,8 +113,8 @@
   ];
   const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  // Complete Copyable Google Apps Script v2 (Mirror Sheet + Rolling Snapshots + Guards)
-  const APPS_SCRIPT_TEMPLATE = `// ===== MY KHARCHA v2 - GOOGLE APPS SCRIPT BACKUP & MIRROR =====
+  // Complete Copyable Google Apps Script v3 (Plain-Text Date Guard + Mirror Sheet + Guards)
+  const APPS_SCRIPT_TEMPLATE = `// ===== MY KHARCHA v3 - GOOGLE APPS SCRIPT BACKUP & MIRROR =====
 // 1. Create a 2nd Google Sheet for your Mirror Backup (Backup of Backup).
 // 2. Paste its Sheet ID into MIRROR_SHEET_ID below.
 // 3. Set your own SYNC_SECRET password below (must match app Settings).
@@ -141,6 +141,13 @@ function getTodayKey() {
   return Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
 }
 
+function normalizeDateCell(val) {
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, 'Asia/Kolkata', 'yyyy-MM-dd');
+  }
+  return val == null ? '' : String(val);
+}
+
 function ensureTab(ss, name) {
   let sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
@@ -151,7 +158,9 @@ function readMeta(ss) {
   const sh = ensureTab(ss, TAB_META);
   const vals = sh.getDataRange().getValues();
   const meta = { CloudVersion: 0, LastSyncedIST: '', ActiveCount: 0, LastDeviceId: '', MirrorStatus: 'Not configured' };
-  vals.forEach(r => { if (r[0]) meta[String(r[0])] = r[1]; });
+  vals.forEach(r => {
+    if (r[0]) meta[String(r[0])] = (r[1] instanceof Date) ? Utilities.formatDate(r[1], 'Asia/Kolkata', 'dd/MM/yyyy HH:mm:ss') + ' IST' : r[1];
+  });
   meta.CloudVersion = Number(meta.CloudVersion) || 0;
   meta.ActiveCount = Number(meta.ActiveCount) || 0;
   return meta;
@@ -160,16 +169,18 @@ function readMeta(ss) {
 function writeMeta(ss, obj) {
   const sh = ensureTab(ss, TAB_META);
   sh.clear();
-  const rows = Object.keys(obj).map(k => [k, obj[k]]);
-  sh.getRange(1, 1, rows.length, 2).setValues(rows);
+  const rows = Object.keys(obj).map(k => [String(k), obj[k] == null ? '' : String(obj[k])]);
+  const range = sh.getRange(1, 1, rows.length, 2);
+  range.setNumberFormat('@');
+  range.setValues(rows);
 }
 
 function readAllTx(ss) {
   const sh = ensureTab(ss, TAB_TX);
   const vals = sh.getDataRange().getValues();
   if (vals.length <= 1) return [];
-  const head = vals[0];
-  return vals.slice(1).filter(r => r[0]).map(r => {
+  const head = vals[0].map(h => String(h));
+  return vals.slice(1).filter(r => r[0] !== '' && r[0] != null).map(r => {
     const o = {};
     head.forEach((h, i) => { o[h] = r[i]; });
     return {
@@ -180,7 +191,7 @@ function readAllTx(ss) {
       account: String(o.account || ''),
       fromAccount: String(o.fromAccount || ''),
       toAccount: String(o.toAccount || ''),
-      date: String(o.date || ''),
+      date: normalizeDateCell(o.date),
       note: String(o.note || ''),
       createdAt: Number(o.createdAt) || 0,
       deletedAt: o.deletedAt ? Number(o.deletedAt) : null
@@ -191,25 +202,29 @@ function readAllTx(ss) {
 function writeTxTab(sh, txList) {
   sh.clear();
   const head = ['id','type','category','amount','account','fromAccount','toAccount','date','note','createdAt','deletedAt'];
-  const rows = [head].concat(txList.map(t => head.map(k => t[k] == null ? '' : t[k])));
-  sh.getRange(1, 1, rows.length, head.length).setValues(rows);
+  const rows = [head].concat(txList.map(t => head.map(k => t[k] == null ? '' : String(t[k]))));
+  const range = sh.getRange(1, 1, rows.length, head.length);
+  range.setNumberFormat('@');
+  range.setValues(rows);
 }
 
 function writeCatsTab(sh, cats) {
   sh.clear();
   const head = ['id','name','type','color','svg'];
-  const rows = [head].concat((cats || []).map(c => head.map(k => c[k] == null ? '' : c[k])));
-  sh.getRange(1, 1, rows.length, head.length).setValues(rows);
+  const rows = [head].concat((cats || []).map(c => head.map(k => c[k] == null ? '' : String(c[k]))));
+  const range = sh.getRange(1, 1, rows.length, head.length);
+  range.setNumberFormat('@');
+  range.setValues(rows);
 }
 
 function readAllCats(ss) {
   const sh = ensureTab(ss, TAB_CATS);
   const vals = sh.getDataRange().getValues();
   if (vals.length <= 1) return [];
-  const head = vals[0];
-  return vals.slice(1).filter(r => r[0]).map(r => {
+  const head = vals[0].map(h => String(h));
+  return vals.slice(1).filter(r => r[0] !== '' && r[0] != null).map(r => {
     const o = {};
-    head.forEach((h, i) => { o[h] = r[i]; });
+    head.forEach((h, i) => { o[h] = normalizeDateCell(r[i]); });
     return o;
   });
 }
@@ -270,26 +285,27 @@ function doPost(e) {
     const deviceId = String(payload.deviceId || 'unknown');
     const force = !!payload.forceOverwrite;
 
-    // Anti-overwrite guard: different device with older version
     if (!force && meta.CloudVersion > baseVersion && meta.LastDeviceId && meta.LastDeviceId !== deviceId) {
       return jsonOut({ status: 'CLOUD_NEWER', meta: meta, message: 'Another device synced a newer version.' });
     }
 
-    // Anti-overwrite guard: sudden >50% drop in active records
     if (!force && meta.ActiveCount >= 10 && activeIncoming < meta.ActiveCount * 0.5) {
       return jsonOut({ status: 'OVERWRITE_BLOCKED', meta: meta, message: 'Blocked >50% entry drop.' });
     }
 
-    // Snapshot previous backup (undo)
+    // Snapshot previous backup (undo) as plain text
     const txSheet = ensureTab(ss, TAB_TX);
     const prevSheet = ensureTab(ss, TAB_PREV);
     const currentVals = txSheet.getDataRange().getValues();
     if (currentVals.length > 1) {
+      const normalizedPrev = currentVals.map(row => row.map(cell => normalizeDateCell(cell)));
       prevSheet.clear();
-      prevSheet.getRange(1, 1, currentVals.length, currentVals[0].length).setValues(currentVals);
+      const prevRange = prevSheet.getRange(1, 1, normalizedPrev.length, normalizedPrev[0].length);
+      prevRange.setNumberFormat('@');
+      prevRange.setValues(normalizedPrev);
     }
 
-    // Save main + categories + 7-day rolling snapshot
+    // Save main + categories + 7-day rolling snapshot (all plain text)
     writeTxTab(txSheet, incoming);
     writeCatsTab(ensureTab(ss, TAB_CATS), incomingCats);
     writeTxTab(ensureTab(ss, 'SnapTx_' + getTodayKey()), incoming);
@@ -354,7 +370,9 @@ function runMonthlyBackup() {
       autoSync: false,
       cloudVersion: 0,
       lastSync: '',
-      mirrorStatus: 'Unknown'
+      mirrorStatus: 'Unknown',
+      pendingSync: false,
+      pendingSyncReason: ''
     },
     deviceId: getDeviceId(),
     account: 'all',
@@ -613,45 +631,11 @@ function runMonthlyBackup() {
     }
     state.categories = savedCats;
 
-    // Load transactions
+    // Load transactions (clean empty start on fresh installs; NEVER modify existing entries)
     state.transactions = await dbGetAll(STORE_TX);
     await purgeExpiredRecycleBin();
-
-    // Seed starter sample only on brand-new install
-    if (!map.seeded && state.transactions.length === 0) {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const prevDate = new Date(y, now.getMonth() - 1, 15);
-      const py = prevDate.getFullYear();
-      const pm = String(prevDate.getMonth() + 1).padStart(2, '0');
-
-      const sample = [
-        { id: generateId(), type: 'income', category: 'salary', amount: 18500, account: 'upi_bank', date: `${py}-${pm}-01`, note: 'Previous month balance', createdAt: Date.now() - 20000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'home-rent', amount: 14600, account: 'upi_bank', date: `${py}-${pm}-05`, note: 'Monthly rent & utilities', createdAt: Date.now() - 19000, deletedAt: null },
-        { id: generateId(), type: 'income', category: 'salary', amount: 26500, account: 'upi_bank', date: `${y}-${m}-01`, note: 'Monthly salary', createdAt: Date.now() - 15000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'milk-dairy', amount: 1924, account: 'upi_bank', date: `${y}-${m}-27`, note: 'Milk monthly', createdAt: Date.now() - 1000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'eating-out', amount: 430, account: 'upi_bank', date: `${y}-${m}-25`, note: 'Sagar Gaire', createdAt: Date.now() - 2000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'fruits', amount: 100, account: 'cash', date: `${y}-${m}-25`, note: 'Amla & bananas', createdAt: Date.now() - 3000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'eating-out', amount: 160, account: 'cash', date: `${y}-${m}-24`, note: 'Chole bhature', createdAt: Date.now() - 4000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'vegetables', amount: 70, account: 'cash', date: `${y}-${m}-24`, note: 'Fresh vegetables', createdAt: Date.now() - 5000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'meat-fish', amount: 225, account: 'cash', date: `${y}-${m}-23`, note: 'Chicken', createdAt: Date.now() - 6000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'food', amount: 1450, account: 'upi_bank', date: `${y}-${m}-20`, note: 'Ration & pantry', createdAt: Date.now() - 7000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'shopping', amount: 2350, account: 'upi_bank', date: `${y}-${m}-18`, note: 'Clothes & essentials', createdAt: Date.now() - 8000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'bills', amount: 1380, account: 'upi_bank', date: `${y}-${m}-15`, note: 'Electricity & Wi-Fi', createdAt: Date.now() - 9000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'kids', amount: 2050, account: 'upi_bank', date: `${y}-${m}-12`, note: 'School & books', createdAt: Date.now() - 10000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'groceries', amount: 1520, account: 'upi_bank', date: `${y}-${m}-10`, note: 'Supermarket groceries', createdAt: Date.now() - 11000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'gifts', amount: 1500, account: 'upi_bank', date: `${y}-${m}-08`, note: 'Birthday gift', createdAt: Date.now() - 12000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'bike-transport', amount: 650, account: 'cash', date: `${y}-${m}-06`, note: 'Petrol refill', createdAt: Date.now() - 13000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'pets', amount: 300, account: 'cash', date: `${y}-${m}-04`, note: 'Pet treats', createdAt: Date.now() - 14000, deletedAt: null },
-        { id: generateId(), type: 'expense', category: 'others', amount: 2800, account: 'upi_bank', date: `${y}-${m}-03`, note: 'Misc household', createdAt: Date.now() - 14500, deletedAt: null }
-      ];
-
-      for (const item of sample) {
-        await dbPut(STORE_TX, item);
-      }
+    if (!map.seeded) {
       await dbPut(STORE_SETTINGS, { key: 'seeded', value: true });
-      state.transactions = sample;
     }
   }
 
@@ -748,6 +732,7 @@ function runMonthlyBackup() {
 
     let periodIncome = 0;
     let periodExpense = 0;
+    let periodTransferNet = 0;
     let carryOver = 0;
     const categoryTotals = {};
     const listItems = [];
@@ -775,6 +760,9 @@ function runMonthlyBackup() {
       } else if (tx.type === 'expense') {
         periodExpense += amt;
         categoryTotals[tx.category] = (categoryTotals[tx.category] || 0) + amt;
+      } else if (tx.type === 'transfer' && acc !== 'all') {
+        // Include current-period incoming (+amt) / outgoing (-amt) transfers in account balance
+        periodTransferNet += computeAccountImpact(tx, acc) || 0;
       }
 
       if (state.categoryFilter && tx.category !== state.categoryFilter) continue;
@@ -789,7 +777,7 @@ function runMonthlyBackup() {
     }
 
     const effectiveCarry = state.settings.carryOver ? carryOver : 0;
-    const balance = effectiveCarry + periodIncome - periodExpense;
+    const balance = effectiveCarry + periodIncome - periodExpense + periodTransferNet;
 
     return {
       periodIncome,
@@ -847,7 +835,8 @@ function runMonthlyBackup() {
 
   function renderBudgetBar(periodExpense) {
     const bar = $('budget-bar');
-    if (!state.settings.budgetMode || !state.settings.budgetAmount) {
+    // Show monthly budget bar ONLY in Month view
+    if (state.periodType !== 'month' || !state.settings.budgetMode || !state.settings.budgetAmount) {
       bar.classList.add('hidden');
       return;
     }
@@ -1185,13 +1174,21 @@ function runMonthlyBackup() {
     $('setting-sheets-url').value = state.settings.sheetsUrl || '';
     $('setting-sync-secret').value = state.settings.syncSecret || '';
     $('setting-auto-sync').checked = !!state.settings.autoSync;
-    $('sync-status-text').textContent = state.settings.lastSync
-      ? `Last synced: ${state.settings.lastSync}`
-      : 'Not synced yet';
+    $('sync-status-text').textContent = state.settings.pendingSync
+      ? `Pending sync: ${state.settings.pendingSyncReason || 'Retry needed'}`
+      : (state.settings.lastSync ? `Last synced: ${state.settings.lastSync}` : 'Not synced yet');
     $('sync-version-pill').textContent = `v${state.settings.cloudVersion || 0}`;
     $('sync-device-id-label').textContent = `Device: ${state.deviceId}`;
     $('sync-mirror-status').textContent = `Mirror: ${state.settings.mirrorStatus || 'Unknown'}`;
     $('recycle-count-badge').textContent = String(getDeletedTransactions().length);
+
+    // Pending sync banner & pill visibility
+    const pending = !!state.settings.pendingSync;
+    $('pending-sync-pill').classList.toggle('hidden', !pending);
+    $('pending-sync-banner').classList.toggle('hidden', !pending);
+    if (pending) {
+      $('pending-sync-text').textContent = `Pending sync (${state.settings.pendingSyncReason || 'offline/blocked'}) — tap to retry`;
+    }
   }
 
   // -------------------- Soft Delete (30-Day Recycle Bin + UNDO) --------------------
@@ -1309,6 +1306,14 @@ function runMonthlyBackup() {
     buildCategoryPicker(type, selectedCatId);
   }
 
+  function updateFutureWarning() {
+    const notice = $('future-warning-notice');
+    if (!notice) return;
+    const picked = $('tx-date').value;
+    const isFuture = picked && picked > getTodayISO();
+    notice.classList.toggle('hidden', !(isFuture && !state.settings.futureRecords));
+  }
+
   function openTransactionModal(type = 'expense', categoryId = null) {
     state.editingTxId = null;
     $('tx-id').value = '';
@@ -1319,7 +1324,9 @@ function runMonthlyBackup() {
     $('tx-account').value = state.account === 'all' ? 'upi_bank' : state.account;
     $('btn-delete-tx').classList.add('hidden');
     updateTxTypeUI(type, categoryId);
+    updateFutureWarning();
     $('tx-modal-backdrop').classList.remove('hidden');
+    pushUiState('tx-modal');
     setTimeout(() => $('tx-amount').focus(), 80);
   }
 
@@ -1333,27 +1340,86 @@ function runMonthlyBackup() {
     $('tx-account').value = tx.account || 'upi_bank';
     $('btn-delete-tx').classList.remove('hidden');
     updateTxTypeUI(tx.type, tx.category);
+    updateFutureWarning();
     $('tx-modal-backdrop').classList.remove('hidden');
+    pushUiState('tx-modal');
   }
 
   function closeTxModal() {
     $('tx-modal-backdrop').classList.add('hidden');
   }
 
-  // -------------------- Monefy Pro CSV Importer (semicolon separated) --------------------
+  // -------------------- Monefy Pro CSV Importer (supports ; and , delimiters) --------------------
+  function splitCsvLine(line, delimiter) {
+    const out = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delimiter && !inQuotes) {
+        out.push(cur);
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out;
+  }
+
+  function detectCsvDelimiter(headerLine) {
+    const semi = (headerLine.match(/;/g) || []).length;
+    const comma = (headerLine.match(/,/g) || []).length;
+    return semi >= comma ? ';' : ',';
+  }
+
   function parseMonefyDate(ddmmyyyy) {
     const clean = String(ddmmyyyy || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean;
     const parts = clean.split(/[\/\-\.]/);
     if (parts.length !== 3) return null;
     let [d, m, y] = parts.map((p) => p.trim());
     if (y.length === 2) y = '20' + y;
     if (!/^\d{4}$/.test(y)) return null;
-    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const mo = Number(m);
+    const da = Number(d);
+    if (mo < 1 || mo > 12 || da < 1 || da > 31) return null;
+    return `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
   }
 
   function parseMonefyAmount(raw) {
-    const cleaned = String(raw || '').replace(/,/g, '').replace(/\s+/g, '');
-    const val = parseFloat(cleaned);
+    let s = String(raw || '').replace(/\s+/g, '').replace(/[₹$€£]/g, '');
+    if (!s) return 0;
+    const lastComma = s.lastIndexOf(',');
+    const lastDot = s.lastIndexOf('.');
+
+    if (lastComma !== -1 && lastDot !== -1) {
+      if (lastComma > lastDot) {
+        // European format: 1.234,56 -> 1234.56
+        s = s.replace(/\./g, '').replace(',', '.');
+      } else {
+        // Indian/US format: 1,234.56 -> 1234.56
+        s = s.replace(/,/g, '');
+      }
+    } else if (lastComma !== -1) {
+      const decimals = s.length - lastComma - 1;
+      const commaCount = (s.match(/,/g) || []).length;
+      if (commaCount === 1 && decimals === 2) {
+        // European decimal comma: -12,50 -> -12.50
+        s = s.replace(',', '.');
+      } else {
+        // Thousands separator: 26,500 or 1,25,000
+        s = s.replace(/,/g, '');
+      }
+    }
+    const val = parseFloat(s);
     return Number.isFinite(val) ? val : 0;
   }
 
@@ -1368,23 +1434,34 @@ function runMonthlyBackup() {
           return;
         }
 
+        const delimiter = detectCsvDelimiter(lines[0]);
         const workingCats = [...state.categories];
         const newCats = [];
         const parsedTxs = [];
+        const skippedRows = [];
         let totalIncome = 0;
         let totalExpense = 0;
 
         for (let i = 1; i < lines.length; i++) {
-          const cols = lines[i].split(';');
-          if (cols.length < 4) continue;
+          const cols = splitCsvLine(lines[i], delimiter);
+          if (cols.length < 4) {
+            skippedRows.push(`Row ${i + 1}: too few columns`);
+            continue;
+          }
 
           const isoDate = parseMonefyDate(cols[0]);
-          if (!isoDate) continue;
+          if (!isoDate) {
+            skippedRows.push(`Row ${i + 1}: invalid date "${(cols[0] || '').trim()}"`);
+            continue;
+          }
 
           const rawAccount = (cols[1] || '').trim();
           const rawCategory = (cols[2] || '').trim();
           const rawAmount = parseMonefyAmount(cols[3]);
-          if (rawAmount === 0) continue;
+          if (rawAmount === 0) {
+            skippedRows.push(`Row ${i + 1}: zero/invalid amount "${(cols[3] || '').trim()}"`);
+            continue;
+          }
 
           const description = (cols[7] || '').trim();
           const type = rawAmount > 0 ? 'income' : 'expense';
@@ -1418,7 +1495,7 @@ function runMonthlyBackup() {
           return;
         }
 
-        state.pendingCsvImport = { transactions: parsedTxs, newCats, totalIncome, totalExpense };
+        state.pendingCsvImport = { transactions: parsedTxs, newCats, totalIncome, totalExpense, skippedRows };
 
         const net = totalIncome - totalExpense;
         $('csv-preview-stats').innerHTML = `
@@ -1436,7 +1513,17 @@ function runMonthlyBackup() {
           newWrap.classList.add('hidden');
         }
 
+        const skipWrap = $('csv-skipped-wrap');
+        if (skippedRows.length > 0) {
+          const sample = skippedRows.slice(0, 3).join('; ');
+          skipWrap.textContent = `Skipped ${skippedRows.length} row(s): ${sample}${skippedRows.length > 3 ? ' ...' : ''}`;
+          skipWrap.classList.remove('hidden');
+        } else {
+          skipWrap.classList.add('hidden');
+        }
+
         $('csv-preview-backdrop').classList.remove('hidden');
+        pushUiState('csv-preview');
       } catch (err) {
         console.error(err);
         showToast('Failed to parse CSV file');
@@ -1449,7 +1536,6 @@ function runMonthlyBackup() {
     if (!state.pendingCsvImport) return;
     const { transactions, newCats } = state.pendingCsvImport;
 
-    // Save newly discovered categories
     for (const c of newCats) {
       await dbPut(STORE_CATS, c);
       if (!state.categories.some((ec) => ec.id === c.id)) {
@@ -1457,7 +1543,6 @@ function runMonthlyBackup() {
       }
     }
 
-    // Keep soft-deleted items in Recycle Bin, replace active entries
     const keepDeleted = getDeletedTransactions();
     await dbClear(STORE_TX);
     for (const tx of transactions) await dbPut(STORE_TX, tx);
@@ -1469,8 +1554,9 @@ function runMonthlyBackup() {
     $('csv-preview-backdrop').classList.add('hidden');
     state.periodType = 'all';
     render();
-    showToast(`Imported ${transactions.length} Monefy Pro entries`);
-    queueSync(true);
+    showToast(`Imported ${transactions.length} entries (guarded sync queued)`);
+    // NEVER force overwrite cloud automatically after CSV import
+    queueSync(false);
   }
 
   // -------------------- Passcode with 5-Attempt 1-Min Lockout --------------------
@@ -1597,6 +1683,18 @@ function runMonthlyBackup() {
   }
 
   // -------------------- Single-Flight Google Sheets Sync Queue --------------------
+  async function markPendingSync(reason) {
+    await saveSetting('pendingSync', true);
+    await saveSetting('pendingSyncReason', reason || 'Sync pending');
+    syncSettingsUI();
+  }
+
+  async function clearPendingSync() {
+    await saveSetting('pendingSync', false);
+    await saveSetting('pendingSyncReason', '');
+    syncSettingsUI();
+  }
+
   function queueSync(force = false) {
     if (!state.settings.sheetsUrl) return;
     if (!force && !state.settings.autoSync) return;
@@ -1607,6 +1705,15 @@ function runMonthlyBackup() {
     runSync(force, true);
   }
 
+  function promptForceOverwrite(reasonMessage) {
+    showConfirmModal(
+      'Force Cloud Overwrite?',
+      `${reasonMessage} Only force overwrite if you are 100% sure your Phone has the latest accurate data.`,
+      'Force Overwrite',
+      () => requirePasscode(() => runSync(true, false), 'Enter PIN to force cloud overwrite')
+    );
+  }
+
   async function runSync(forceOverwrite = false, silent = false) {
     const url = (state.settings.sheetsUrl || '').trim();
     if (!url) {
@@ -1614,7 +1721,8 @@ function runMonthlyBackup() {
       return;
     }
     if (!navigator.onLine) {
-      if (!silent) showToast('Offline — sync skipped');
+      await markPendingSync('Offline');
+      showToast('Saved locally — Pending sync (offline)');
       return;
     }
 
@@ -1641,20 +1749,27 @@ function runMonthlyBackup() {
         await saveSetting('cloudVersion', Number(data.meta.CloudVersion) || 0);
         await saveSetting('lastSync', data.meta.LastSyncedIST || new Date().toLocaleString('en-IN'));
         await saveSetting('mirrorStatus', data.meta.MirrorStatus || 'Not configured');
-        syncSettingsUI();
+        await clearPendingSync();
         if (!silent) showToast(`Synced v${data.meta.CloudVersion} to Sheet & Mirror`);
       } else if (data.status === 'CLOUD_NEWER') {
-        if (!silent) showToast('Blocked: another device has newer data. Run Health Check.');
+        await markPendingSync('Another device is newer');
+        showToast('Sync blocked: another device is newer');
+        if (!silent) promptForceOverwrite('Another device synced a newer version to Google Sheet.');
       } else if (data.status === 'OVERWRITE_BLOCKED') {
-        if (!silent) showToast('Blocked: >50% entry drop detected. Check Health Check.');
+        await markPendingSync('>50% drop blocked');
+        showToast('Sync blocked: >50% entry drop detected');
+        if (!silent) promptForceOverwrite('Cloud blocked a sudden >50% drop in entries.');
       } else if (data.status === 'UNAUTHORIZED') {
-        if (!silent) showToast('Sync unauthorized: check SYNC_SECRET');
+        await markPendingSync('Invalid SYNC_SECRET');
+        showToast('Sync failed: check SYNC_SECRET');
       } else {
-        if (!silent) showToast(data.message || 'Sync error');
+        await markPendingSync(data.message || 'Sync error');
+        showToast(`Sync failed: ${data.message || 'error'}`);
       }
     } catch (err) {
       console.warn('Sync error:', err);
-      if (!silent) showToast('Sync failed — check URL & deployment');
+      await markPendingSync('Network/URL error');
+      showToast('Sync failed — Pending sync');
     } finally {
       state.syncInFlight = false;
       if (state.syncQueued) {
@@ -1681,6 +1796,7 @@ function runMonthlyBackup() {
     $('health-warning').classList.add('hidden');
     $('health-actions').innerHTML = '';
     $('health-modal-backdrop').classList.remove('hidden');
+    pushUiState('health-modal');
 
     try {
       const res = await fetch(url, {
@@ -1724,24 +1840,21 @@ function runMonthlyBackup() {
       if (cloudVer > localVer && active.length > cloudCount) {
         warn.textContent = 'Warning: Sheet version is newer, but your Phone has MORE entries. Choose carefully before overwriting either side.';
         warn.classList.remove('hidden');
-        actions.innerHTML = `
-          <button type="button" id="hc-sync-now" class="btn-primary">Sync Now</button>
-          <button type="button" id="hc-restore-sheet" class="btn-secondary">Restore Sheet</button>
-        `;
-      } else {
-        actions.innerHTML = `
-          <button type="button" id="hc-sync-now" class="btn-primary">Sync Now</button>
-          <button type="button" id="hc-restore-sheet" class="btn-secondary">Restore Sheet</button>
-        `;
       }
 
+      actions.innerHTML = `
+        <button type="button" id="hc-sync-now" class="btn-primary">Sync Now</button>
+        <button type="button" id="hc-restore-sheet" class="btn-secondary">Restore Sheet</button>
+      `;
+
+      // SAFE: default Sync Now is NON-FORCED (runSync(false))
       $('hc-sync-now').onclick = () => {
         $('health-modal-backdrop').classList.add('hidden');
-        runSync(true, false);
+        runSync(false, false);
       };
       $('hc-restore-sheet').onclick = () => {
         $('health-modal-backdrop').classList.add('hidden');
-        requirePasscode(() => restoreFromGoogleSheet(), 'Enter PIN to restore from Sheet');
+        restoreFromGoogleSheet();
       };
     } catch (err) {
       $('health-body').innerHTML = `<div class="warning-callout">Could not reach Google Sheet. Check internet &amp; Web App URL.</div>`;
@@ -1757,26 +1870,41 @@ function runMonthlyBackup() {
         body: JSON.stringify({ action: 'restore', secret: state.settings.syncSecret || '' })
       });
       const data = await res.json();
-      if (data.status !== 'OK' || !Array.isArray(data.transactions)) {
-        showToast(data.message || 'Restore failed');
+
+      // STRICT: reject empty, missing, or invalid restore responses (never wipe phone to 0!)
+      if (data.status !== 'OK' || !Array.isArray(data.transactions) || data.transactions.length === 0) {
+        showToast('Restore rejected: Sheet returned empty or invalid data');
         return;
       }
 
-      await dbClear(STORE_TX);
-      for (const tx of data.transactions) await dbPut(STORE_TX, tx);
-      if (Array.isArray(data.categories) && data.categories.length > 0) {
-        await dbClear(STORE_CATS);
-        for (const c of data.categories) await dbPut(STORE_CATS, c);
-        state.categories = data.categories;
-      }
-      state.transactions = data.transactions;
-      if (data.meta) {
-        await saveSetting('cloudVersion', Number(data.meta.CloudVersion) || 0);
-        await saveSetting('lastSync', data.meta.LastSyncedIST || '');
-        await saveSetting('mirrorStatus', data.meta.MirrorStatus || 'Unknown');
-      }
-      render();
-      showToast('Restored from Google Sheet');
+      const activeSheet = data.transactions.filter((t) => t && !t.deletedAt);
+      const sheetIncome = activeSheet.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const sheetExpense = activeSheet.filter((t) => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const sheetNet = sheetIncome - sheetExpense;
+
+      showConfirmModal(
+        'Confirm Restore from Sheet',
+        `Overwrite phone data with ${activeSheet.length} active entries from Google Sheet?\nIncome: ${formatINR(sheetIncome)} • Expense: ${formatINR(sheetExpense)} • Net: ${formatINR(sheetNet)}`,
+        'Restore Sheet',
+        () => requirePasscode(async () => {
+          await dbClear(STORE_TX);
+          for (const tx of data.transactions) await dbPut(STORE_TX, tx);
+          if (Array.isArray(data.categories) && data.categories.length > 0) {
+            await dbClear(STORE_CATS);
+            for (const c of data.categories) await dbPut(STORE_CATS, c);
+            state.categories = data.categories;
+          }
+          state.transactions = data.transactions;
+          if (data.meta) {
+            await saveSetting('cloudVersion', Number(data.meta.CloudVersion) || 0);
+            await saveSetting('lastSync', data.meta.LastSyncedIST || '');
+            await saveSetting('mirrorStatus', data.meta.MirrorStatus || 'Unknown');
+          }
+          await clearPendingSync();
+          render();
+          showToast(`Restored ${activeSheet.length} entries from Google Sheet`);
+        }, 'Enter PIN to overwrite phone data')
+      );
     } catch (err) {
       showToast('Restore failed — check connection');
     }
@@ -1813,16 +1941,22 @@ function runMonthlyBackup() {
   }
 
   function exportJSON() {
+    // STRICT: strip sensitive credentials before exporting JSON backup
+    const sanitizedSettings = { ...state.settings };
+    delete sanitizedSettings.passcode;
+    delete sanitizedSettings.syncSecret;
+    delete sanitizedSettings.sheetsUrl;
+
     const payload = {
       app: 'My Kharcha',
       version: APP_VERSION,
       exportedAt: new Date().toISOString(),
-      settings: state.settings,
+      settings: sanitizedSettings,
       categories: state.categories,
       transactions: state.transactions
     };
     downloadFile(`my-kharcha-backup-${formatDateISO(new Date())}.json`, JSON.stringify(payload, null, 2), 'application/json');
-    showToast('JSON backup exported');
+    showToast('Sanitized JSON backup exported');
   }
 
   function importJSON(file) {
@@ -1850,12 +1984,15 @@ function runMonthlyBackup() {
                 state.categories = parsed.categories;
               }
               if (parsed.settings && typeof parsed.settings === 'object') {
-                for (const [k, v] of Object.entries(parsed.settings)) await saveSetting(k, v);
+                const blockedKeys = new Set(['passcode', 'syncSecret', 'sheetsUrl']);
+                for (const [k, v] of Object.entries(parsed.settings)) {
+                  if (!blockedKeys.has(k)) await saveSetting(k, v);
+                }
               }
               await saveSetting('seeded', true);
               state.transactions = await dbGetAll(STORE_TX);
               render();
-              showToast('Backup restored');
+              showToast('Backup restored (local PIN & sync keys preserved)');
             }
           );
         }, 'Enter PIN to restore backup');
@@ -1887,10 +2024,58 @@ function runMonthlyBackup() {
     setTimeout(() => location.reload(), 450);
   }
 
+  // -------------------- History / Back Button Navigation (Android PWA) --------------------
+  function pushUiState(tag) {
+    try {
+      if (!history.state || history.state.mkh !== tag) {
+        history.pushState({ mkh: tag }, '');
+      }
+    } catch (_) {}
+  }
+
+  function handlePopState() {
+    // Priority order: close topmost modal -> drawer -> settings -> list -> home
+    const modals = [
+      'passcode-modal-backdrop',
+      'confirm-modal-backdrop',
+      'script-modal-backdrop',
+      'health-modal-backdrop',
+      'recycle-modal-backdrop',
+      'csv-preview-backdrop',
+      'date-modal-backdrop',
+      'transfer-modal-backdrop',
+      'tx-modal-backdrop'
+    ];
+    for (const id of modals) {
+      const el = $(id);
+      if (el && !el.classList.contains('hidden')) {
+        el.classList.add('hidden');
+        if (id === 'passcode-modal-backdrop') {
+          state.passcodeCallback = null;
+          clearInterval(state.lockTimer);
+        }
+        return;
+      }
+    }
+    if ($('filter-drawer').classList.contains('open')) {
+      closeDrawer();
+      return;
+    }
+    if ($('settings-screen').classList.contains('active')) {
+      closeSettingsPage();
+      return;
+    }
+    if (state.view === 'list') {
+      state.view = 'chart';
+      render();
+    }
+  }
+
   // -------------------- Drawer & Screen Navigation --------------------
   function openDrawer() {
     $('filter-drawer').classList.add('open');
     $('filter-drawer-backdrop').classList.remove('hidden');
+    pushUiState('drawer');
   }
   function closeDrawer() {
     $('filter-drawer').classList.remove('open');
@@ -1899,6 +2084,7 @@ function runMonthlyBackup() {
   function openSettingsPage() {
     $('settings-screen').classList.add('active');
     syncSettingsUI();
+    pushUiState('settings');
   }
   function closeSettingsPage() {
     $('settings-screen').classList.remove('active');
@@ -1906,6 +2092,7 @@ function runMonthlyBackup() {
   }
   function toggleView() {
     state.view = state.view === 'chart' ? 'list' : 'chart';
+    if (state.view === 'list') pushUiState('list');
     render();
   }
 
@@ -2030,6 +2217,8 @@ function runMonthlyBackup() {
       });
     });
 
+    $('tx-date').addEventListener('change', updateFutureWarning);
+
     $('tx-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const amount = parseFloat($('tx-amount').value);
@@ -2056,12 +2245,13 @@ function runMonthlyBackup() {
       };
 
       await dbPut(STORE_TX, tx);
+      const isFutureHidden = date > getTodayISO() && !state.settings.futureRecords;
       if (state.editingTxId) {
         state.transactions = state.transactions.map((t) => (t.id === tx.id ? tx : t));
-        showToast('Transaction updated');
+        showToast(isFutureHidden ? 'Updated (hidden until Future records is ON)' : 'Transaction updated');
       } else {
         state.transactions.push(tx);
-        showToast(type === 'income' ? 'Income added' : 'Expense added');
+        showToast(isFutureHidden ? 'Saved future entry (hidden from current Balance)' : (type === 'income' ? 'Income added' : 'Expense added'));
       }
       closeTxModal();
       render();
@@ -2214,6 +2404,18 @@ function runMonthlyBackup() {
       closeConfirmModal();
       if (cb) cb();
     });
+
+    // Pending sync banner tap-to-retry & auto-retry on network reconnect
+    $('pending-sync-banner').addEventListener('click', () => runSync(false, false));
+    window.addEventListener('online', () => {
+      if (state.settings.pendingSync && state.settings.sheetsUrl) {
+        showToast('Back online — retrying pending sync...');
+        runSync(false, false);
+      }
+    });
+
+    // Browser / Android Back button navigation
+    window.addEventListener('popstate', handlePopState);
 
     // Passcode keypad
     $('btn-close-passcode').addEventListener('click', () => {

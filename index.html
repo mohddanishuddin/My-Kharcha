@@ -63,6 +63,12 @@
         <button id="btn-next-period" class="strip-nav" aria-label="Next period">&rsaquo;</button>
       </div>
 
+      <!-- Pending Sync Banner (shown when sync fails / offline / blocked) -->
+      <button id="pending-sync-banner" type="button" class="pending-sync-banner hidden">
+        <span id="pending-sync-text">Pending sync — tap to retry</span>
+        <span class="pending-sync-dot"></span>
+      </button>
+
       <!-- Optional Budget Progress Bar (shown when Budget mode ON) -->
       <div id="budget-bar" class="budget-bar hidden">
         <div class="budget-bar-top">
@@ -166,7 +172,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v2</span>
+        <span class="version-badge-top">v3</span>
       </header>
 
       <div class="settings-body">
@@ -178,7 +184,7 @@
               <span class="settings-row-title">My Kharcha</span>
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
-            <span class="version-pill">v2</span>
+            <span class="version-pill">v3</span>
           </div>
           <button id="btn-check-update" class="settings-row action-row">
             <div class="settings-row-info">
@@ -349,7 +355,10 @@
                 <input id="setting-auto-sync" type="checkbox" />
                 <span>Auto-sync on changes</span>
               </label>
-              <span id="sync-version-pill" class="settings-value-pill small-pill">v0</span>
+              <div class="sync-pills-right">
+                <span id="pending-sync-pill" class="pending-pill hidden">Pending sync</span>
+                <span id="sync-version-pill" class="settings-value-pill small-pill">v0</span>
+              </div>
             </div>
 
             <div class="sync-btn-pair">
@@ -364,7 +373,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v2</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v3</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -448,6 +457,10 @@
               <span>Date</span>
               <input id="tx-date" type="date" required />
             </label>
+          </div>
+
+          <div id="future-warning-notice" class="warning-callout hidden">
+            This date is in the future. Because <strong>Future recurring records</strong> is OFF, it won't appear in your current Balance until you enable that setting.
           </div>
 
           <div class="form-field">
@@ -544,6 +557,7 @@
         <div class="modal-body">
           <div id="csv-preview-stats" class="summary-grid"></div>
           <div id="csv-new-cats-wrap" class="info-callout hidden"></div>
+          <div id="csv-skipped-wrap" class="warning-callout hidden"></div>
           <p class="modal-note">
             Confirming will replace your current active entries with this verified Monefy Pro history (requires Edit Passcode).
           </p>
@@ -588,7 +602,7 @@
     <div id="script-modal-backdrop" class="modal-backdrop hidden">
       <div class="modal-sheet tall-modal" role="dialog" aria-modal="true">
         <div class="modal-header">
-          <h2>Google Apps Script (v2)</h2>
+          <h2>Google Apps Script (v3)</h2>
           <button id="btn-close-script" class="icon-btn small" aria-label="Close">&times;</button>
         </div>
         <div class="modal-body">
