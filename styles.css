@@ -68,30 +68,33 @@ button {
   display: none !important;
 }
 
-/* Centered Mobile-First App Shell */
+/* Centered Mobile-First App Shell (Fixed viewport — immune to 100dvh jumps) */
 .app-shell {
-  position: relative;
+  position: fixed;
+  inset: 0;
   width: 100%;
   max-width: 540px;
-  height: 100dvh;
+  height: 100%;
   margin: 0 auto;
   background-color: var(--bg-main);
-  overflow: clip;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.4);
 }
 
 .screen {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  height: 100dvh;
-  max-height: 100dvh;
+  width: 100%;
+  max-width: 540px;
+  height: 100%;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   background-color: var(--bg-main);
   z-index: 1;
-  overflow: clip;
+  overflow: hidden;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -121,6 +124,7 @@ html[data-theme="light"] .settings-screen {
 
 /* Top App Bar */
 .topbar {
+  flex: 0 0 auto;
   height: 54px;
   min-height: 54px;
   background-color: var(--bg-header);
@@ -131,7 +135,6 @@ html[data-theme="light"] .settings-screen {
   gap: 6px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   z-index: 5;
-  flex-shrink: 0;
 }
 
 .icon-btn {
@@ -208,22 +211,23 @@ html[data-theme="light"] .settings-screen {
   letter-spacing: 0.4px;
 }
 
-/* Period / Month Strip (BIG & Bold!) */
+/* Period / Month Strip (Single line with Year clearly shown) */
 .period-strip {
+  flex: 0 0 auto;
   height: 40px;
   min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px;
+  padding: 0 6px;
   background-color: var(--bg-main);
-  flex-shrink: 0;
 }
 
 .strip-nav {
-  width: 34px;
-  height: 34px;
-  font-size: 26px;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  font-size: 25px;
   line-height: 1;
   color: var(--green);
   border-radius: 50%;
@@ -245,29 +249,32 @@ html[data-theme="light"] .settings-screen {
 }
 
 .period-labels {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 28px;
-  font-size: 22px;
-  font-weight: 600;
+  gap: clamp(12px, 4vw, 24px);
   color: var(--green);
   overflow: hidden;
+  white-space: nowrap;
 }
 
 .period-label-prev {
-  opacity: 0.52;
-  font-size: 18px;
+  opacity: 0.56;
+  font-size: clamp(13.5px, 3.7vw, 16px);
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .period-label-current {
   color: var(--green);
   font-weight: 700;
-  font-size: 22px;
+  font-size: clamp(15px, 4.3vw, 19px);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Budget Bar */
@@ -687,10 +694,10 @@ html[data-theme="light"] .settings-screen {
   margin-top: 2px;
 }
 
-/* Bottom Control Bar (Zero Clipping on Any Android Height) */
+/* Bottom Control Bar (Always 100% visible & unclipped on mobile PWA) */
 .bottom-bar {
-  flex-shrink: 0;
-  padding: 2px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  flex: 0 0 auto;
+  padding: 4px 16px max(14px, env(safe-area-inset-bottom, 0px));
   background-color: var(--bg-main);
   z-index: 4;
 }
@@ -757,8 +764,8 @@ html[data-theme="light"] .settings-screen {
 }
 
 .fab-outline {
-  width: clamp(72px, 10.6dvh, 96px);
-  height: clamp(72px, 10.6dvh, 96px);
+  width: clamp(68px, 10.5vh, 92px);
+  height: clamp(68px, 10.5vh, 92px);
   border-radius: 50%;
   display: flex;
   align-items: center;

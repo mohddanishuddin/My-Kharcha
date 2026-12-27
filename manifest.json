@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first personal expense tracker (v12) with strict future-period blocking, clean 14-slot Monefy Pro donut layout, zero button clipping, ? help guides, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
-  "version": "12",
+  "description": "Offline-first personal expense tracker (v13) with permanent current-period cap, year in month strip, unclipped fixed PWA layout, clean 14-slot Monefy Pro donut, ? help guides, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
+  "version": "13",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

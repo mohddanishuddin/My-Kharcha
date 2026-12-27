@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v12';
+  const APP_VERSION = 'v13';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -848,12 +848,12 @@ function runMonthlyBackup() {
 
   function canShiftForward() {
     if (!['day', 'week', 'month', 'year', 'date'].includes(state.periodType)) return false;
-    if (state.settings.futureRecords) return true;
+    // PERMANENT HARD CAP: never allow navigating past today's period (even if Future toggle is ON)
     return !isAtOrAfterCurrentPeriod(state.anchorDate);
   }
 
   function clampAnchorToCurrentIfNeeded() {
-    if (!state.settings.futureRecords && isInFuturePeriod(state.anchorDate)) {
+    if (isInFuturePeriod(state.anchorDate)) {
       state.anchorDate = new Date();
     }
   }
@@ -976,11 +976,11 @@ function runMonthlyBackup() {
     nextBtn.classList.toggle('disabled', !allowNext);
 
     if (state.periodType === 'month') {
-      const currMonth = state.anchorDate.getMonth();
-      const prevMonth = (currMonth + 11) % 12;
+      const currDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth(), 1);
+      const prevDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth() - 1, 1);
       labels.innerHTML = `
-        <span class="period-label-prev" id="lbl-prev-month">${MONTH_NAMES[prevMonth]}</span>
-        <span class="period-label-current">${MONTH_NAMES[currMonth]}</span>
+        <span class="period-label-prev" id="lbl-prev-month">${MONTH_SHORT[prevDate.getMonth()]} ${prevDate.getFullYear()}</span>
+        <span class="period-label-current">${MONTH_NAMES[currDate.getMonth()]} ${currDate.getFullYear()}</span>
       `;
       const prevEl = $('lbl-prev-month');
       if (prevEl) prevEl.onclick = () => shiftPeriod(-1);
@@ -988,11 +988,10 @@ function runMonthlyBackup() {
       labels.innerHTML = `<span class="period-label-current">${state.anchorDate.getFullYear()}</span>`;
     } else if (state.periodType === 'all') {
       const todayISO = getTodayISO();
-      const allowFuture = !!state.settings.futureRecords;
-      const active = getActiveTransactions().filter((t) => allowFuture || t.date <= todayISO);
+      const active = getActiveTransactions().filter((t) => t.date <= todayISO);
       if (active.length > 0) {
         const sorted = active.map((t) => t.date).sort();
-        const endDate = (!allowFuture && sorted[sorted.length - 1] > todayISO) ? todayISO : sorted[sorted.length - 1];
+        const endDate = sorted[sorted.length - 1] > todayISO ? todayISO : sorted[sorted.length - 1];
         labels.innerHTML = `<span class="period-label-current">${formatReadableDate(sorted[0], true)} - ${formatReadableDate(endDate, true)}</span>`;
       } else {
         labels.innerHTML = `<span class="period-label-current">All time</span>`;
@@ -2511,6 +2510,7 @@ function runMonthlyBackup() {
           return;
         }
         state.periodType = p;
+        clampAnchorToCurrentIfNeeded();
         closeDrawer();
         render();
       });
@@ -2522,10 +2522,13 @@ function runMonthlyBackup() {
     });
     $('date-filter-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const startVal = $('filter-start-date').value;
-      if (!startVal) return;
+      const todayISO = getTodayISO();
+      const rawStart = $('filter-start-date').value;
+      if (!rawStart) return;
+      const startVal = rawStart > todayISO ? todayISO : rawStart;
       if ($('date-modal-backdrop').dataset.mode === 'interval') {
-        const endVal = $('filter-end-date').value || startVal;
+        const rawEnd = $('filter-end-date').value || startVal;
+        const endVal = rawEnd > todayISO ? todayISO : rawEnd;
         state.periodType = 'interval';
         state.customStart = startVal <= endVal ? startVal : endVal;
         state.customEnd = startVal <= endVal ? endVal : startVal;
@@ -2533,6 +2536,7 @@ function runMonthlyBackup() {
         state.periodType = 'date';
         state.anchorDate = parseISODate(startVal);
       }
+      clampAnchorToCurrentIfNeeded();
       $('date-modal-backdrop').classList.add('hidden');
       popUiState('date-modal');
       render();
@@ -2653,11 +2657,9 @@ function runMonthlyBackup() {
     $('setting-budget-amount').addEventListener('change', async (e) => { await saveSetting('budgetAmount', Math.max(0, Number(e.target.value) || 0)); showToast('Budget saved'); });
     $('setting-future-records').addEventListener('change', async (e) => {
       await saveSetting('futureRecords', e.target.checked);
-      if (!e.target.checked) {
-        clampAnchorToCurrentIfNeeded();
-      }
+      clampAnchorToCurrentIfNeeded();
       render();
-      showToast(e.target.checked ? 'Future entries included' : 'Future entries hidden (snapped to current period)');
+      showToast(e.target.checked ? 'Future entries included in Balance' : 'Future entries hidden from Balance');
     });
     $('setting-dark-theme').addEventListener('change', async (e) => { await saveSetting('darkTheme', e.target.checked); applyTheme(); });
     $('btn-passcode-setting').addEventListener('click', openPasscodeChanger);
