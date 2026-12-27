@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v15';
+  const APP_VERSION = 'v16';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -37,8 +37,8 @@
   // Exact Monefy Pro HD crisp line icons matching user Categories screenshots
   const SMART_ICON_MAP = {
     'bills': '<path d="M20.2 13.3l-6.9 6.9a2 2 0 0 1-2.8 0L3.3 13V4h9l7.9 7.9a1.4 1.4 0 0 1 0 1.4z"/><circle cx="7.4" cy="8.1" r="1"/><path d="M11.6 10.6c-.8-.6-2-.3-2.2.5-.3.8.5 1.3 1.4 1.6.9.3 1.6.8 1.3 1.6-.3.8-1.5 1-2.3.4"/><line x1="11.2" y1="9.6" x2="10.2" y2="15.5"/>',
-    'cloths & personal products': '<circle cx="6.8" cy="5.8" r="2.1"/><circle cx="6.8" cy="18.2" r="2.1"/><path d="M8.5 7.3L16 17.5"/><path d="M8.5 16.7L16 6.5"/><rect x="17.8" y="4.5" width="2.4" height="15" rx=".8"/><line x1="15.8" y1="7" x2="17.8" y2="7"/><line x1="15.8" y1="9.8" x2="17.8" y2="9.8"/><line x1="15.8" y1="12.6" x2="17.8" y2="12.6"/><line x1="15.8" y1="15.4" x2="17.8" y2="15.4"/><line x1="15.8" y1="18" x2="17.8" y2="18"/>',
-    'personal care': '<circle cx="6.8" cy="5.8" r="2.1"/><circle cx="6.8" cy="18.2" r="2.1"/><path d="M8.5 7.3L16 17.5"/><path d="M8.5 16.7L16 6.5"/><rect x="17.8" y="4.5" width="2.4" height="15" rx=".8"/><line x1="15.8" y1="7" x2="17.8" y2="7"/><line x1="15.8" y1="9.8" x2="17.8" y2="9.8"/><line x1="15.8" y1="12.6" x2="17.8" y2="12.6"/><line x1="15.8" y1="15.4" x2="17.8" y2="15.4"/><line x1="15.8" y1="18" x2="17.8" y2="18"/>',
+    'cloths & personal products': '<circle cx="6.2" cy="18.2" r="2"/><circle cx="11.2" cy="18.2" r="2"/><path d="M7.6 16.6L10.5 4.5"/><path d="M9.8 16.6L6.9 4.5"/><path d="M15.8 4.2h2.8a1 1 0 0 1 1 1v14.2a1 1 0 0 1-1 1h-2.8V4.2z"/><path d="M15.8 7h-2M15.8 9.8h-2M15.8 12.6h-2M15.8 15.4h-2M15.8 18.2h-2"/>',
+    'personal care': '<circle cx="6.2" cy="18.2" r="2"/><circle cx="11.2" cy="18.2" r="2"/><path d="M7.6 16.6L10.5 4.5"/><path d="M9.8 16.6L6.9 4.5"/><path d="M15.8 4.2h2.8a1 1 0 0 1 1 1v14.2a1 1 0 0 1-1 1h-2.8V4.2z"/><path d="M15.8 7h-2M15.8 9.8h-2M15.8 12.6h-2M15.8 15.4h-2M15.8 18.2h-2"/>',
     'commute': '<circle cx="5.2" cy="16.8" r="2.9"/><circle cx="18.8" cy="16.8" r="2.9"/><path d="M5.2 16.8L8.5 11h5.8l2.5 2.8h2"/><path d="M13.5 11L12.2 7.5h3.2"/><path d="M8 14.2h5.2"/><path d="M14.5 14.2l1.8-1.8"/>',
     'bike/transport': '<circle cx="5.2" cy="16.8" r="2.9"/><circle cx="18.8" cy="16.8" r="2.9"/><path d="M5.2 16.8L8.5 11h5.8l2.5 2.8h2"/><path d="M13.5 11L12.2 7.5h3.2"/><path d="M8 14.2h5.2"/><path d="M14.5 14.2l1.8-1.8"/>',
     'eating out': '<path d="M6.2 3.2v6.6a2 2 0 0 0 2 2V21"/><path d="M4.3 3.2v4.6a2 2 0 0 0 3.8 0V3.2"/><path d="M6.2 3.2v4.5"/><path d="M15.8 3.2V21"/><path d="M15.8 3.2c2.8.8 3.6 3.5 3.6 7.5h-3.6"/>',
@@ -46,24 +46,24 @@
     'essential product': '<path d="M3 10.6L12 3.2l9 7.4"/><path d="M5.5 8.8V20h13V8.8"/><rect x="10" y="13.5" width="4" height="6.5"/>',
     'fruits': '<circle cx="9" cy="9.8" r="1.9"/><circle cx="13" cy="9.4" r="1.9"/><circle cx="16.5" cy="10.8" r="1.9"/><circle cx="10.8" cy="13.4" r="1.9"/><circle cx="14.6" cy="13.9" r="1.9"/><circle cx="9.6" cy="17" r="1.9"/><circle cx="13.2" cy="17.6" r="1.9"/><path d="M12.6 7.5c.3-2 1.8-3.4 3.6-3.8"/>',
     'gifts': '<rect x="3.5" y="8.5" width="17" height="3.5" rx=".8"/><rect x="5" y="12" width="14" height="8.5" rx=".8"/><line x1="12" y1="8.5" x2="12" y2="20.5"/><path d="M12 8.5C9.5 4.2 6 4.4 6.5 6.8c.3 1.2 2.4 1.7 5.5 1.7z"/><path d="M12 8.5c2.5-4.3 6-4.1 5.5-1.7-.3 1.2-2.4 1.7-5.5 1.7z"/>',
-    'groceries': '<path d="M3 11.2h18l-1.9 9H4.9L3 11.2z"/><path d="M7.5 11.2l3.2-5.5M14.5 11.2l-1-3.5M16.5 11.2l-1-6h2.8l1 6"/><line x1="8.2" y1="14" x2="8.2" y2="17.6"/><line x1="12" y1="14" x2="12" y2="17.6"/><line x1="15.8" y1="14" x2="15.8" y2="17.6"/>',
+    'groceries': '<path d="M3 11.5h18l-2 8.5H5l-2-8.5z"/><path d="M6.5 11.5l3.5-5.5"/><path d="M14.5 11.5v-3.5l1-2h2l1 2v3.5"/><line x1="8" y1="14.2" x2="8" y2="17.5"/><line x1="12" y1="14.2" x2="12" y2="17.5"/><line x1="16" y1="14.2" x2="16" y2="17.5"/>',
     'health': '<path d="M19.2 4.8a2.3 2.3 0 0 0-3.2 0L6.8 14a3.2 3.2 0 1 0 3.2 3.2l9.2-9.2a2.3 2.3 0 0 0 0-3.2z"/><circle cx="7.4" cy="16.6" r="1" fill="currentColor"/><line x1="9" y1="15" x2="15.2" y2="8.8"/><line x1="11" y1="10.2" x2="12.2" y2="11.4"/><line x1="13.2" y1="8" x2="14.4" y2="9.2"/>',
-    'maid': '<path d="M7.2 11a4 4 0 0 1-1.2-2.8 3.6 3.6 0 0 1 3.7-3.6 4.2 4.2 0 0 1 4.6 0A3.6 3.6 0 0 1 18 8.2a4 4 0 0 1-1.2 2.8"/><path d="M7.2 11v4a4.8 4.8 0 0 0 9.6 0v-4z"/><circle cx="10.2" cy="14.2" r=".7" fill="currentColor"/><circle cx="13.8" cy="14.2" r=".7" fill="currentColor"/><path d="M10.5 16.8a2.5 2.5 0 0 0 3 0"/>',
-    'food': '<path d="M7.2 11a4 4 0 0 1-1.2-2.8 3.6 3.6 0 0 1 3.7-3.6 4.2 4.2 0 0 1 4.6 0A3.6 3.6 0 0 1 18 8.2a4 4 0 0 1-1.2 2.8"/><path d="M7.2 11v4a4.8 4.8 0 0 0 9.6 0v-4z"/><circle cx="10.2" cy="14.2" r=".7" fill="currentColor"/><circle cx="13.8" cy="14.2" r=".7" fill="currentColor"/><path d="M10.5 16.8a2.5 2.5 0 0 0 3 0"/>',
-    'maintenance and repair': '<rect x="3" y="5.5" width="8.5" height="15"/><rect x="12.5" y="5.5" width="8.5" height="15"/><path d="M5.5 8.5h1.2M8.2 8.5h1.2M5.5 11.8h1.2M8.2 11.8h1.2M5.5 15.1h1.2M8.2 15.1h1.2M15 8.5h1.2M17.7 8.5h1.2M15 11.8h1.2M17.7 11.8h1.2M15 15.1h1.2M17.7 15.1h1.2"/>',
-    'home/rent': '<rect x="3" y="5.5" width="8.5" height="15"/><rect x="12.5" y="5.5" width="8.5" height="15"/><path d="M5.5 8.5h1.2M8.2 8.5h1.2M5.5 11.8h1.2M8.2 11.8h1.2M5.5 15.1h1.2M8.2 15.1h1.2M15 8.5h1.2M17.7 8.5h1.2M15 11.8h1.2M17.7 11.8h1.2M15 15.1h1.2M17.7 15.1h1.2"/>',
+    'maid': '<path d="M7.5 11.2c-1.8-.6-2.8-2.2-2.2-3.9.5-1.5 2-2.2 3.5-1.8A3.8 3.8 0 0 1 12 3.8a3.8 3.8 0 0 1 3.2 1.7c1.5-.4 3 .3 3.5 1.8.6 1.7-.4 3.3-2.2 3.9"/><path d="M7.5 11.2v2.4a4.5 4.5 0 0 0 9 0v-2.4H7.5z"/><path d="M9.5 16.8l2.5 2.4 2.5-2.4"/>',
+    'food': '<path d="M7.5 11.2c-1.8-.6-2.8-2.2-2.2-3.9.5-1.5 2-2.2 3.5-1.8A3.8 3.8 0 0 1 12 3.8a3.8 3.8 0 0 1 3.2 1.7c1.5-.4 3 .3 3.5 1.8.6 1.7-.4 3.3-2.2 3.9"/><path d="M7.5 11.2v2.4a4.5 4.5 0 0 0 9 0v-2.4H7.5z"/><path d="M9.5 16.8l2.5 2.4 2.5-2.4"/>',
+    'maintenance and repair': '<path d="M3 9.5L7.5 5 12 9.5V20H3V9.5z"/><path d="M12 9.5L16.5 5 21 9.5V20h-9V9.5z"/><rect x="5" y="11" width="1.8" height="2"/><rect x="8.2" y="11" width="1.8" height="2"/><rect x="5" y="15" width="1.8" height="2"/><rect x="8.2" y="15" width="1.8" height="2"/><rect x="14" y="11" width="1.8" height="2"/><rect x="17.2" y="11" width="1.8" height="2"/><rect x="14" y="15" width="1.8" height="2"/><rect x="17.2" y="15" width="1.8" height="2"/>',
+    'home/rent': '<path d="M3 9.5L7.5 5 12 9.5V20H3V9.5z"/><path d="M12 9.5L16.5 5 21 9.5V20h-9V9.5z"/><rect x="5" y="11" width="1.8" height="2"/><rect x="8.2" y="11" width="1.8" height="2"/><rect x="5" y="15" width="1.8" height="2"/><rect x="8.2" y="15" width="1.8" height="2"/><rect x="14" y="11" width="1.8" height="2"/><rect x="17.2" y="11" width="1.8" height="2"/><rect x="14" y="15" width="1.8" height="2"/><rect x="17.2" y="15" width="1.8" height="2"/>',
     'meat and fish': '<path d="M3 12c2.8-4.4 7-5.8 10.8-4.8 2 .5 3.6 1.8 4.6 3l2.6-2v7.6l-2.6-2c-1 1.2-2.6 2.5-4.6 3-3.8 1-8-.4-10.8-4.8z"/><circle cx="7.8" cy="11.3" r=".8" fill="currentColor"/><path d="M11.5 8.6c1 2.2 1 4.6 0 6.8"/>',
     'meat & fish': '<path d="M3 12c2.8-4.4 7-5.8 10.8-4.8 2 .5 3.6 1.8 4.6 3l2.6-2v7.6l-2.6-2c-1 1.2-2.6 2.5-4.6 3-3.8 1-8-.4-10.8-4.8z"/><circle cx="7.8" cy="11.3" r=".8" fill="currentColor"/><path d="M11.5 8.6c1 2.2 1 4.6 0 6.8"/>',
     'milk and dairy': '<circle cx="12" cy="13" r="6.8"/><circle cx="9.6" cy="12.2" r=".7" fill="currentColor"/><circle cx="14.4" cy="12.2" r=".7" fill="currentColor"/><path d="M9.6 15.5a3.3 3.3 0 0 0 4.8 0"/><path d="M12 6.2c0-2 1.8-3 2.8-1.6"/><path d="M5.2 12.2a1.4 1.4 0 0 0 0 2.6M18.8 12.2a1.4 1.4 0 0 1 0 2.6"/>',
     'milk & dairy': '<circle cx="12" cy="13" r="6.8"/><circle cx="9.6" cy="12.2" r=".7" fill="currentColor"/><circle cx="14.4" cy="12.2" r=".7" fill="currentColor"/><path d="M9.6 15.5a3.3 3.3 0 0 0 4.8 0"/><path d="M12 6.2c0-2 1.8-3 2.8-1.6"/><path d="M5.2 12.2a1.4 1.4 0 0 0 0 2.6M18.8 12.2a1.4 1.4 0 0 1 0 2.6"/>',
     'kids': '<circle cx="12" cy="13" r="6.8"/><circle cx="9.6" cy="12.2" r=".7" fill="currentColor"/><circle cx="14.4" cy="12.2" r=".7" fill="currentColor"/><path d="M9.6 15.5a3.3 3.3 0 0 0 4.8 0"/><path d="M12 6.2c0-2 1.8-3 2.8-1.6"/><path d="M5.2 12.2a1.4 1.4 0 0 0 0 2.6M18.8 12.2a1.4 1.4 0 0 1 0 2.6"/>',
-    'pets': '<path d="M6.8 20.2v-5.6c0-2.1 1.5-3.8 3.6-3.8h3.8c1.9 0 3.3-1.4 3.5-3.2l.4-2 1.8 1.5.5 3.1v10"/><path d="M9.5 20.2v-4.2M14.2 20.2v-4.2M17.2 20.2v-4.2"/><path d="M6.8 12.8c-2.2-.3-3.4-2.2-2.6-4.2.5-1.2 1.8-1.7 2.8-1"/>',
+    'pets': '<path d="M7 20v-5.5c0-2 1.4-3.4 3.3-3.4h4.2l.8-4.2 1.7 1.6 1.8-1.6.7 4.4V20"/><path d="M9.8 20v-4.2M13.8 20v-4.2M16.8 20v-4.2"/><path d="M7 13.2c-2.5-.2-3.8-1.8-3.4-3.8.3-1.4 1.6-2.1 2.6-1.4"/><circle cx="16.2" cy="10.8" r=".45" fill="currentColor"/><circle cx="18.2" cy="10.8" r=".45" fill="currentColor"/>',
     'renovation': '<path d="M14.6 3.5l5.9 5.9-6.6 6.6a1.5 1.5 0 0 1-2.1 0l-3.8-3.8a1.5 1.5 0 0 1 0-2.1l6.6-6.6z"/><path d="M10.2 12.2l-5.6 5.6a1.6 1.6 0 0 0 2.2 2.2l5.6-5.6"/><line x1="12.5" y1="6.8" x2="17.2" y2="11.5"/>',
     'sadaqah': '<path d="M9.5 6.8l-1-3h7l-1 3"/><path d="M8.5 7.2h7c2.8 2.4 4.2 5.4 4.2 8.2a5.2 5.2 0 0 1-5.2 5.1h-5a5.2 5.2 0 0 1-5.2-5.1c0-2.8 1.4-5.8 4.2-8.2z"/><path d="M12 10.5v7M13.8 12.2c-.3-.7-1-1-1.8-1s-1.8.5-1.8 1.4c0 1 .9 1.2 1.8 1.4.9.2 1.9.5 1.9 1.5s-.9 1.4-1.9 1.4c-.9 0-1.6-.3-1.9-1"/>',
     'deposits': '<path d="M9.5 6.8l-1-3h7l-1 3"/><path d="M8.5 7.2h7c2.8 2.4 4.2 5.4 4.2 8.2a5.2 5.2 0 0 1-5.2 5.1h-5a5.2 5.2 0 0 1-5.2-5.1c0-2.8 1.4-5.8 4.2-8.2z"/><path d="M12 10.5v7M13.8 12.2c-.3-.7-1-1-1.8-1s-1.8.5-1.8 1.4c0 1 .9 1.2 1.8 1.4.9.2 1.9.5 1.9 1.5s-.9 1.4-1.9 1.4c-.9 0-1.6-.3-1.9-1"/>',
     'shopping': '<path d="M6.2 8.2h11.6l1.3 12H4.9l1.3-12z"/><path d="M9.2 8.2V6.2a2.8 2.8 0 0 1 5.6 0v2"/>',
     'utensils': '<path d="M4.5 10.5h15v6.8a3.2 3.2 0 0 1-3.2 3.2H7.7a3.2 3.2 0 0 1-3.2-3.2v-6.8z"/><line x1="3" y1="10.5" x2="21" y2="10.5"/><path d="M8.5 10.5V8.6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.9"/><circle cx="12" cy="5.2" r="1.1"/><line x1="2.5" y1="13" x2="4.5" y2="13"/><line x1="19.5" y1="13" x2="21.5" y2="13"/>',
-    'vegetables': '<path d="M12 3.8c2.2 0 3.4 2.4 5 3.3 1.8 1 4.2.5 4.2 3.2 0 2-1.8 3.2-2.6 4.8-.7 1.7-.4 4.3-2.3 5.1-1.8.8-3-.7-4.3-.7s-2.5 1.5-4.3.7c-1.9-.8-1.6-3.4-2.3-5.1-.8-1.6-2.6-2.8-2.6-4.8 0-2.7 2.4-2.2 4.2-3.2C8.6 6.2 9.8 3.8 12 3.8z"/><circle cx="12" cy="12.2" r="1.3" fill="currentColor"/><path d="M12 9.6v5.2M9.6 12.2h4.8"/>',
+    'vegetables': '<path d="M12 3.5c1.8 0 2.6 1.8 3.8 2.6 1.3.9 3.3.6 3.8 2.4.5 1.7-.9 3.1-1.3 4.6-.4 1.5.5 3.4-.9 4.5-1.4 1.1-3.1.1-4.6.1h-1.6c-1.5 0-3.2 1-4.6-.1-1.4-1.1-.5-3-.9-4.5-.4-1.5-1.8-2.9-1.3-4.6.5-1.8 2.5-1.5 3.8-2.4 1.2-.8 2-2.6 3.8-2.6z"/><path d="M12 9.4v5.2M9.7 10.7l4.6 2.6M14.3 10.7l-4.6 2.6"/>',
     'gowdown rent': '<path d="M4 10v10h16V10"/><path d="M3 10l1.8-5.5h14.4L21 10a2.5 2.5 0 0 1-4.5 1.2A2.5 2.5 0 0 1 12 11.2a2.5 2.5 0 0 1-4.5 0A2.5 2.5 0 0 1 3 10z"/><rect x="9.5" y="14.5" width="5" height="5.5"/>',
     'net income': '<path d="M3 17.5h5.5l4.2 1.8h5.2c1.2 0 2.1-.9 2.1-2s-.9-1.8-2.1-1.8H13l-2.5-1.4H6.5"/><circle cx="14.5" cy="7.5" r="2.6"/><circle cx="10.2" cy="10.4" r="2"/>',
     'others': '<circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/>'
@@ -181,27 +181,27 @@
     { id: 'other-income', name: 'Other Income', type: 'income', color: '#86EFAC', svg: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>' }
   ];
 
-  // STRICT 14-slot Monefy Pro perimeter grid inside viewBox="0 0 400 474"
-  // Top: 4 | Right: 3 | Bottom: 4 | Left: 3 (generous breathing room around centered donut)
+  // STRICT 14-slot Monefy Pro perimeter grid inside viewBox="0 0 400 520"
+  // Top: 4 | Right: 3 | Bottom: 4 | Left: 3 (fills top-to-bottom cleanly with zero dead space)
   const PERIMETER_SLOTS = [
     // Top row (4, left -> right)
-    { x: 46,  y: 44,  side: 'top' },
-    { x: 148, y: 44,  side: 'top' },
-    { x: 252, y: 44,  side: 'top' },
-    { x: 354, y: 44,  side: 'top' },
+    { x: 44,  y: 38,  side: 'top' },
+    { x: 148, y: 38,  side: 'top' },
+    { x: 252, y: 38,  side: 'top' },
+    { x: 356, y: 38,  side: 'top' },
     // Right side middle (3, top -> bottom)
-    { x: 356, y: 142, side: 'right' },
-    { x: 356, y: 237, side: 'right' },
-    { x: 356, y: 332, side: 'right' },
+    { x: 360, y: 148, side: 'right' },
+    { x: 360, y: 258, side: 'right' },
+    { x: 360, y: 368, side: 'right' },
     // Bottom row (4, right -> left)
-    { x: 354, y: 422, side: 'bottom' },
-    { x: 252, y: 422, side: 'bottom' },
-    { x: 148, y: 422, side: 'bottom' },
-    { x: 46,  y: 422, side: 'bottom' },
+    { x: 356, y: 466, side: 'bottom' },
+    { x: 252, y: 466, side: 'bottom' },
+    { x: 148, y: 466, side: 'bottom' },
+    { x: 44,  y: 466, side: 'bottom' },
     // Left side middle (3, bottom -> top)
-    { x: 44,  y: 332, side: 'left' },
-    { x: 44,  y: 237, side: 'left' },
-    { x: 44,  y: 142, side: 'left' }
+    { x: 40,  y: 368, side: 'left' },
+    { x: 40,  y: 258, side: 'left' },
+    { x: 40,  y: 148, side: 'left' }
   ];
 
   const MONTH_NAMES = [
@@ -1101,9 +1101,9 @@ function runMonthlyBackup() {
 
   function buildDonutMarkup(data, isInteractive = true) {
     const cx = 200;
-    const cy = 237;
-    const rOuter = 100;
-    const rInner = 67;
+    const cy = 258;
+    const rOuter = 114;
+    const rInner = 70;
     const totalExp = data.periodExpense;
     const { chosen, adjustedTotals } = pickDisplayCategories(data.categoryTotals, isInteractive);
 
@@ -1163,9 +1163,9 @@ function runMonthlyBackup() {
       parts.push(`<circle cx="${cx}" cy="${cy}" r="${rInner + 0.4}" fill="var(--bg-main)" shape-rendering="geometricPrecision" />`);
       const carryColor = data.carryOver >= 0 ? 'var(--green)' : 'var(--red)';
       parts.push(`
-        <text x="${cx}" y="${cy - 18}" text-anchor="middle" fill="var(--green)" font-size="18.5" font-weight="700">${formatINR(data.periodIncome)}</text>
-        <text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="var(--red)" font-size="18.5" font-weight="700">${formatINR(data.periodExpense)}</text>
-        <text x="${cx}" y="${cy + 29}" text-anchor="middle" fill="${carryColor}" font-size="15" font-weight="600" opacity="${data.carryOver === 0 ? '0.7' : '1'}">${formatINR(data.carryOver)}</text>
+        <text x="${cx}" y="${cy - 22}" text-anchor="middle" fill="var(--green)" font-size="18.5" font-weight="500">${formatINR(data.periodIncome)}</text>
+        <text x="${cx}" y="${cy + 6}" text-anchor="middle" fill="var(--red)" font-size="18.5" font-weight="500">${formatINR(data.periodExpense)}</text>
+        <text x="${cx}" y="${cy + 32}" text-anchor="middle" fill="${carryColor}" font-size="16" font-weight="500" opacity="${data.carryOver === 0 ? '0.72' : '1'}">${formatINR(data.carryOver)}</text>
       `);
     }
 
@@ -1185,17 +1185,19 @@ function runMonthlyBackup() {
         target = { x: cx - Math.cos(ang) * (rOuter + 2), y: cy - Math.sin(ang) * (rOuter + 2) };
       }
 
-      // Stop connector lines cleanly OUTSIDE the icon + percentage bounding box (zero overlap!)
-      const startMarginX = slot.side === 'left' || slot.side === 'right' ? 36 : 24;
-      const startMarginYTop = slot.side === 'top' ? 40 : 32;
-      const startMarginYBot = slot.side === 'bottom' ? 38 : 32;
-      const lineAng = Math.atan2(target.y - slot.y, target.x - slot.x);
-      let startX = slot.x + Math.cos(lineAng) * startMarginX;
-      let startY = slot.y + Math.sin(lineAng) * (Math.sin(lineAng) >= 0 ? startMarginYTop : startMarginYBot);
+      // Exact ray-vs-bounding-box clipping so NO connector line ever touches an icon or % text
+      const dx = target.x - slot.x;
+      const dy = target.y - slot.y;
+      const padX = 31, padTop = 29, padBot = 48;
+      const txHit = dx !== 0 ? Math.abs(padX / dx) : Infinity;
+      const tyHit = dy > 0 ? (padBot / dy) : (dy < 0 ? Math.abs(padTop / dy) : Infinity);
+      const t = Math.min(txHit, tyHit);
+      const startX = slot.x + dx * t;
+      const startY = slot.y + dy * t;
 
       if (val > 0) {
         connectorLines.push(
-          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1.15" opacity="0.78" stroke-linecap="round" shape-rendering="geometricPrecision" />`
+          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1" opacity="0.82" stroke-linecap="round" shape-rendering="geometricPrecision" />`
         );
       } else {
         connectorLines.push(
@@ -1204,14 +1206,14 @@ function runMonthlyBackup() {
       }
 
       const isActive = state.selectedCategory === cat.id || state.categoryFilter === cat.id;
-      // ~40px crisp HD outline icons with 18px bold percentage labels cleanly underneath
+      // Sleek large ~44px hairline HD icons + clean regular 20px % labels (matching Monefy Pro)
       iconNodes.push(`
         <g class="cat-node ${isActive ? 'active' : ''}" data-cat="${cat.id}" transform="translate(${slot.x}, ${slot.y})">
           <circle class="cat-hit" r="32" fill="${isActive ? '#FFFFFF' : cat.color}" opacity="${isActive ? '0.26' : '0'}" />
-          <g transform="translate(-20.4, -30) scale(1.7)" fill="none" stroke="${cat.color}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision" opacity="${val > 0 ? '1' : '0.72'}">
+          <g transform="translate(-22.2, -26) scale(1.85)" fill="none" stroke="${cat.color}" stroke-width="0.88" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision" opacity="${val > 0 ? '1' : '0.72'}">
             ${cat.svg}
           </g>
-          <text y="30" text-anchor="middle" fill="${val > 0 ? 'var(--text-primary)' : 'var(--text-muted)'}" font-size="18" font-weight="${val > 0 ? '700' : '500'}">${pct}%</text>
+          <text y="38" text-anchor="middle" fill="${val > 0 ? '#EFEFEF' : 'var(--text-muted)'}" font-size="20" font-weight="400">${pct}%</text>
           <title>${escapeHTML(cat.name)}: ${formatINR(val)} (${pct}%)</title>
         </g>
       `);
@@ -1234,7 +1236,7 @@ function runMonthlyBackup() {
 
   function renderDonutChart(data) {
     const svg = $('donut-svg');
-    svg.setAttribute('viewBox', '0 0 400 474');
+    svg.setAttribute('viewBox', '0 0 400 520');
     svg.innerHTML = buildDonutMarkup(data, true);
 
     // Pre-render adjacent prev & next period slides (block next when futureRecords is OFF at current period)
@@ -1243,9 +1245,9 @@ function runMonthlyBackup() {
     const prevSlide = $('donut-slide-prev');
     const nextSlide = $('donut-slide-next');
     if (canSwipe && prevSlide && nextSlide) {
-      prevSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 474" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(-1), false)}</svg>`;
+      prevSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(-1), false)}</svg>`;
       nextSlide.innerHTML = allowNext
-        ? `<svg class="donut-svg" viewBox="0 0 400 474" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(1), false)}</svg>`
+        ? `<svg class="donut-svg" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(1), false)}</svg>`
         : '';
     } else if (prevSlide && nextSlide) {
       prevSlide.innerHTML = '';

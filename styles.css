@@ -279,7 +279,7 @@ html[data-theme="light"] .settings-screen {
 
 /* Budget Bar */
 .budget-bar {
-  padding: 4px 16px 6px;
+  padding: 3px 16px 5px;
   background-color: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -289,12 +289,12 @@ html[data-theme="light"] .settings-screen {
   justify-content: space-between;
   font-size: 12px;
   color: var(--text-secondary);
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .budget-track {
   width: 100%;
-  height: 6px;
+  height: 4px;
   background-color: var(--bg-input);
   border-radius: 99px;
   overflow: hidden;
@@ -415,7 +415,7 @@ html[data-theme="light"] .settings-screen {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 4px;
+  padding: 0 2px;
   min-height: 0;
 }
 
@@ -451,7 +451,7 @@ html[data-theme="light"] .settings-screen {
 
 .donut-center-preview {
   animation: centerPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-origin: 200px 235px;
+  transform-origin: 200px 258px;
   cursor: pointer;
 }
 
@@ -697,7 +697,7 @@ html[data-theme="light"] .settings-screen {
 /* Bottom Control Bar (Always 100% visible & unclipped on mobile PWA) */
 .bottom-bar {
   flex: 0 0 auto;
-  padding: 4px 16px max(14px, env(safe-area-inset-bottom, 0px));
+  padding: 6px 16px max(16px, env(safe-area-inset-bottom, 0px));
   background-color: var(--bg-main);
   z-index: 4;
 }
@@ -706,7 +706,7 @@ html[data-theme="light"] .settings-screen {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 16px;
   padding: 0 2px;
 }
 
@@ -729,14 +729,14 @@ html[data-theme="light"] .settings-screen {
 }
 
 .balance-btn {
-  min-width: 224px;
-  height: 44px;
+  min-width: 228px;
+  height: 46px;
   padding: 0 24px;
   border-radius: 6px;
   background-color: var(--green);
   color: #FFFFFF;
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0.25px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
   transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
@@ -764,8 +764,8 @@ html[data-theme="light"] .settings-screen {
 }
 
 .fab-outline {
-  width: clamp(68px, 10.5vh, 92px);
-  height: clamp(68px, 10.5vh, 92px);
+  width: clamp(88px, 13.2vh, 112px);
+  height: clamp(88px, 13.2vh, 112px);
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -775,12 +775,12 @@ html[data-theme="light"] .settings-screen {
 }
 
 .fab-outline.expense {
-  border: 6.5px solid var(--red-ring);
+  border: 7.5px solid var(--red-ring);
   color: var(--red-ring);
 }
 
 .fab-outline.income {
-  border: 6.5px solid var(--green);
+  border: 7.5px solid var(--green);
   color: var(--green);
 }
 
