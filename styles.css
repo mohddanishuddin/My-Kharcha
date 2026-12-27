@@ -1874,6 +1874,10 @@ html[data-theme="light"] .entry-screen {
   overflow-y: auto;
 }
 
+.entry-top-content.suggestions-open {
+  overflow: visible;
+}
+
 .entry-date-wrap {
   position: relative;
   align-self: center;
@@ -1962,11 +1966,64 @@ html[data-theme="light"] .entry-screen {
 }
 
 .entry-note-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 6px 2px 8px;
   border-bottom: 1.5px solid rgba(255, 255, 255, 0.22);
+}
+
+.note-suggestions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  max-height: min(260px, 36vh);
+  overflow-y: auto;
+  background-color: #3E3E3E;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+  z-index: 40;
+  -webkit-overflow-scrolling: touch;
+}
+
+html[data-theme="light"] .note-suggestions {
+  background-color: #FFFFFF;
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+}
+
+.note-suggestion-item {
+  width: 100%;
+  display: block;
+  padding: 10px 16px;
+  font-size: 16.5px;
+  font-weight: 400;
+  color: var(--text-primary);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.note-suggestion-item + .note-suggestion-item {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="light"] .note-suggestion-item + .note-suggestion-item {
+  border-top-color: rgba(0, 0, 0, 0.06);
+}
+
+.note-suggestion-item:active,
+.note-suggestion-item:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] .note-suggestion-item:active,
+html[data-theme="light"] .note-suggestion-item:hover {
+  background-color: rgba(0, 0, 0, 0.05);
 }
 
 html[data-theme="light"] .entry-note-row {

@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v18';
+  const APP_VERSION = 'v19';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -1095,7 +1095,7 @@ function runMonthlyBackup() {
     ].join(' ');
   }
 
-  // Strict 14-slot picker: top 13 by spend + ONE '...' (Others) slot when >14 active categories
+  // Dynamic active-only picker: hides ₹0 categories, caps at top 13 + '...' (Others) when >14 active
   function pickDisplayCategories(categoryTotals, saveOthers = false) {
     const allExp = getExpenseCategories().map((c) => {
       const smartSvg = SMART_ICON_MAP[c.name.trim().toLowerCase()];
@@ -1104,7 +1104,6 @@ function runMonthlyBackup() {
     const withSpend = allExp
       .filter((c) => (categoryTotals[c.id] || 0) > 0)
       .sort((a, b) => (categoryTotals[b.id] || 0) - (categoryTotals[a.id] || 0));
-    const withoutSpend = allExp.filter((c) => !(categoryTotals[c.id] || 0));
 
     const othersTemplate = {
       id: '__others_grouped__',
@@ -1117,7 +1116,10 @@ function runMonthlyBackup() {
     let chosen;
     const adjustedTotals = {};
 
-    if (withSpend.length > 14) {
+    if (withSpend.length === 0) {
+      chosen = [];
+      if (saveOthers) state.othersCatIds = [];
+    } else if (withSpend.length > 14) {
       // Display top 13 categories + group ALL remaining smaller categories into ONE '...' Others slot
       const top13 = withSpend.slice(0, 13);
       const rest = withSpend.slice(13);
@@ -1127,7 +1129,7 @@ function runMonthlyBackup() {
       adjustedTotals[othersTemplate.id] = restSum;
       if (saveOthers) state.othersCatIds = rest.map((c) => c.id);
     } else {
-      chosen = [...withSpend, ...withoutSpend].slice(0, 14);
+      chosen = withSpend.slice();
       chosen.forEach((c) => { adjustedTotals[c.id] = categoryTotals[c.id] || 0; });
       if (saveOthers) state.othersCatIds = [];
     }
@@ -1152,15 +1154,13 @@ function runMonthlyBackup() {
     const parts = [];
     const sliceMidAngles = {};
     let currentAngle = 0;
-    const catSlotMap = {};
-    chosen.forEach((cat, i) => { catSlotMap[cat.id] = slotWithAngle[i]; });
 
     // Subtle smooth outer shadow ring for crisp circular silhouette
     parts.push(`<circle cx="${cx}" cy="${cy}" r="${rOuter + 1.5}" fill="rgba(0,0,0,0.2)" shape-rendering="geometricPrecision" />`);
 
-    const activeOrdered = chosen.filter((c) => (adjustedTotals[c.id] || 0) > 0);
-    if (totalExp > 0) {
-      for (const cat of activeOrdered) {
+    // 1. Compute all donut slices and mid-angles FIRST (clockwise from 0°)
+    if (totalExp > 0 && chosen.length > 0) {
+      for (const cat of chosen) {
         const val = adjustedTotals[cat.id];
         const sweep = (val / totalExp) * 360;
         const startA = currentAngle;
@@ -1177,6 +1177,38 @@ function runMonthlyBackup() {
       parts.push(
         `<circle cx="${cx}" cy="${cy}" r="${(rOuter + rInner) / 2}" fill="none" stroke="rgba(170,170,170,0.22)" stroke-width="${rOuter - rInner}" shape-rendering="geometricPrecision" />`
       );
+    }
+
+    // 2. Smart angular slot assignment (prevents crossings & keeps connector lines short)
+    const catSlotMap = {};
+    if (chosen.length === 14) {
+      chosen.forEach((cat, i) => { catSlotMap[cat.id] = slotWithAngle[i]; });
+    } else if (chosen.length > 0) {
+      const circDist = (a, b) => {
+        const diff = Math.abs(a - b) % 360;
+        return diff > 180 ? 360 - diff : diff;
+      };
+      const usedIdx = new Set();
+      const pickedSlots = [];
+      for (const cat of chosen) {
+        const mid = sliceMidAngles[cat.id] || 0;
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        for (let j = 0; j < slotWithAngle.length; j++) {
+          if (usedIdx.has(j)) continue;
+          const dist = circDist(slotWithAngle[j].ang, mid);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = j;
+          }
+        }
+        if (bestIdx !== -1) {
+          usedIdx.add(bestIdx);
+          pickedSlots.push(slotWithAngle[bestIdx]);
+        }
+      }
+      pickedSlots.sort((a, b) => a.ang - b.ang);
+      chosen.forEach((cat, i) => { catSlotMap[cat.id] = pickedSlots[i]; });
     }
 
     const previewCatId = isInteractive ? state.selectedCategory : null;
@@ -1210,16 +1242,11 @@ function runMonthlyBackup() {
 
     chosen.forEach((cat) => {
       const slot = catSlotMap[cat.id];
+      if (!slot) return;
       const val = adjustedTotals[cat.id] || 0;
-      const pct = totalExp > 0 ? Math.round((val / totalExp) * 100) : 0;
-
-      let target;
-      if (sliceMidAngles[cat.id] !== undefined) {
-        target = polarToCartesian(cx, cy, rOuter + 1, sliceMidAngles[cat.id]);
-      } else {
-        const ang = Math.atan2(cy - slot.y, cx - slot.x);
-        target = { x: cx - Math.cos(ang) * (rOuter + 2), y: cy - Math.sin(ang) * (rOuter + 2) };
-      }
+      const roundedPct = totalExp > 0 ? Math.round((val / totalExp) * 100) : 0;
+      const pctText = roundedPct === 0 ? '<1%' : `${roundedPct}%`;
+      const target = polarToCartesian(cx, cy, rOuter + 1, sliceMidAngles[cat.id] || 0);
 
       // Exact ray-vs-bounding-box clipping so NO connector line ever touches an icon or % text
       const dx = target.x - slot.x;
@@ -1231,26 +1258,20 @@ function runMonthlyBackup() {
       const startX = slot.x + dx * t;
       const startY = slot.y + dy * t;
 
-      if (val > 0) {
-        connectorLines.push(
-          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1" opacity="0.82" stroke-linecap="round" shape-rendering="geometricPrecision" />`
-        );
-      } else {
-        connectorLines.push(
-          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="0.6" opacity="0.18" stroke-dasharray="2 3" />`
-        );
-      }
+      connectorLines.push(
+        `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1" opacity="0.82" stroke-linecap="round" shape-rendering="geometricPrecision" />`
+      );
 
       const isActive = state.selectedCategory === cat.id || state.categoryFilter === cat.id;
       // Sleek large ~44px hairline HD icons + clean regular 20px % labels (matching Monefy Pro)
       iconNodes.push(`
         <g class="cat-node ${isActive ? 'active' : ''}" data-cat="${cat.id}" transform="translate(${slot.x}, ${slot.y})">
           <circle class="cat-hit" r="32" fill="${isActive ? '#FFFFFF' : cat.color}" opacity="${isActive ? '0.26' : '0'}" />
-          <g transform="translate(-22.2, -26) scale(1.85)" fill="none" stroke="${cat.color}" stroke-width="0.92" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision" opacity="${val > 0 ? '1' : '0.72'}">
+          <g transform="translate(-22.2, -26) scale(1.85)" fill="none" stroke="${cat.color}" stroke-width="0.92" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
             ${cat.svg}
           </g>
-          <text y="38" text-anchor="middle" fill="${val > 0 ? '#EFEFEF' : 'var(--text-muted)'}" font-size="20" font-weight="400">${pct}%</text>
-          <title>${escapeHTML(cat.name)}: ${formatINR(val)} (${pct}%)</title>
+          <text y="38" text-anchor="middle" fill="#EFEFEF" font-size="20" font-weight="400">${pctText}</text>
+          <title>${escapeHTML(cat.name)}: ${formatINR(val)} (${pctText})</title>
         </g>
       `);
     });
@@ -1840,6 +1861,99 @@ function runMonthlyBackup() {
     }
   }
 
+  // -------------------- Monefy Pro-Style Note Auto-Suggest (3+ chars) --------------------
+  function getMatchingNoteSuggestions(query) {
+    const q = String(query || '').trim();
+    if (q.length < 3) return [];
+    const qLower = q.toLowerCase();
+    const map = new Map();
+
+    for (const tx of getActiveTransactions()) {
+      const note = String(tx.note || '').trim();
+      if (!note) continue;
+      const key = note.toLowerCase();
+      if (!key.includes(qLower)) continue;
+      if (key === qLower) continue; // already typed exact note
+      const ts = (Date.parse(tx.date) || 0) + (Number(tx.createdAt) || 0) % 86400000;
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+        if (ts >= existing.latestTs) {
+          existing.latestTs = ts;
+          existing.text = note;
+        }
+        if (tx.type === state.entryType) existing.sameType = true;
+      } else {
+        map.set(key, {
+          text: note,
+          count: 1,
+          latestTs: ts,
+          sameType: tx.type === state.entryType
+        });
+      }
+    }
+
+    return Array.from(map.values())
+      .sort((a, b) => {
+        const aPrefix = a.text.toLowerCase().startsWith(qLower) ? 1 : 0;
+        const bPrefix = b.text.toLowerCase().startsWith(qLower) ? 1 : 0;
+        if (aPrefix !== bPrefix) return bPrefix - aPrefix;
+        if (b.count !== a.count) return b.count - a.count;
+        if (a.sameType !== b.sameType) return (b.sameType ? 1 : 0) - (a.sameType ? 1 : 0);
+        return b.latestTs - a.latestTs;
+      })
+      .slice(0, 12);
+  }
+
+  function hideNoteSuggestions() {
+    const box = $('entry-note-suggestions');
+    if (box) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+    }
+    const topContent = document.querySelector('#entry-screen .entry-top-content');
+    if (topContent) topContent.classList.remove('suggestions-open');
+  }
+
+  function renderNoteSuggestions() {
+    const box = $('entry-note-suggestions');
+    const noteInp = $('entry-note-input');
+    if (!box || !noteInp) return;
+    const matches = getMatchingNoteSuggestions(noteInp.value);
+    if (matches.length === 0) {
+      hideNoteSuggestions();
+      return;
+    }
+
+    box.innerHTML = matches.map((m) =>
+      `<button type="button" class="note-suggestion-item" role="option" data-note="${escapeHTML(m.text)}">${escapeHTML(m.text)}</button>`
+    ).join('');
+
+    box.querySelectorAll('.note-suggestion-item').forEach((btn) => {
+      const pick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        noteInp.value = btn.getAttribute('data-note') || '';
+        hideNoteSuggestions();
+      };
+      btn.addEventListener('pointerdown', pick);
+      btn.addEventListener('mousedown', pick);
+      btn.addEventListener('click', pick);
+    });
+
+    const topContent = document.querySelector('#entry-screen .entry-top-content');
+    if (topContent) topContent.classList.add('suggestions-open');
+    box.classList.remove('hidden');
+
+    // Clamp max-height dynamically so upward popup never clips above entry topbar
+    const topbar = $('entry-screen').querySelector('.topbar');
+    const noteRow = $('entry-note-row');
+    if (topbar && noteRow) {
+      const availAbove = Math.max(80, Math.floor(noteRow.getBoundingClientRect().top - topbar.getBoundingClientRect().bottom - 12));
+      box.style.maxHeight = `${Math.min(260, availAbove)}px`;
+    }
+  }
+
   function showEntryNumpad() {
     $('entry-numpad-wrap').classList.remove('collapsed');
   }
@@ -1937,6 +2051,7 @@ function runMonthlyBackup() {
     state.entryExpr = '0';
     $('entry-note-input').value = '';
     $('entry-note-input').blur();
+    hideNoteSuggestions();
     showEntryNumpad();
     updateEntryUI();
     $('entry-screen').classList.add('active');
@@ -1952,6 +2067,7 @@ function runMonthlyBackup() {
     state.entryExpr = String(tx.amount);
     $('entry-note-input').value = tx.note || '';
     $('entry-note-input').blur();
+    hideNoteSuggestions();
     showEntryNumpad();
     updateEntryUI();
     $('entry-screen').classList.add('active');
@@ -1959,6 +2075,7 @@ function runMonthlyBackup() {
   }
 
   function closeTxModal() {
+    hideNoteSuggestions();
     $('entry-note-input').blur();
     $('entry-screen').classList.remove('active');
     popUiState('entry-screen');
@@ -3013,15 +3130,23 @@ function runMonthlyBackup() {
 
     // Strict No-Overlap Keyboard Rule: focusing Note collapses inbuilt numpad; tapping Amount restores it
     const noteInp = $('entry-note-input');
-    noteInp.addEventListener('focus', hideEntryNumpad);
+    noteInp.addEventListener('focus', () => {
+      hideEntryNumpad();
+      if (noteInp.value.trim().length >= 3) renderNoteSuggestions();
+    });
+    noteInp.addEventListener('input', renderNoteSuggestions);
     noteInp.addEventListener('blur', () => {
+      hideNoteSuggestions();
       setTimeout(showEntryNumpad, 80);
     });
     noteInp.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
+        hideNoteSuggestions();
         noteInp.blur();
         showEntryNumpad();
+      } else if (e.key === 'Escape') {
+        hideNoteSuggestions();
       }
     });
     $('entry-amount-display').addEventListener('click', () => {
