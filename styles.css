@@ -522,7 +522,7 @@ html[data-theme="light"] .settings-screen {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px 8px;
+  padding: 8px 16px 10px;
 }
 
 .list-icon-btn {
@@ -787,10 +787,11 @@ html[data-theme="light"] .tx-amount.expense {
 
 /* Bottom Control Bar (Always 100% visible & unclipped on mobile PWA) */
 .bottom-bar {
+  position: relative;
   flex: 0 0 auto;
-  padding: 6px 16px max(16px, env(safe-area-inset-bottom, 0px));
+  padding: 10px 16px max(16px, env(safe-area-inset-bottom, 0px));
   background-color: var(--bg-main);
-  z-index: 4;
+  z-index: 6;
 }
 
 .balance-row {
@@ -838,23 +839,23 @@ html[data-theme="light"] .tx-amount.expense {
 }
 
 .list-side-bars-btn {
-  width: 36px;
-  height: 24px;
+  width: 40px;
+  height: 28px;
   gap: 5px;
 }
 
 #btn-balance-top {
-  min-width: 216px;
-  height: 42px;
-  font-size: 18px;
+  min-width: 224px;
+  height: 45px;
+  font-size: 20px;
   font-weight: 400;
   border-radius: 5px;
 }
 
 .balance-btn.compact {
-  min-width: 216px;
-  height: 42px;
-  font-size: 18px;
+  min-width: 224px;
+  height: 45px;
+  font-size: 20px;
   font-weight: 400;
   border-radius: 5px;
 }
@@ -1786,13 +1787,18 @@ html[data-theme="light"] .pending-pill {
   color: #92400E;
 }
 
-/* ==================== v14: CATEGORY-WISE TRANSACTION LIST ==================== */
+/* ==================== v20: CATEGORY-WISE TRANSACTION LIST ==================== */
+.date-group.cat-mode-group {
+  margin-bottom: 2px;
+}
+
 .cat-group-header {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 16px;
+  padding: 7px 16px;
+  min-height: 54px;
   background-color: var(--bg-main);
   text-align: left;
   gap: 10px;
@@ -1805,34 +1811,63 @@ html[data-theme="light"] .pending-pill {
 .cat-group-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   flex: 1;
 }
 
+.cat-group-header .chevron.cat-chevron {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: #D4D4D4;
+}
+
+html[data-theme="light"] .cat-group-header .chevron.cat-chevron {
+  color: var(--text-secondary);
+}
+
 .cat-group-icon {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .cat-group-name {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 400;
-  color: var(--text-primary);
+  color: #F4F4F4;
+  letter-spacing: 0.1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.cat-group-total {
-  font-size: 18px;
+html[data-theme="light"] .cat-group-name {
+  color: var(--text-primary);
+}
+
+.cat-group-header .count-badge {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background-color: var(--green);
+  color: #FFFFFF;
+  font-size: 16.5px;
   font-weight: 400;
   flex-shrink: 0;
-  margin-left: 6px;
+}
+
+.cat-group-total {
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.1px;
+  flex-shrink: 0;
+  margin-left: 8px;
 }
 
 .cat-group-total.income { color: var(--green); }

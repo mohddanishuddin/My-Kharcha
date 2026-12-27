@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v19';
+  const APP_VERSION = 'v21';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -1152,20 +1152,25 @@ function runMonthlyBackup() {
     }).sort((a, b) => a.ang - b.ang);
 
     const parts = [];
-    const sliceMidAngles = {};
+    const sliceInfo = {};
     let currentAngle = 0;
+
+    // Order active slices strictly highest-to-lowest spend for largest-first placement & line priority
+    const activeOrdered = chosen
+      .filter((c) => (adjustedTotals[c.id] || 0) > 0)
+      .sort((a, b) => (adjustedTotals[b.id] || 0) - (adjustedTotals[a.id] || 0));
 
     // Subtle smooth outer shadow ring for crisp circular silhouette
     parts.push(`<circle cx="${cx}" cy="${cy}" r="${rOuter + 1.5}" fill="rgba(0,0,0,0.2)" shape-rendering="geometricPrecision" />`);
 
-    // 1. Compute all donut slices and mid-angles FIRST (clockwise from 0°)
-    if (totalExp > 0 && chosen.length > 0) {
-      for (const cat of chosen) {
+    // 1. Compute all donut slices and exact arc geometry FIRST (clockwise from 0°)
+    if (totalExp > 0 && activeOrdered.length > 0) {
+      for (const cat of activeOrdered) {
         const val = adjustedTotals[cat.id];
         const sweep = (val / totalExp) * 360;
         const startA = currentAngle;
         const endA = currentAngle + sweep;
-        sliceMidAngles[cat.id] = startA + sweep / 2;
+        sliceInfo[cat.id] = { startA, endA, midA: startA + sweep / 2, sweep };
         const d = describeArcPath(cx, cy, rOuter, rInner - 0.5, startA, endA);
         // Hairline matching stroke removes sub-pixel seams & guarantees razor-smooth curves
         parts.push(
@@ -1179,40 +1184,64 @@ function runMonthlyBackup() {
       );
     }
 
-    // 2. Smart angular slot assignment (prevents crossings & keeps connector lines short)
-    const catSlotMap = {};
-    if (chosen.length === 14) {
-      chosen.forEach((cat, i) => { catSlotMap[cat.id] = slotWithAngle[i]; });
-    } else if (chosen.length > 0) {
-      const circDist = (a, b) => {
-        const diff = Math.abs(a - b) % 360;
-        return diff > 180 ? 360 - diff : diff;
-      };
-      const usedIdx = new Set();
-      const pickedSlots = [];
-      for (const cat of chosen) {
-        const mid = sliceMidAngles[cat.id] || 0;
-        let bestIdx = -1;
-        let bestDist = Infinity;
-        for (let j = 0; j < slotWithAngle.length; j++) {
-          if (usedIdx.has(j)) continue;
-          const dist = circDist(slotWithAngle[j].ang, mid);
-          if (dist < bestDist) {
-            bestDist = dist;
-            bestIdx = j;
-          }
-        }
-        if (bestIdx !== -1) {
-          usedIdx.add(bestIdx);
-          pickedSlots.push(slotWithAngle[bestIdx]);
+    // Angle & geometry helpers for v21 largest-first placement + strict line-of-sight connectors
+    const angDist = (a, b) => {
+      const d = Math.abs(a - b) % 360;
+      return d > 180 ? 360 - d : d;
+    };
+    const clampAngleInArc = (ang, minA, maxA) => {
+      const norm = (v) => ((v % 360) + 360) % 360;
+      const a = norm(ang), s = norm(minA), e = norm(maxA);
+      const inside = s <= e ? (a >= s && a <= e) : (a >= s || a <= e);
+      if (inside) return a;
+      return angDist(a, s) <= angDist(a, e) ? s : e;
+    };
+    const segsIntersect = (a, b) => {
+      const ccw = (p, q, r) => (r.y - p.y) * (q.x - p.x) > (q.y - p.y) * (r.x - p.x);
+      const p1 = { x: a.x1, y: a.y1 }, p2 = { x: a.x2, y: a.y2 };
+      const q1 = { x: b.x1, y: b.y1 }, q2 = { x: b.x2, y: b.y2 };
+      return ccw(p1, q1, q2) !== ccw(p2, q1, q2) && ccw(p1, p2, q1) !== ccw(p1, p2, q2);
+    };
+    const segHitsBox = (x1, y1, x2, y2, minX, minY, maxX, maxY) => {
+      let t0 = 0, t1 = 1;
+      const dx = x2 - x1, dy = y2 - y1;
+      const p = [-dx, dx, -dy, dy];
+      const q = [x1 - minX, maxX - x1, y1 - minY, maxY - y1];
+      for (let i = 0; i < 4; i++) {
+        if (p[i] === 0) {
+          if (q[i] < 0) return false;
+        } else {
+          const t = q[i] / p[i];
+          if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+          else { if (t < t0) return false; if (t < t1) t1 = t; }
         }
       }
-      pickedSlots.sort((a, b) => a.ang - b.ang);
-      chosen.forEach((cat, i) => { catSlotMap[cat.id] = pickedSlots[i]; });
+      return t0 <= t1;
+    };
+
+    // 2. Largest-first nearest-slot assignment for ANY 1..14 active categories
+    const catSlotMap = {};
+    const usedSlotIndices = new Set();
+    for (const cat of activeOrdered) {
+      const mid = sliceInfo[cat.id].midA;
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      for (let j = 0; j < slotWithAngle.length; j++) {
+        if (usedSlotIndices.has(j)) continue;
+        const dist = angDist(slotWithAngle[j].ang, mid);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = j;
+        }
+      }
+      if (bestIdx !== -1) {
+        usedSlotIndices.add(bestIdx);
+        catSlotMap[cat.id] = slotWithAngle[bestIdx];
+      }
     }
 
     const previewCatId = isInteractive ? state.selectedCategory : null;
-    const previewCat = previewCatId ? chosen.find((c) => c.id === previewCatId) : null;
+    const previewCat = previewCatId ? activeOrdered.find((c) => c.id === previewCatId) : null;
 
     if (previewCat) {
       const pVal = adjustedTotals[previewCat.id] || 0;
@@ -1237,30 +1266,18 @@ function runMonthlyBackup() {
       `);
     }
 
+    // 3. Strict line-of-sight connector visibility (largest -> smallest; omit crowded/occluded lines)
     const connectorLines = [];
     const iconNodes = [];
+    const acceptedSegments = [];
 
-    chosen.forEach((cat) => {
+    for (const cat of activeOrdered) {
       const slot = catSlotMap[cat.id];
-      if (!slot) return;
+      if (!slot) continue;
       const val = adjustedTotals[cat.id] || 0;
       const roundedPct = totalExp > 0 ? Math.round((val / totalExp) * 100) : 0;
       const pctText = roundedPct === 0 ? '<1%' : `${roundedPct}%`;
-      const target = polarToCartesian(cx, cy, rOuter + 1, sliceMidAngles[cat.id] || 0);
-
-      // Exact ray-vs-bounding-box clipping so NO connector line ever touches an icon or % text
-      const dx = target.x - slot.x;
-      const dy = target.y - slot.y;
-      const padX = 31, padTop = 29, padBot = 48;
-      const txHit = dx !== 0 ? Math.abs(padX / dx) : Infinity;
-      const tyHit = dy > 0 ? (padBot / dy) : (dy < 0 ? Math.abs(padTop / dy) : Infinity);
-      const t = Math.min(txHit, tyHit);
-      const startX = slot.x + dx * t;
-      const startY = slot.y + dy * t;
-
-      connectorLines.push(
-        `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1" opacity="0.82" stroke-linecap="round" shape-rendering="geometricPrecision" />`
-      );
+      const info = sliceInfo[cat.id];
 
       const isActive = state.selectedCategory === cat.id || state.categoryFilter === cat.id;
       // Sleek large ~44px hairline HD icons + clean regular 20px % labels (matching Monefy Pro)
@@ -1274,7 +1291,56 @@ function runMonthlyBackup() {
           <title>${escapeHTML(cat.name)}: ${formatINR(val)} (${pctText})</title>
         </g>
       `);
-    });
+
+      // Check 1: Tiny-sliver clutter guard (<2.5% when >6 active categories)
+      if (activeOrdered.length > 6 && info.sweep < 9) continue;
+
+      const targetA = info.sweep > 18
+        ? clampAngleInArc(slot.ang, info.startA + 6, info.endA - 6)
+        : info.midA;
+      const target = polarToCartesian(cx, cy, rOuter + 1, targetA);
+
+      // Exact ray-vs-bounding-box clipping so NO connector line ever touches an icon or % text
+      const dx = target.x - slot.x;
+      const dy = target.y - slot.y;
+      const padX = 31, padTop = 29, padBot = 48;
+      const txHit = dx !== 0 ? Math.abs(padX / dx) : Infinity;
+      const tyHit = dy > 0 ? (padBot / dy) : (dy < 0 ? Math.abs(padTop / dy) : Infinity);
+      const t = Math.min(txHit, tyHit);
+      const startX = slot.x + dx * t;
+      const startY = slot.y + dy * t;
+
+      // Check 2: Clean outward approach dot(N, V) >= 0.45 (zero donut occlusion / wrong-slice hit)
+      const nLen = Math.hypot(target.x - cx, target.y - cy) || 1;
+      const vLen = Math.hypot(startX - target.x, startY - target.y) || 1;
+      const dot = ((target.x - cx) / nLen) * ((startX - target.x) / vLen) +
+                  ((target.y - cy) / nLen) * ((startY - target.y) / vLen);
+      if (dot < 0.45) continue;
+
+      // Check 3: Max angular reach <= 38 degrees
+      if (angDist(slot.ang, targetA) > 38) continue;
+
+      // Check 4: Zero crossing with accepted segments & zero hit on any OTHER icon bounding box
+      const cand = { x1: startX, y1: startY, x2: target.x, y2: target.y };
+      if (acceptedSegments.some((s) => segsIntersect(cand, s))) continue;
+
+      let hitsOtherIcon = false;
+      for (const other of activeOrdered) {
+        if (other.id === cat.id) continue;
+        const oSlot = catSlotMap[other.id];
+        if (!oSlot) continue;
+        if (segHitsBox(startX, startY, target.x, target.y, oSlot.x - 30, oSlot.y - 28, oSlot.x + 30, oSlot.y + 46)) {
+          hitsOtherIcon = true;
+          break;
+        }
+      }
+      if (hitsOtherIcon) continue;
+
+      acceptedSegments.push(cand);
+      connectorLines.push(
+        `<line data-cat="${cat.id}" data-target-angle="${targetA.toFixed(2)}" x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1" opacity="0.82" stroke-linecap="round" shape-rendering="geometricPrecision" />`
+      );
+    }
 
     return connectorLines.join('') + parts.join('') + iconNodes.join('');
   }
@@ -1409,14 +1475,14 @@ function runMonthlyBackup() {
       }).join('');
 
       return `
-        <div class="date-group ${isExpanded ? '' : 'collapsed'}" data-cat-group="${escapeHTML(g.key)}">
+        <div class="date-group cat-mode-group ${isExpanded ? '' : 'collapsed'}" data-cat-group="${escapeHTML(g.key)}">
           <button type="button" class="cat-group-header" data-toggle-cat="${escapeHTML(g.key)}">
             <div class="cat-group-left">
               <svg class="chevron cat-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="6 9 12 15 18 9" />
               </svg>
               <span class="cat-group-icon">
-                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="${cat.color}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+                <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="${cat.color}" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
                   ${cat.svg}
                 </svg>
               </span>
