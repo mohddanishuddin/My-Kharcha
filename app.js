@@ -1,16 +1,23 @@
 /* ==========================================================================
-   My Kharcha - Offline-First Personal Expense Tracker PWA
-   Pure vanilla JS + IndexedDB + SVG Donut Chart + Service Worker
+   My Kharcha v2 - Offline-First Personal Expense Tracker PWA
+   Pure vanilla JS + IndexedDB + Large SVG Donut + Monefy CSV Import +
+   30-Day Recycle Bin + Google Sheets Mirror Sync + Passcode Lockout
    ========================================================================== */
 
 (() => {
   'use strict';
 
-  // -------------------- Constants & Categories --------------------
+  // -------------------- Version & Storage Constants --------------------
+  const APP_VERSION = 'v2';
   const DB_NAME = 'my_kharcha_db';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORE_TX = 'transactions';
+  const STORE_CATS = 'categories';
   const STORE_SETTINGS = 'settings';
+  const RECYCLE_DAYS = 30;
+  const DEFAULT_PIN = '7860';
+  const MAX_PIN_ATTEMPTS = 5;
+  const PIN_LOCK_MS = 60 * 1000;
 
   const ACCOUNT_LABELS = {
     all: 'All accounts',
@@ -18,107 +25,86 @@
     upi_bank: 'UPI / Bank'
   };
 
-  // 16 Expense Categories around the Donut Chart (arranged clockwise from top-left)
-  const EXPENSE_CATEGORIES = [
-    {
-      id: 'food', name: 'Food', color: '#F59E0B',
-      svg: '<path d="M12 3a6 6 0 0 0-5 2.7A3 3 0 0 0 6 11h12a3 3 0 0 0-1-5.3A6 6 0 0 0 12 3z"/><path d="M7 11v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8"/>'
-    },
-    {
-      id: 'eating-out', name: 'Eating out', color: '#9BD6B0',
-      svg: '<path d="M6 3v7a2 2 0 0 0 2 2v9"/><path d="M4 3v5a2 2 0 0 0 4 0V3"/><path d="M16 3v18"/><path d="M16 3c2.5 1 3 4 3 7h-3"/>'
-    },
-    {
-      id: 'bills', name: 'Bills', color: '#EAB308',
-      svg: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>'
-    },
-    {
-      id: 'shopping', name: 'Shopping', color: '#D2BC95',
-      svg: '<path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'
-    },
-    {
-      id: 'personal-care', name: 'Personal Care', color: '#9B7EDE',
-      svg: '<circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><path d="M8.8 7.5L19 17"/><path d="M8.8 16.5L19 7"/>'
-    },
-    {
-      id: 'bike-transport', name: 'Bike/Transport', color: '#FF6B1A',
-      svg: '<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17L9 11h5l2 3h2.5"/><path d="M14 11l-1-4h3"/>'
-    },
-    {
-      id: 'others', name: 'Others', color: '#FB7185',
-      svg: '<circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/>'
-    },
-    {
-      id: 'kids', name: 'Kids', color: '#F48FB1',
-      svg: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="12.5" r=".7" fill="currentColor"/><circle cx="14.5" cy="12.5" r=".7" fill="currentColor"/><path d="M9.5 15.8a3.5 3.5 0 0 0 5 0"/><path d="M12 6c0-2 2-2.5 2.5-1"/>'
-    },
-    {
-      id: 'pets', name: 'Pets', color: '#64DF9D',
-      svg: '<circle cx="7.5" cy="9" r="1.7"/><circle cx="12" cy="7" r="1.7"/><circle cx="16.5" cy="9" r="1.7"/><path d="M7.5 15.5c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4c0 2-1.8 3.5-4.5 3.5s-4.5-1.5-4.5-3.5z"/>'
-    },
-    {
-      id: 'gifts', name: 'Gifts', color: '#C8B6BC',
-      svg: '<rect x="3" y="8" width="18" height="4" rx="1"/><rect x="5" y="12" width="14" height="9" rx="1"/><path d="M12 8v13"/><path d="M12 8C10 4 6 4.5 6 7c0 1 2 1 6 1z"/><path d="M12 8c2-4 6-3.5 6-1 0 1-2 1-6 1z"/>'
-    },
-    {
-      id: 'home-rent', name: 'Home/Rent', color: '#5D7CE8',
-      svg: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><rect x="10" y="14" width="4" height="6"/>'
-    },
-    {
-      id: 'groceries', name: 'Groceries', color: '#A5B4FC',
-      svg: '<path d="M4 10h16l-1.5 10h-13L4 10z"/><path d="M8 10l4-6 4 6"/><path d="M9 14v3M12 14v3M15 14v3"/>'
-    },
-    {
-      id: 'milk-dairy', name: 'Milk & dairy', color: '#F06CA5',
-      svg: '<path d="M8 4h8l-1 4 2 3v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9l2-3-1-4z"/><path d="M7 13h10"/>'
-    },
-    {
-      id: 'fruits', name: 'Fruits', color: '#B557D5',
-      svg: '<circle cx="9.5" cy="11" r="2.2"/><circle cx="14.5" cy="11" r="2.2"/><circle cx="12" cy="15.2" r="2.2"/><circle cx="12" cy="7.5" r="1.8"/><path d="M12 5.7c.5-2 2-2.7 3.5-2.7"/>'
-    },
-    {
-      id: 'vegetables', name: 'Vegetables', color: '#78C657',
-      svg: '<path d="M14 5c2.5 0 5 2.5 5 5 0 4-6 10-9 10s-4-2-4-4c0-3 5.5-11 8-11z"/><path d="M14 5c0-2 1-3 2.5-3"/><path d="M10 12l2 2M12.5 9.5l2 2"/>'
-    },
-    {
-      id: 'meat-fish', name: 'Meat & Fish', color: '#2ED3B7',
-      svg: '<path d="M3 12c2.5-4.5 7-6 11-5 2 .5 3.5 1.8 4.5 3l2.5-2v8l-2.5-2c-1 1.2-2.5 2.5-4.5 3-4 1-8.5-.5-11-5z"/><circle cx="8" cy="11" r=".8" fill="currentColor"/>'
-    }
+  // -------------------- Default Icon Palette --------------------
+  const GENERIC_ICONS = [
+    '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/>',
+    '<path d="M4 6h16v12H4z"/><path d="M4 10h16"/>',
+    '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>',
+    '<path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z"/><circle cx="12" cy="9" r="2.2"/>',
+    '<path d="M12 2v20M5 12h14"/><circle cx="12" cy="12" r="9"/>'
   ];
 
-  const INCOME_CATEGORIES = [
-    { id: 'salary', name: 'Salary', color: '#66CC8A', svg: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>' },
-    { id: 'freelance', name: 'Freelance', color: '#38BDF8', svg: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>' },
-    { id: 'business', name: 'Business', color: '#FBBF24', svg: '<path d="M3 20h18M5 20V8l7-4 7 4v12"/>' },
-    { id: 'bonus', name: 'Bonus', color: '#A78BFA', svg: '<polygon points="12 2 15 9 22 9.5 16.5 14 18.2 21 12 17.3 5.8 21 7.5 14 2 9.5 9 9 12 2"/>' },
-    { id: 'investments', name: 'Investments', color: '#34D399', svg: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>' },
-    { id: 'refund', name: 'Refund', color: '#60A5FA', svg: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>' },
-    { id: 'other-income', name: 'Other Income', color: '#86EFAC', svg: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>' }
+  const SMART_ICON_MAP = {
+    'maid': '<path d="M12 3l2 4h-4l2-4z"/><path d="M12 7v8"/><path d="M7 15h10l1.5 6h-13L7 15z"/>',
+    'commute': '<rect x="4" y="4" width="16" height="12" rx="2"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/><path d="M4 11h16"/>',
+    'maintenance and repair': '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"/>',
+    'cloths & personal products': '<path d="M6 4l4 2h4l4-2 2 5-3 2v9H7v-9L4 9l2-5z"/>',
+    'education': '<path d="M2 8l10-5 10 5-10 5-10-5z"/><path d="M6 10v6c0 2 3 3 6 3s6-1 6-3v-6"/>',
+    'utensils': '<path d="M4 10h16a8 8 0 0 1-16 0z"/><path d="M8 6v2M12 4v4M16 6v2"/>',
+    'renovation': '<path d="M3 14h18l-2-5H5l-2 5z"/><path d="M12 14v7M9 21h6"/>',
+    'essential product': '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/>',
+    'health': '<path d="M12 21s-7-4.5-9-9.5C1.5 7 4.5 3.5 8 4.2c1.8.4 3.2 1.8 4 3.3.8-1.5 2.2-2.9 4-3.3 3.5-.7 6.5 2.8 5 7.3C19 16.5 12 21 12 21z"/>',
+    'net income': '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>'
+  };
+
+  const EXTRA_COLORS = [
+    '#38BDF8', '#F472B6', '#FACC15', '#34D399', '#A78BFA',
+    '#FB923C', '#2DD4BF', '#818CF8', '#E879F9', '#4ADE80',
+    '#F87171', '#60A5FA', '#FBBF24', '#C084FC', '#22D3EE'
   ];
 
-  // Exact 4-per-side symmetric coordinates inside viewBox="0 0 400 456"
-  // Donut center: (200, 228), radius 82
-  const SLOT_COORDS = [
+  // 16 Default Expense Categories
+  const DEFAULT_EXPENSE_CATEGORIES = [
+    { id: 'food', name: 'Food', type: 'expense', color: '#F59E0B', svg: '<path d="M12 3a6 6 0 0 0-5 2.7A3 3 0 0 0 6 11h12a3 3 0 0 0-1-5.3A6 6 0 0 0 12 3z"/><path d="M7 11v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8"/>' },
+    { id: 'eating-out', name: 'Eating out', type: 'expense', color: '#9BD6B0', svg: '<path d="M6 3v7a2 2 0 0 0 2 2v9"/><path d="M4 3v5a2 2 0 0 0 4 0V3"/><path d="M16 3v18"/><path d="M16 3c2.5 1 3 4 3 7h-3"/>' },
+    { id: 'bills', name: 'Bills', type: 'expense', color: '#EAB308', svg: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>' },
+    { id: 'shopping', name: 'Shopping', type: 'expense', color: '#D2BC95', svg: '<path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>' },
+    { id: 'personal-care', name: 'Personal Care', type: 'expense', color: '#9B7EDE', svg: '<circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><path d="M8.8 7.5L19 17"/><path d="M8.8 16.5L19 7"/>' },
+    { id: 'bike-transport', name: 'Bike/Transport', type: 'expense', color: '#FF6B1A', svg: '<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17L9 11h5l2 3h2.5"/><path d="M14 11l-1-4h3"/>' },
+    { id: 'others', name: 'Others', type: 'expense', color: '#FB7185', svg: '<circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/>' },
+    { id: 'kids', name: 'Kids', type: 'expense', color: '#F48FB1', svg: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="12.5" r=".7" fill="currentColor"/><circle cx="14.5" cy="12.5" r=".7" fill="currentColor"/><path d="M9.5 15.8a3.5 3.5 0 0 0 5 0"/><path d="M12 6c0-2 2-2.5 2.5-1"/>' },
+    { id: 'pets', name: 'Pets', type: 'expense', color: '#64DF9D', svg: '<circle cx="7.5" cy="9" r="1.7"/><circle cx="12" cy="7" r="1.7"/><circle cx="16.5" cy="9" r="1.7"/><path d="M7.5 15.5c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4c0 2-1.8 3.5-4.5 3.5s-4.5-1.5-4.5-3.5z"/>' },
+    { id: 'gifts', name: 'Gifts', type: 'expense', color: '#C8B6BC', svg: '<rect x="3" y="8" width="18" height="4" rx="1"/><rect x="5" y="12" width="14" height="9" rx="1"/><path d="M12 8v13"/><path d="M12 8C10 4 6 4.5 6 7c0 1 2 1 6 1z"/><path d="M12 8c2-4 6-3.5 6-1 0 1-2 1-6 1z"/>' },
+    { id: 'home-rent', name: 'Home/Rent', type: 'expense', color: '#5D7CE8', svg: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><rect x="10" y="14" width="4" height="6"/>' },
+    { id: 'groceries', name: 'Groceries', type: 'expense', color: '#A5B4FC', svg: '<path d="M4 10h16l-1.5 10h-13L4 10z"/><path d="M8 10l4-6 4 6"/><path d="M9 14v3M12 14v3M15 14v3"/>' },
+    { id: 'milk-dairy', name: 'Milk & dairy', type: 'expense', color: '#F06CA5', svg: '<path d="M8 4h8l-1 4 2 3v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9l2-3-1-4z"/><path d="M7 13h10"/>' },
+    { id: 'fruits', name: 'Fruits', type: 'expense', color: '#B557D5', svg: '<circle cx="9.5" cy="11" r="2.2"/><circle cx="14.5" cy="11" r="2.2"/><circle cx="12" cy="15.2" r="2.2"/><circle cx="12" cy="7.5" r="1.8"/><path d="M12 5.7c.5-2 2-2.7 3.5-2.7"/>' },
+    { id: 'vegetables', name: 'Vegetables', type: 'expense', color: '#78C657', svg: '<path d="M14 5c2.5 0 5 2.5 5 5 0 4-6 10-9 10s-4-2-4-4c0-3 5.5-11 8-11z"/><path d="M14 5c0-2 1-3 2.5-3"/><path d="M10 12l2 2M12.5 9.5l2 2"/>' },
+    { id: 'meat-fish', name: 'Meat & Fish', type: 'expense', color: '#2ED3B7', svg: '<path d="M3 12c2.5-4.5 7-6 11-5 2 .5 3.5 1.8 4.5 3l2.5-2v8l-2.5-2c-1 1.2-2.5 2.5-4.5 3-4 1-8.5-.5-11-5z"/><circle cx="8" cy="11" r=".8" fill="currentColor"/>' }
+  ];
+
+  const DEFAULT_INCOME_CATEGORIES = [
+    { id: 'salary', name: 'Salary', type: 'income', color: '#69C988', svg: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>' },
+    { id: 'freelance', name: 'Freelance', type: 'income', color: '#38BDF8', svg: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>' },
+    { id: 'business', name: 'Business', type: 'income', color: '#FBBF24', svg: '<path d="M3 20h18M5 20V8l7-4 7 4v12"/>' },
+    { id: 'bonus', name: 'Bonus', type: 'income', color: '#A78BFA', svg: '<polygon points="12 2 15 9 22 9.5 16.5 14 18.2 21 12 17.3 5.8 21 7.5 14 2 9.5 9 9 12 2"/>' },
+    { id: 'investments', name: 'Investments', type: 'income', color: '#34D399', svg: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>' },
+    { id: 'refund', name: 'Refund', type: 'income', color: '#60A5FA', svg: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>' },
+    { id: 'other-income', name: 'Other Income', type: 'income', color: '#86EFAC', svg: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>' }
+  ];
+
+  // Strict 4x4 perimeter around centered donut (200, 240), rOuter 112, rInner 79
+  const PERIMETER_SLOTS = [
     // Top row (4)
-    { x: 48,  y: 40 },
-    { x: 149, y: 40 },
-    { x: 251, y: 40 },
-    { x: 352, y: 40 },
+    { x: 42,  y: 44 },
+    { x: 146, y: 44 },
+    { x: 254, y: 44 },
+    { x: 358, y: 44 },
     // Right column (4)
-    { x: 358, y: 122 },
-    { x: 358, y: 194 },
-    { x: 358, y: 266 },
-    { x: 358, y: 338 },
+    { x: 360, y: 132 },
+    { x: 360, y: 204 },
+    { x: 360, y: 276 },
+    { x: 360, y: 348 },
     // Bottom row (4, right -> left)
-    { x: 352, y: 416 },
-    { x: 251, y: 416 },
-    { x: 149, y: 416 },
-    { x: 48,  y: 416 },
+    { x: 358, y: 434 },
+    { x: 254, y: 434 },
+    { x: 146, y: 434 },
+    { x: 42,  y: 434 },
     // Left column (4, bottom -> top)
-    { x: 42,  y: 338 },
-    { x: 42,  y: 266 },
-    { x: 42,  y: 194 },
-    { x: 42,  y: 122 }
+    { x: 40,  y: 348 },
+    { x: 40,  y: 276 },
+    { x: 40,  y: 204 },
+    { x: 40,  y: 132 }
   ];
 
   const MONTH_NAMES = [
@@ -127,35 +113,274 @@
   ];
   const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+  // Complete Copyable Google Apps Script v2 (Mirror Sheet + Rolling Snapshots + Guards)
+  const APPS_SCRIPT_TEMPLATE = `// ===== MY KHARCHA v2 - GOOGLE APPS SCRIPT BACKUP & MIRROR =====
+// 1. Create a 2nd Google Sheet for your Mirror Backup (Backup of Backup).
+// 2. Paste its Sheet ID into MIRROR_SHEET_ID below.
+// 3. Set your own SYNC_SECRET password below (must match app Settings).
+// 4. Deploy -> New deployment -> Web app -> Execute as: Me -> Access: Anyone.
+
+const SYNC_SECRET = 'CHANGE_ME_MY_KHARCHA_SECRET';
+const MIRROR_SHEET_ID = ''; // Paste 2nd Google Sheet ID here (optional)
+
+const TAB_TX = 'MyKharchaBackup';
+const TAB_CATS = 'Categories';
+const TAB_META = '_SyncMeta';
+const TAB_PREV = 'PreviousBackup';
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function getISTString() {
+  return Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm:ss') + ' IST';
+}
+
+function getTodayKey() {
+  return Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+}
+
+function ensureTab(ss, name) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  return sh;
+}
+
+function readMeta(ss) {
+  const sh = ensureTab(ss, TAB_META);
+  const vals = sh.getDataRange().getValues();
+  const meta = { CloudVersion: 0, LastSyncedIST: '', ActiveCount: 0, LastDeviceId: '', MirrorStatus: 'Not configured' };
+  vals.forEach(r => { if (r[0]) meta[String(r[0])] = r[1]; });
+  meta.CloudVersion = Number(meta.CloudVersion) || 0;
+  meta.ActiveCount = Number(meta.ActiveCount) || 0;
+  return meta;
+}
+
+function writeMeta(ss, obj) {
+  const sh = ensureTab(ss, TAB_META);
+  sh.clear();
+  const rows = Object.keys(obj).map(k => [k, obj[k]]);
+  sh.getRange(1, 1, rows.length, 2).setValues(rows);
+}
+
+function readAllTx(ss) {
+  const sh = ensureTab(ss, TAB_TX);
+  const vals = sh.getDataRange().getValues();
+  if (vals.length <= 1) return [];
+  const head = vals[0];
+  return vals.slice(1).filter(r => r[0]).map(r => {
+    const o = {};
+    head.forEach((h, i) => { o[h] = r[i]; });
+    return {
+      id: String(o.id),
+      type: String(o.type),
+      category: String(o.category),
+      amount: Number(o.amount) || 0,
+      account: String(o.account || ''),
+      fromAccount: String(o.fromAccount || ''),
+      toAccount: String(o.toAccount || ''),
+      date: String(o.date || ''),
+      note: String(o.note || ''),
+      createdAt: Number(o.createdAt) || 0,
+      deletedAt: o.deletedAt ? Number(o.deletedAt) : null
+    };
+  });
+}
+
+function writeTxTab(sh, txList) {
+  sh.clear();
+  const head = ['id','type','category','amount','account','fromAccount','toAccount','date','note','createdAt','deletedAt'];
+  const rows = [head].concat(txList.map(t => head.map(k => t[k] == null ? '' : t[k])));
+  sh.getRange(1, 1, rows.length, head.length).setValues(rows);
+}
+
+function writeCatsTab(sh, cats) {
+  sh.clear();
+  const head = ['id','name','type','color','svg'];
+  const rows = [head].concat((cats || []).map(c => head.map(k => c[k] == null ? '' : c[k])));
+  sh.getRange(1, 1, rows.length, head.length).setValues(rows);
+}
+
+function readAllCats(ss) {
+  const sh = ensureTab(ss, TAB_CATS);
+  const vals = sh.getDataRange().getValues();
+  if (vals.length <= 1) return [];
+  const head = vals[0];
+  return vals.slice(1).filter(r => r[0]).map(r => {
+    const o = {};
+    head.forEach((h, i) => { o[h] = r[i]; });
+    return o;
+  });
+}
+
+function pruneDailySnapshots(ss) {
+  const snaps = ss.getSheets().filter(s => s.getName().indexOf('SnapTx_') === 0)
+    .sort((a, b) => a.getName().localeCompare(b.getName()));
+  while (snaps.length > 7) {
+    ss.deleteSheet(snaps.shift());
+  }
+}
+
+function mirrorBackup(txList, cats, meta) {
+  if (!MIRROR_SHEET_ID) return 'Not configured';
+  try {
+    const ms = SpreadsheetApp.openById(MIRROR_SHEET_ID);
+    writeTxTab(ensureTab(ms, TAB_TX), txList);
+    writeCatsTab(ensureTab(ms, TAB_CATS), cats);
+    writeMeta(ms, meta);
+    return 'OK (' + getISTString() + ')';
+  } catch (err) {
+    return 'ERROR: ' + err.message;
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const payload = JSON.parse(e.postData.contents || '{}');
+    if (SYNC_SECRET && SYNC_SECRET !== 'CHANGE_ME_MY_KHARCHA_SECRET' && payload.secret !== SYNC_SECRET) {
+      return jsonOut({ status: 'UNAUTHORIZED', message: 'Invalid SYNC_SECRET' });
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const meta = readMeta(ss);
+    const action = payload.action || 'sync';
+
+    if (action === 'health' || action === 'restore') {
+      const txList = readAllTx(ss);
+      const cats = readAllCats(ss);
+      return jsonOut({
+        status: 'OK',
+        meta: meta,
+        transactions: action === 'restore' ? txList : undefined,
+        categories: action === 'restore' ? cats : undefined,
+        activeCount: txList.filter(t => !t.deletedAt).length,
+        totalIncome: txList.filter(t => !t.deletedAt && t.type === 'income').reduce((s, t) => s + t.amount, 0),
+        totalExpense: txList.filter(t => !t.deletedAt && t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+      });
+    }
+
+    // ---- SYNC ACTION ----
+    const incoming = Array.isArray(payload.transactions) ? payload.transactions : [];
+    const incomingCats = Array.isArray(payload.categories) ? payload.categories : [];
+    const activeIncoming = incoming.filter(t => !t.deletedAt).length;
+    const baseVersion = Number(payload.baseVersion) || 0;
+    const deviceId = String(payload.deviceId || 'unknown');
+    const force = !!payload.forceOverwrite;
+
+    // Anti-overwrite guard: different device with older version
+    if (!force && meta.CloudVersion > baseVersion && meta.LastDeviceId && meta.LastDeviceId !== deviceId) {
+      return jsonOut({ status: 'CLOUD_NEWER', meta: meta, message: 'Another device synced a newer version.' });
+    }
+
+    // Anti-overwrite guard: sudden >50% drop in active records
+    if (!force && meta.ActiveCount >= 10 && activeIncoming < meta.ActiveCount * 0.5) {
+      return jsonOut({ status: 'OVERWRITE_BLOCKED', meta: meta, message: 'Blocked >50% entry drop.' });
+    }
+
+    // Snapshot previous backup (undo)
+    const txSheet = ensureTab(ss, TAB_TX);
+    const prevSheet = ensureTab(ss, TAB_PREV);
+    const currentVals = txSheet.getDataRange().getValues();
+    if (currentVals.length > 1) {
+      prevSheet.clear();
+      prevSheet.getRange(1, 1, currentVals.length, currentVals[0].length).setValues(currentVals);
+    }
+
+    // Save main + categories + 7-day rolling snapshot
+    writeTxTab(txSheet, incoming);
+    writeCatsTab(ensureTab(ss, TAB_CATS), incomingCats);
+    writeTxTab(ensureTab(ss, 'SnapTx_' + getTodayKey()), incoming);
+    pruneDailySnapshots(ss);
+
+    const nextVer = meta.CloudVersion + 1;
+    const nextMeta = {
+      CloudVersion: nextVer,
+      LastSyncedIST: getISTString(),
+      ActiveCount: activeIncoming,
+      LastDeviceId: deviceId,
+      MirrorStatus: 'Pending'
+    };
+    nextMeta.MirrorStatus = mirrorBackup(incoming, incomingCats, nextMeta);
+    writeMeta(ss, nextMeta);
+
+    return jsonOut({ status: 'OK', meta: nextMeta });
+  } catch (err) {
+    return jsonOut({ status: 'ERROR', message: err.message });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function runWeeklyBackup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const txList = readAllTx(ss);
+  writeTxTab(ensureTab(ss, 'Weekly_' + getTodayKey()), txList);
+}
+
+function runMonthlyBackup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const txList = readAllTx(ss);
+  const ym = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM');
+  writeTxTab(ensureTab(ss, 'Monthly_' + ym), txList);
+}`;
+
+  // -------------------- Device ID --------------------
+  function getDeviceId() {
+    let id = localStorage.getItem('mkh_device_id');
+    if (!id) {
+      id = 'dev_' + Math.random().toString(36).slice(2, 9) + '_' + Date.now().toString(36).slice(-4);
+      localStorage.setItem('mkh_device_id', id);
+    }
+    return id;
+  }
+
   // -------------------- Default State --------------------
   const state = {
     db: null,
-    transactions: [],
+    transactions: [], // includes soft-deleted (deletedAt != null)
+    categories: [],   // merged default + auto-created custom categories
     settings: {
       carryOver: true,
       budgetMode: false,
       budgetAmount: 25000,
+      futureRecords: false, // default OFF matching Monefy Pro
       darkTheme: true,
-      passcode: '',
+      passcode: DEFAULT_PIN,
       sheetsUrl: '',
+      syncSecret: '',
       autoSync: false,
-      lastSync: ''
+      cloudVersion: 0,
+      lastSync: '',
+      mirrorStatus: 'Unknown'
     },
-    account: 'all',        // 'all' | 'cash' | 'upi_bank'
-    periodType: 'month',   // 'day' | 'week' | 'month' | 'year' | 'all' | 'interval' | 'date'
+    deviceId: getDeviceId(),
+    account: 'all',
+    periodType: 'month',
     anchorDate: new Date(),
     customStart: '',
     customEnd: '',
-    view: 'chart',         // 'chart' | 'list'
+    view: 'chart',
     sortDesc: true,
     searchQuery: '',
     categoryFilter: null,
     collapsedDates: new Set(),
     editingTxId: null,
+    // Sync queue (single-flight)
+    syncInFlight: false,
+    syncQueued: false,
+    // CSV preview staging
+    pendingCsvImport: null,
+    // Passcode modal
     passcodeCallback: null,
-    passcodeMode: 'verify', // 'verify' | 'set_new' | 'confirm_new'
+    passcodeMode: 'verify',
     passcodeTemp: '',
-    passcodeInput: ''
+    passcodeInput: '',
+    lockTimer: null,
+    // In-app confirm modal
+    confirmCallback: null
   };
 
   // -------------------- Helpers --------------------
@@ -175,21 +400,93 @@
     return `${y}-${m}-${day}`;
   }
 
+  function getTodayISO() {
+    return formatDateISO(new Date());
+  }
+
   function parseISODate(str) {
     const [y, m, d] = str.split('-').map(Number);
     return new Date(y, m - 1, d);
   }
 
   function formatReadableDate(isoStr, includeYear = false) {
+    if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return isoStr || '';
     const d = parseISODate(isoStr);
     const base = `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
     return includeYear ? `${d.getDate()} ${MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}` : base;
   }
 
-  function getCategory(type, id) {
-    if (type === 'income') {
-      return INCOME_CATEGORIES.find((c) => c.id === id) || INCOME_CATEGORIES[INCOME_CATEGORIES.length - 1];
+  function slugifyCategory(name) {
+    return String(name || 'others')
+      .trim()
+      .toLowerCase()
+      .replace(/&/g, 'and')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'others';
+  }
+
+  function escapeHTML(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function generateId() {
+    return 'tx_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  // -------------------- Toast (with optional UNDO button) --------------------
+  let toastTimer = null;
+  function showToast(msg, actionLabel = null, actionCallback = null) {
+    const el = $('toast');
+    const txt = $('toast-text');
+    const act = $('toast-action');
+    txt.textContent = msg;
+
+    if (actionLabel && actionCallback) {
+      act.textContent = actionLabel;
+      act.classList.remove('hidden');
+      act.onclick = () => {
+        el.classList.add('hidden');
+        actionCallback();
+      };
+    } else {
+      act.classList.add('hidden');
+      act.onclick = null;
     }
+
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), actionLabel ? 5000 : 2600);
+  }
+
+  // -------------------- In-App Confirm Modal (ZERO native confirm/alert) --------------------
+  function showConfirmModal(title, message, okLabel, onOk) {
+    $('confirm-modal-title').textContent = title;
+    $('confirm-modal-message').textContent = message;
+    $('btn-confirm-ok').textContent = okLabel || 'Confirm';
+    state.confirmCallback = onOk;
+    $('confirm-modal-backdrop').classList.remove('hidden');
+  }
+
+  function closeConfirmModal() {
+    $('confirm-modal-backdrop').classList.add('hidden');
+    state.confirmCallback = null;
+  }
+
+  // -------------------- Category Lookups --------------------
+  function getExpenseCategories() {
+    return state.categories.filter((c) => c.type === 'expense');
+  }
+
+  function getIncomeCategories() {
+    return state.categories.filter((c) => c.type === 'income');
+  }
+
+  function getCategory(type, id) {
     if (type === 'transfer') {
       return {
         id: 'transfer',
@@ -198,23 +495,29 @@
         svg: '<polyline points="17 2 21 6 17 10"/><line x1="3" y1="6" x2="21" y2="6"/><polyline points="7 22 3 18 7 14"/><line x1="21" y1="18" x2="3" y2="18"/>'
       };
     }
-    return EXPENSE_CATEGORIES.find((c) => c.id === id) || EXPENSE_CATEGORIES[EXPENSE_CATEGORIES.length - 1];
+    const found = state.categories.find((c) => c.id === id);
+    if (found) return found;
+    if (type === 'income') return DEFAULT_INCOME_CATEGORIES[DEFAULT_INCOME_CATEGORIES.length - 1];
+    return DEFAULT_EXPENSE_CATEGORIES.find((c) => c.id === 'others') || DEFAULT_EXPENSE_CATEGORIES[0];
   }
 
-  function generateId() {
-    return 'tx_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  function findOrCreateCategoryObject(rawName, type, existingList) {
+    const cleanName = String(rawName || 'Others').trim();
+    const lower = cleanName.toLowerCase();
+    const byName = existingList.find((c) => c.type === type && c.name.trim().toLowerCase() === lower);
+    if (byName) return { cat: byName, created: false };
+
+    const slug = slugifyCategory(cleanName);
+    const byId = existingList.find((c) => c.type === type && c.id === slug);
+    if (byId) return { cat: byId, created: false };
+
+    const color = EXTRA_COLORS[existingList.length % EXTRA_COLORS.length];
+    const svg = SMART_ICON_MAP[lower] || GENERIC_ICONS[existingList.length % GENERIC_ICONS.length];
+    const newCat = { id: slug + (existingList.some((c) => c.id === slug) ? '-' + type : ''), name: cleanName, type, color, svg };
+    return { cat: newCat, created: true };
   }
 
-  let toastTimer = null;
-  function showToast(msg) {
-    const el = $('toast');
-    el.textContent = msg;
-    el.classList.remove('hidden');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
-  }
-
-  // -------------------- IndexedDB --------------------
+  // -------------------- IndexedDB v2 --------------------
   function openDB() {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -224,6 +527,9 @@
           const store = db.createObjectStore(STORE_TX, { keyPath: 'id' });
           store.createIndex('date', 'date', { unique: false });
           store.createIndex('type', 'type', { unique: false });
+        }
+        if (!db.objectStoreNames.contains(STORE_CATS)) {
+          db.createObjectStore(STORE_CATS, { keyPath: 'id' });
         }
         if (!db.objectStoreNames.contains(STORE_SETTINGS)) {
           db.createObjectStore(STORE_SETTINGS, { keyPath: 'key' });
@@ -275,6 +581,17 @@
     await dbPut(STORE_SETTINGS, { key, value });
   }
 
+  async function purgeExpiredRecycleBin() {
+    const cutoff = Date.now() - RECYCLE_DAYS * 24 * 60 * 60 * 1000;
+    const toRemove = state.transactions.filter((t) => t.deletedAt && t.deletedAt < cutoff);
+    for (const item of toRemove) {
+      await dbDelete(STORE_TX, item.id);
+    }
+    if (toRemove.length > 0) {
+      state.transactions = state.transactions.filter((t) => !(t.deletedAt && t.deletedAt < cutoff));
+    }
+  }
+
   async function loadAllData() {
     const rawSettings = await dbGetAll(STORE_SETTINGS);
     const map = {};
@@ -282,12 +599,25 @@
 
     state.settings = {
       ...state.settings,
-      ...map
+      ...map,
+      passcode: (map.passcode && String(map.passcode).length === 4) ? String(map.passcode) : DEFAULT_PIN
     };
 
-    state.transactions = await dbGetAll(STORE_TX);
+    // Load categories (merge defaults cleanly)
+    let savedCats = await dbGetAll(STORE_CATS);
+    if (savedCats.length === 0) {
+      savedCats = [...DEFAULT_EXPENSE_CATEGORIES, ...DEFAULT_INCOME_CATEGORIES];
+      for (const c of savedCats) {
+        await dbPut(STORE_CATS, c);
+      }
+    }
+    state.categories = savedCats;
 
-    // Seed sample realistic data once on first launch
+    // Load transactions
+    state.transactions = await dbGetAll(STORE_TX);
+    await purgeExpiredRecycleBin();
+
+    // Seed starter sample only on brand-new install
     if (!map.seeded && state.transactions.length === 0) {
       const now = new Date();
       const y = now.getFullYear();
@@ -297,26 +627,24 @@
       const pm = String(prevDate.getMonth() + 1).padStart(2, '0');
 
       const sample = [
-        // Carry-over from previous month
-        { id: generateId(), type: 'income', category: 'salary', amount: 18500, account: 'upi_bank', date: `${py}-${pm}-01`, note: 'Previous month balance', createdAt: Date.now() - 20000 },
-        { id: generateId(), type: 'expense', category: 'home-rent', amount: 14600, account: 'upi_bank', date: `${py}-${pm}-05`, note: 'Monthly rent & utilities', createdAt: Date.now() - 19000 },
-        // Current month entries (inspired by Monefy screenshots)
-        { id: generateId(), type: 'income', category: 'salary', amount: 26500, account: 'upi_bank', date: `${y}-${m}-01`, note: 'Monthly salary', createdAt: Date.now() - 15000 },
-        { id: generateId(), type: 'expense', category: 'milk-dairy', amount: 1924, account: 'upi_bank', date: `${y}-${m}-27`, note: 'Milk monthly', createdAt: Date.now() - 1000 },
-        { id: generateId(), type: 'expense', category: 'eating-out', amount: 430, account: 'upi_bank', date: `${y}-${m}-25`, note: 'Sagar Gaire', createdAt: Date.now() - 2000 },
-        { id: generateId(), type: 'expense', category: 'fruits', amount: 100, account: 'cash', date: `${y}-${m}-25`, note: 'Amla & bananas', createdAt: Date.now() - 3000 },
-        { id: generateId(), type: 'expense', category: 'eating-out', amount: 160, account: 'cash', date: `${y}-${m}-24`, note: 'Chole bhature', createdAt: Date.now() - 4000 },
-        { id: generateId(), type: 'expense', category: 'vegetables', amount: 70, account: 'cash', date: `${y}-${m}-24`, note: 'Fresh vegetables', createdAt: Date.now() - 5000 },
-        { id: generateId(), type: 'expense', category: 'meat-fish', amount: 225, account: 'cash', date: `${y}-${m}-23`, note: 'Chicken', createdAt: Date.now() - 6000 },
-        { id: generateId(), type: 'expense', category: 'food', amount: 1450, account: 'upi_bank', date: `${y}-${m}-20`, note: 'Ration & pantry', createdAt: Date.now() - 7000 },
-        { id: generateId(), type: 'expense', category: 'shopping', amount: 2350, account: 'upi_bank', date: `${y}-${m}-18`, note: 'Clothes & essentials', createdAt: Date.now() - 8000 },
-        { id: generateId(), type: 'expense', category: 'bills', amount: 1380, account: 'upi_bank', date: `${y}-${m}-15`, note: 'Electricity & Wi-Fi', createdAt: Date.now() - 9000 },
-        { id: generateId(), type: 'expense', category: 'kids', amount: 2050, account: 'upi_bank', date: `${y}-${m}-12`, note: 'School & books', createdAt: Date.now() - 10000 },
-        { id: generateId(), type: 'expense', category: 'groceries', amount: 1520, account: 'upi_bank', date: `${y}-${m}-10`, note: 'Supermarket groceries', createdAt: Date.now() - 11000 },
-        { id: generateId(), type: 'expense', category: 'gifts', amount: 1500, account: 'upi_bank', date: `${y}-${m}-08`, note: 'Birthday gift', createdAt: Date.now() - 12000 },
-        { id: generateId(), type: 'expense', category: 'bike-transport', amount: 650, account: 'cash', date: `${y}-${m}-06`, note: 'Petrol refill', createdAt: Date.now() - 13000 },
-        { id: generateId(), type: 'expense', category: 'pets', amount: 300, account: 'cash', date: `${y}-${m}-04`, note: 'Pet treats', createdAt: Date.now() - 14000 },
-        { id: generateId(), type: 'expense', category: 'others', amount: 2800, account: 'upi_bank', date: `${y}-${m}-03`, note: 'Misc household', createdAt: Date.now() - 14500 }
+        { id: generateId(), type: 'income', category: 'salary', amount: 18500, account: 'upi_bank', date: `${py}-${pm}-01`, note: 'Previous month balance', createdAt: Date.now() - 20000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'home-rent', amount: 14600, account: 'upi_bank', date: `${py}-${pm}-05`, note: 'Monthly rent & utilities', createdAt: Date.now() - 19000, deletedAt: null },
+        { id: generateId(), type: 'income', category: 'salary', amount: 26500, account: 'upi_bank', date: `${y}-${m}-01`, note: 'Monthly salary', createdAt: Date.now() - 15000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'milk-dairy', amount: 1924, account: 'upi_bank', date: `${y}-${m}-27`, note: 'Milk monthly', createdAt: Date.now() - 1000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'eating-out', amount: 430, account: 'upi_bank', date: `${y}-${m}-25`, note: 'Sagar Gaire', createdAt: Date.now() - 2000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'fruits', amount: 100, account: 'cash', date: `${y}-${m}-25`, note: 'Amla & bananas', createdAt: Date.now() - 3000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'eating-out', amount: 160, account: 'cash', date: `${y}-${m}-24`, note: 'Chole bhature', createdAt: Date.now() - 4000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'vegetables', amount: 70, account: 'cash', date: `${y}-${m}-24`, note: 'Fresh vegetables', createdAt: Date.now() - 5000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'meat-fish', amount: 225, account: 'cash', date: `${y}-${m}-23`, note: 'Chicken', createdAt: Date.now() - 6000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'food', amount: 1450, account: 'upi_bank', date: `${y}-${m}-20`, note: 'Ration & pantry', createdAt: Date.now() - 7000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'shopping', amount: 2350, account: 'upi_bank', date: `${y}-${m}-18`, note: 'Clothes & essentials', createdAt: Date.now() - 8000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'bills', amount: 1380, account: 'upi_bank', date: `${y}-${m}-15`, note: 'Electricity & Wi-Fi', createdAt: Date.now() - 9000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'kids', amount: 2050, account: 'upi_bank', date: `${y}-${m}-12`, note: 'School & books', createdAt: Date.now() - 10000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'groceries', amount: 1520, account: 'upi_bank', date: `${y}-${m}-10`, note: 'Supermarket groceries', createdAt: Date.now() - 11000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'gifts', amount: 1500, account: 'upi_bank', date: `${y}-${m}-08`, note: 'Birthday gift', createdAt: Date.now() - 12000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'bike-transport', amount: 650, account: 'cash', date: `${y}-${m}-06`, note: 'Petrol refill', createdAt: Date.now() - 13000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'pets', amount: 300, account: 'cash', date: `${y}-${m}-04`, note: 'Pet treats', createdAt: Date.now() - 14000, deletedAt: null },
+        { id: generateId(), type: 'expense', category: 'others', amount: 2800, account: 'upi_bank', date: `${y}-${m}-03`, note: 'Misc household', createdAt: Date.now() - 14500, deletedAt: null }
       ];
 
       for (const item of sample) {
@@ -325,6 +653,16 @@
       await dbPut(STORE_SETTINGS, { key: 'seeded', value: true });
       state.transactions = sample;
     }
+  }
+
+  function getActiveTransactions() {
+    return state.transactions.filter((t) => !t.deletedAt);
+  }
+
+  function getDeletedTransactions() {
+    return state.transactions
+      .filter((t) => !!t.deletedAt)
+      .sort((a, b) => b.deletedAt - a.deletedAt);
   }
 
   // -------------------- Period & Filtering --------------------
@@ -340,7 +678,7 @@
         end = start;
         break;
       case 'week': {
-        const day = a.getDay(); // Sunday start
+        const day = a.getDay();
         const s = new Date(a);
         s.setDate(a.getDate() - day);
         const e = new Date(s);
@@ -356,11 +694,10 @@
         end = formatDateISO(e);
         break;
       }
-      case 'year': {
+      case 'year':
         start = `${a.getFullYear()}-01-01`;
         end = `${a.getFullYear()}-12-31`;
         break;
-      }
       case 'interval':
         start = state.customStart || formatDateISO(a);
         end = state.customEnd || start;
@@ -404,6 +741,8 @@
 
   function getFilteredData() {
     const { start, end } = getPeriodRange();
+    const todayISO = getTodayISO();
+    const allowFuture = !!state.settings.futureRecords;
     const acc = state.account;
     const q = state.searchQuery.trim().toLowerCase();
 
@@ -413,25 +752,24 @@
     const categoryTotals = {};
     const listItems = [];
 
-    for (const tx of state.transactions) {
+    for (const tx of getActiveTransactions()) {
+      // Respect "Future recurring records" toggle (default OFF)
+      if (!allowFuture && tx.date > todayISO) continue;
+
       const inAccount = acc === 'all' ||
         tx.account === acc ||
         (tx.type === 'transfer' && (tx.fromAccount === acc || tx.toAccount === acc));
-
       if (!inAccount) continue;
 
       const amt = Number(tx.amount) || 0;
 
-      // Calculate carry-over from before start date
       if (start && tx.date < start) {
         const impact = computeAccountImpact(tx, acc);
         if (impact !== null) carryOver += impact;
         continue;
       }
-
       if (end && tx.date > end) continue;
 
-      // Totals for the period
       if (tx.type === 'income') {
         periodIncome += amt;
       } else if (tx.type === 'expense') {
@@ -439,7 +777,6 @@
         categoryTotals[tx.category] = (categoryTotals[tx.category] || 0) + amt;
       }
 
-      // Apply search & category filter to list view items
       if (state.categoryFilter && tx.category !== state.categoryFilter) continue;
 
       if (q) {
@@ -478,7 +815,6 @@
     const labels = $('period-labels');
     const prevBtn = $('btn-prev-period');
     const nextBtn = $('btn-next-period');
-
     const canShift = ['day', 'week', 'month', 'year', 'date'].includes(state.periodType);
     prevBtn.style.visibility = canShift ? 'visible' : 'hidden';
     nextBtn.style.visibility = canShift ? 'visible' : 'hidden';
@@ -495,8 +831,9 @@
     } else if (state.periodType === 'year') {
       labels.innerHTML = `<span class="period-label-current">${state.anchorDate.getFullYear()}</span>`;
     } else if (state.periodType === 'all') {
-      if (state.transactions.length > 0) {
-        const sorted = [...state.transactions].map((t) => t.date).sort();
+      const active = getActiveTransactions();
+      if (active.length > 0) {
+        const sorted = active.map((t) => t.date).sort();
         labels.innerHTML = `<span class="period-label-current">${formatReadableDate(sorted[0], true)} - ${formatReadableDate(sorted[sorted.length - 1], true)}</span>`;
       } else {
         labels.innerHTML = `<span class="period-label-current">All time</span>`;
@@ -533,16 +870,12 @@
   }
 
   function describeArcPath(cx, cy, rOuter, rInner, startAngle, endAngle) {
-    // Handle full 360 circle safely
-    if (endAngle - startAngle >= 359.99) {
-      endAngle = startAngle + 359.95;
-    }
+    if (endAngle - startAngle >= 359.99) endAngle = startAngle + 359.95;
     const startOuter = polarToCartesian(cx, cy, rOuter, endAngle);
     const endOuter = polarToCartesian(cx, cy, rOuter, startAngle);
     const startInner = polarToCartesian(cx, cy, rInner, endAngle);
     const endInner = polarToCartesian(cx, cy, rInner, startAngle);
     const largeArc = endAngle - startAngle <= 180 ? '0' : '1';
-
     return [
       'M', startOuter.x, startOuter.y,
       'A', rOuter, rOuter, 0, largeArc, 0, endOuter.x, endOuter.y,
@@ -552,122 +885,145 @@
     ].join(' ');
   }
 
+  // Pick up to 16 categories to display around the donut ring (prioritize those with spend!)
+  function pickDisplayCategories(categoryTotals) {
+    const allExp = getExpenseCategories();
+    const withSpend = allExp
+      .filter((c) => (categoryTotals[c.id] || 0) > 0)
+      .sort((a, b) => (categoryTotals[b.id] || 0) - (categoryTotals[a.id] || 0));
+    const withoutSpend = allExp.filter((c) => !(categoryTotals[c.id] || 0));
+
+    let chosen = [...withSpend, ...withoutSpend].slice(0, 16);
+    const chosenIds = new Set(chosen.map((c) => c.id));
+
+    // Roll any overflow categories into an 'others' slot display sum
+    const adjustedTotals = {};
+    chosen.forEach((c) => { adjustedTotals[c.id] = categoryTotals[c.id] || 0; });
+    let overflow = 0;
+    Object.keys(categoryTotals).forEach((id) => {
+      if (!chosenIds.has(id)) overflow += categoryTotals[id];
+    });
+    if (overflow > 0) {
+      const othersCat = chosen.find((c) => c.id === 'others') || chosen[chosen.length - 1];
+      if (othersCat) adjustedTotals[othersCat.id] = (adjustedTotals[othersCat.id] || 0) + overflow;
+    }
+
+    return { chosen, adjustedTotals };
+  }
+
   function renderDonutChart(data) {
     const svg = $('donut-svg');
-    svg.setAttribute('viewBox', '0 0 400 456');
+    svg.setAttribute('viewBox', '0 0 400 480');
 
     const cx = 200;
-    const cy = 228;
-    const rOuter = 82;
-    const rInner = 58;
+    const cy = 240;
+    const rOuter = 112;
+    const rInner = 79;
     const totalExp = data.periodExpense;
-    const parts = [];
 
-    // Calculate slice angles for active categories
+    const { chosen, adjustedTotals } = pickDisplayCategories(data.categoryTotals);
+
+    // Order the 16 categories clockwise by their slot angle for minimal connector crossing!
+    const slotWithAngle = PERIMETER_SLOTS.map((s, idx) => {
+      let ang = (Math.atan2(s.y - cy, s.x - cx) * 180 / Math.PI) + 90;
+      if (ang < 0) ang += 360;
+      return { ...s, idx, ang };
+    }).sort((a, b) => a.ang - b.ang);
+
+    const parts = [];
     const sliceMidAngles = {};
     let currentAngle = 0;
 
+    // Assign active categories to clockwise slots in exact matching angular order
+    const catSlotMap = {};
+    chosen.forEach((cat, i) => {
+      catSlotMap[cat.id] = slotWithAngle[i];
+    });
+
+    const activeOrdered = chosen.filter((c) => (adjustedTotals[c.id] || 0) > 0);
     if (totalExp > 0) {
-      const orderedCats = EXPENSE_CATEGORIES.filter((c) => (data.categoryTotals[c.id] || 0) > 0);
-      for (const cat of orderedCats) {
-        const val = data.categoryTotals[cat.id];
+      for (const cat of activeOrdered) {
+        const val = adjustedTotals[cat.id];
         const sweep = (val / totalExp) * 360;
         const startA = currentAngle;
         const endA = currentAngle + sweep;
-        const midA = startA + sweep / 2;
-        sliceMidAngles[cat.id] = midA;
-
-        const d = describeArcPath(cx, cy, rOuter, rInner, startA, endA);
+        sliceMidAngles[cat.id] = startA + sweep / 2;
         parts.push(
-          `<path class="donut-slice" d="${d}" fill="${cat.color}" data-cat="${cat.id}" aria-label="${cat.name}: ${formatINR(val)}"></path>`
+          `<path class="donut-slice" d="${describeArcPath(cx, cy, rOuter, rInner, startA, endA)}" fill="${cat.color}" data-cat="${cat.id}" aria-label="${escapeHTML(cat.name)}: ${formatINR(val)}"></path>`
         );
         currentAngle = endA;
       }
     } else {
-      // Subtle empty placeholder ring
       parts.push(
-        `<circle cx="${cx}" cy="${cy}" r="${(rOuter + rInner) / 2}" fill="none" stroke="rgba(160,160,160,0.22)" stroke-width="${rOuter - rInner}" />`
+        `<circle cx="${cx}" cy="${cy}" r="${(rOuter + rInner) / 2}" fill="none" stroke="rgba(170,170,170,0.22)" stroke-width="${rOuter - rInner}" />`
       );
     }
 
-    // Center dark circle backing
+    // Center dark backing
     parts.push(`<circle cx="${cx}" cy="${cy}" r="${rInner - 1}" fill="var(--bg-main)" />`);
 
-    // Center financial summary (Income green, Expense red, Carry-over/Net)
+    // Bold, large, sharp INR summary inside the donut
     const carryColor = data.carryOver >= 0 ? 'var(--green)' : 'var(--red)';
     parts.push(`
-      <text x="${cx}" y="${cy - 14}" text-anchor="middle" fill="var(--green)" font-size="14" font-weight="600">${formatINR(data.periodIncome)}</text>
-      <text x="${cx}" y="${cy + 6}" text-anchor="middle" fill="var(--red)" font-size="14" font-weight="600">${formatINR(data.periodExpense)}</text>
-      <text x="${cx}" y="${cy + 26}" text-anchor="middle" fill="${carryColor}" font-size="12" font-weight="600" opacity="${data.carryOver === 0 ? '0.6' : '1'}">${formatINR(data.carryOver)}</text>
+      <text x="${cx}" y="${cy - 19}" text-anchor="middle" fill="var(--green)" font-size="18.5" font-weight="700">${formatINR(data.periodIncome)}</text>
+      <text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="var(--red)" font-size="18.5" font-weight="700">${formatINR(data.periodExpense)}</text>
+      <text x="${cx}" y="${cy + 31}" text-anchor="middle" fill="${carryColor}" font-size="15.5" font-weight="600" opacity="${data.carryOver === 0 ? '0.68' : '1'}">${formatINR(data.carryOver)}</text>
     `);
 
-    // Draw connector lines behind icons
     const connectorLines = [];
     const iconNodes = [];
 
-    EXPENSE_CATEGORIES.forEach((cat, idx) => {
-      const slot = SLOT_COORDS[idx];
-      const val = data.categoryTotals[cat.id] || 0;
+    chosen.forEach((cat) => {
+      const slot = catSlotMap[cat.id];
+      const val = adjustedTotals[cat.id] || 0;
       const pct = totalExp > 0 ? Math.round((val / totalExp) * 100) : 0;
 
-      // Connector line target on outer rim of donut
       let target;
       if (sliceMidAngles[cat.id] !== undefined) {
         target = polarToCartesian(cx, cy, rOuter + 1, sliceMidAngles[cat.id]);
       } else {
-        // Point radially from icon toward donut center
         const ang = Math.atan2(cy - slot.y, cx - slot.x);
-        target = {
-          x: cx - Math.cos(ang) * (rOuter + 2),
-          y: cy - Math.sin(ang) * (rOuter + 2)
-        };
+        target = { x: cx - Math.cos(ang) * (rOuter + 2), y: cy - Math.sin(ang) * (rOuter + 2) };
       }
 
-      // Line start slightly inset from icon toward center
       const lineAng = Math.atan2(target.y - slot.y, target.x - slot.x);
-      const startX = slot.x + Math.cos(lineAng) * 24;
-      const startY = slot.y + Math.sin(lineAng) * 24;
+      const startX = slot.x + Math.cos(lineAng) * 28;
+      const startY = slot.y + Math.sin(lineAng) * 28;
 
       if (val > 0) {
         connectorLines.push(
-          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1" opacity="0.85" />`
+          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1.25" opacity="0.88" />`
         );
       } else {
         connectorLines.push(
-          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="0.6" opacity="0.22" stroke-dasharray="2 3" />`
+          `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="0.7" opacity="0.2" stroke-dasharray="2 3" />`
         );
       }
 
       const isActive = state.categoryFilter === cat.id;
       iconNodes.push(`
         <g class="cat-node ${isActive ? 'active' : ''}" data-cat="${cat.id}" transform="translate(${slot.x}, ${slot.y})">
-          <circle class="cat-hit" r="24" fill="${cat.color}" opacity="${isActive ? '0.24' : '0'}" />
-          <g transform="translate(-13, -16)" fill="none" stroke="${cat.color}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" opacity="${val > 0 ? '1' : '0.68'}">
+          <circle class="cat-hit" r="30" fill="${cat.color}" opacity="${isActive ? '0.24' : '0'}" />
+          <g transform="translate(-17, -23) scale(1.42)" fill="none" stroke="${cat.color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="${val > 0 ? '1' : '0.68'}">
             ${cat.svg}
           </g>
-          <text y="24" text-anchor="middle" fill="${val > 0 ? 'var(--text-primary)' : 'var(--text-muted)'}" font-size="11.5" font-weight="${val > 0 ? '600' : '400'}">${pct}%</text>
-          <title>${cat.name}: ${formatINR(val)} (${pct}%)</title>
+          <text y="29" text-anchor="middle" fill="${val > 0 ? 'var(--text-primary)' : 'var(--text-muted)'}" font-size="15.5" font-weight="${val > 0 ? '600' : '400'}">${pct}%</text>
+          <title>${escapeHTML(cat.name)}: ${formatINR(val)} (${pct}%)</title>
         </g>
       `);
     });
 
     svg.innerHTML = connectorLines.join('') + parts.join('') + iconNodes.join('');
 
-    // Wire interactions on SVG nodes & slices
     svg.querySelectorAll('.cat-node').forEach((node) => {
-      node.addEventListener('click', () => {
-        const catId = node.getAttribute('data-cat');
-        openTransactionModal('expense', catId);
-      });
+      node.addEventListener('click', () => openTransactionModal('expense', node.getAttribute('data-cat')));
     });
 
     svg.querySelectorAll('.donut-slice').forEach((slice) => {
       slice.addEventListener('click', () => {
         const catId = slice.getAttribute('data-cat');
         state.categoryFilter = state.categoryFilter === catId ? null : catId;
-        if (state.categoryFilter) {
-          state.view = 'list';
-        }
+        if (state.categoryFilter) state.view = 'list';
         render();
       });
     });
@@ -675,7 +1031,6 @@
 
   function renderTransactionList(items) {
     const container = $('transaction-groups');
-
     if (items.length === 0) {
       container.innerHTML = `
         <div class="empty-state">
@@ -686,7 +1041,6 @@
       return;
     }
 
-    // Group by date
     const groups = {};
     for (const tx of items) {
       if (!groups[tx.date]) groups[tx.date] = [];
@@ -754,7 +1108,6 @@
 
     container.innerHTML = html;
 
-    // Toggle collapse
     container.querySelectorAll('[data-toggle-date]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const d = btn.getAttribute('data-toggle-date');
@@ -764,42 +1117,33 @@
       });
     });
 
-    // Tap entry to edit/delete
     container.querySelectorAll('.tx-item').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        const tx = state.transactions.find((t) => t.id === id);
+        const tx = state.transactions.find((t) => t.id === btn.getAttribute('data-id'));
         if (!tx) return;
-        requirePasscodeIfEnabled(() => {
+        requirePasscode(() => {
           if (tx.type === 'transfer') {
-            showToast('Transfers can be managed via Delete/Edit');
-            openEditTransferPrompt(tx);
+            showConfirmModal(
+              'Move Transfer to Recycle Bin?',
+              `${formatINR(tx.amount)} (${ACCOUNT_LABELS[tx.fromAccount]} → ${ACCOUNT_LABELS[tx.toAccount]})`,
+              'Move to Bin',
+              () => softDeleteTransaction(tx.id)
+            );
           } else {
             openEditTransactionModal(tx);
           }
-        });
+        }, 'Enter PIN to edit or delete');
       });
     });
-  }
-
-  function escapeHTML(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 
   function render() {
     applyTheme();
     const data = getFilteredData();
 
-    // Top bar subtitle & drawer account select
     $('active-account-subtitle').textContent = ACCOUNT_LABELS[state.account] || 'All accounts';
     $('account-selector').value = state.account;
 
-    // Highlight active period button in drawer
     document.querySelectorAll('.period-btn').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-period') === state.periodType);
     });
@@ -807,7 +1151,6 @@
     renderPeriodStrip(data.start, data.end);
     renderBudgetBar(data.periodExpense);
 
-    // Category filter chip
     const chip = $('active-filter-chip');
     if (state.categoryFilter) {
       const c = getCategory('expense', state.categoryFilter);
@@ -817,24 +1160,18 @@
       chip.classList.add('hidden');
     }
 
-    // Balance labels
     const balText = `Balance ${formatINR(data.balance)}`;
     $('btn-balance').textContent = balText;
     $('btn-balance-top').textContent = balText;
 
-    // Toggle Chart vs List view
     const isChart = state.view === 'chart';
     $('chart-view').classList.toggle('active', isChart);
     $('list-view').classList.toggle('active', !isChart);
     $('balance-row').classList.toggle('hidden', !isChart);
 
-    if (isChart) {
-      renderDonutChart(data);
-    } else {
-      renderTransactionList(data.listItems);
-    }
+    if (isChart) renderDonutChart(data);
+    else renderTransactionList(data.listItems);
 
-    // Sync settings UI controls
     syncSettingsUI();
   }
 
@@ -843,25 +1180,107 @@
     $('setting-budget-mode').checked = !!state.settings.budgetMode;
     $('budget-amount-row').classList.toggle('hidden', !state.settings.budgetMode);
     $('setting-budget-amount').value = state.settings.budgetAmount || '';
+    $('setting-future-records').checked = !!state.settings.futureRecords;
     $('setting-dark-theme').checked = !!state.settings.darkTheme;
     $('setting-sheets-url').value = state.settings.sheetsUrl || '';
+    $('setting-sync-secret').value = state.settings.syncSecret || '';
     $('setting-auto-sync').checked = !!state.settings.autoSync;
     $('sync-status-text').textContent = state.settings.lastSync
       ? `Last synced: ${state.settings.lastSync}`
       : 'Not synced yet';
+    $('sync-version-pill').textContent = `v${state.settings.cloudVersion || 0}`;
+    $('sync-device-id-label').textContent = `Device: ${state.deviceId}`;
+    $('sync-mirror-status').textContent = `Mirror: ${state.settings.mirrorStatus || 'Unknown'}`;
+    $('recycle-count-badge').textContent = String(getDeletedTransactions().length);
+  }
 
-    const hasPin = !!(state.settings.passcode && state.settings.passcode.length === 4);
-    $('passcode-status-desc').textContent = hasPin
-      ? '4-digit PIN for editing/deleting (ON)'
-      : '4-digit PIN for editing/deleting (Off)';
-    $('passcode-badge').textContent = hasPin ? 'Manage PIN' : 'Set PIN';
+  // -------------------- Soft Delete (30-Day Recycle Bin + UNDO) --------------------
+  async function softDeleteTransaction(id) {
+    const tx = state.transactions.find((t) => t.id === id);
+    if (!tx) return;
+    tx.deletedAt = Date.now();
+    await dbPut(STORE_TX, tx);
+    render();
+    showToast('Moved to 30-day Recycle Bin', 'UNDO', async () => {
+      tx.deletedAt = null;
+      await dbPut(STORE_TX, tx);
+      render();
+      showToast('Entry restored');
+      queueSync();
+    });
+    queueSync();
+  }
+
+  function renderRecycleBinModal() {
+    const list = $('recycle-bin-list');
+    const deleted = getDeletedTransactions();
+    if (deleted.length === 0) {
+      list.innerHTML = `<div class="empty-state">Recycle Bin is empty.</div>`;
+      return;
+    }
+
+    list.innerHTML = deleted.map((tx) => {
+      const cat = getCategory(tx.type, tx.category);
+      const ageDays = Math.floor((Date.now() - tx.deletedAt) / (24 * 60 * 60 * 1000));
+      const daysLeft = Math.max(0, RECYCLE_DAYS - ageDays);
+      return `
+        <div class="recycle-item">
+          <div class="recycle-item-top">
+            <div>
+              <strong>${escapeHTML(cat.name)}</strong>
+              <div class="settings-row-desc">${formatReadableDate(tx.date, true)} &bull; ${escapeHTML(tx.note || 'No note')}</div>
+              <div class="settings-row-desc">Auto-removes in ${daysLeft} day${daysLeft === 1 ? '' : 's'}</div>
+            </div>
+            <strong style="color:${tx.type === 'income' ? 'var(--green)' : 'var(--red)'}">${formatINR(tx.amount)}</strong>
+          </div>
+          <div class="recycle-item-actions">
+            <button type="button" class="btn-secondary small" data-restore-id="${tx.id}">Restore</button>
+            <button type="button" class="btn-danger small" data-purge-id="${tx.id}">Delete Forever</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    list.querySelectorAll('[data-restore-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const tx = state.transactions.find((t) => t.id === btn.getAttribute('data-restore-id'));
+        if (!tx) return;
+        tx.deletedAt = null;
+        await dbPut(STORE_TX, tx);
+        renderRecycleBinModal();
+        render();
+        showToast('Entry restored from Recycle Bin');
+        queueSync();
+      });
+    });
+
+    list.querySelectorAll('[data-purge-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-purge-id');
+        requirePasscode(() => {
+          showConfirmModal(
+            'Delete Forever?',
+            'This entry will be permanently removed from this device and cannot be undone.',
+            'Delete Forever',
+            async () => {
+              await dbDelete(STORE_TX, id);
+              state.transactions = state.transactions.filter((t) => t.id !== id);
+              renderRecycleBinModal();
+              render();
+              showToast('Permanently deleted');
+              queueSync();
+            }
+          );
+        }, 'Enter PIN to delete permanently');
+      });
+    });
   }
 
   // -------------------- Modals: Add / Edit Transaction --------------------
   function buildCategoryPicker(type, selectedId) {
     const grid = $('tx-category-grid');
-    const list = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-    const defaultId = selectedId && list.some((c) => c.id === selectedId) ? selectedId : list[0].id;
+    const list = type === 'income' ? getIncomeCategories() : getExpenseCategories();
+    const defaultId = selectedId && list.some((c) => c.id === selectedId) ? selectedId : (list[0] && list[0].id);
 
     grid.innerHTML = list.map((c) => `
       <button type="button" class="cat-pick-btn ${c.id === defaultId ? 'selected' : ''}" data-cat-id="${c.id}">
@@ -917,67 +1336,190 @@
     $('tx-modal-backdrop').classList.remove('hidden');
   }
 
-  async function openEditTransferPrompt(tx) {
-    const ok = confirm(`Delete transfer of ${formatINR(tx.amount)} (${ACCOUNT_LABELS[tx.fromAccount]} → ${ACCOUNT_LABELS[tx.toAccount]})?`);
-    if (ok) {
-      await dbDelete(STORE_TX, tx.id);
-      state.transactions = state.transactions.filter((t) => t.id !== tx.id);
-      render();
-      showToast('Transfer deleted');
-      maybeAutoSync();
-    }
-  }
-
   function closeTxModal() {
     $('tx-modal-backdrop').classList.add('hidden');
   }
 
-  // -------------------- Passcode Logic --------------------
-  function requirePasscodeIfEnabled(callback) {
-    if (!state.settings.passcode || state.settings.passcode.length !== 4) {
-      callback();
-      return;
+  // -------------------- Monefy Pro CSV Importer (semicolon separated) --------------------
+  function parseMonefyDate(ddmmyyyy) {
+    const clean = String(ddmmyyyy || '').trim();
+    const parts = clean.split(/[\/\-\.]/);
+    if (parts.length !== 3) return null;
+    let [d, m, y] = parts.map((p) => p.trim());
+    if (y.length === 2) y = '20' + y;
+    if (!/^\d{4}$/.test(y)) return null;
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  function parseMonefyAmount(raw) {
+    const cleaned = String(raw || '').replace(/,/g, '').replace(/\s+/g, '');
+    const val = parseFloat(cleaned);
+    return Number.isFinite(val) ? val : 0;
+  }
+
+  function handleMonefyCsvFile(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result || '').replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+        if (lines.length < 2) {
+          showToast('CSV appears empty');
+          return;
+        }
+
+        const workingCats = [...state.categories];
+        const newCats = [];
+        const parsedTxs = [];
+        let totalIncome = 0;
+        let totalExpense = 0;
+
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(';');
+          if (cols.length < 4) continue;
+
+          const isoDate = parseMonefyDate(cols[0]);
+          if (!isoDate) continue;
+
+          const rawAccount = (cols[1] || '').trim();
+          const rawCategory = (cols[2] || '').trim();
+          const rawAmount = parseMonefyAmount(cols[3]);
+          if (rawAmount === 0) continue;
+
+          const description = (cols[7] || '').trim();
+          const type = rawAmount > 0 ? 'income' : 'expense';
+          const absAmount = Math.abs(rawAmount);
+          const account = rawAccount.toLowerCase().includes('cash') ? 'cash' : 'upi_bank';
+
+          const { cat, created } = findOrCreateCategoryObject(rawCategory || 'Others', type, workingCats);
+          if (created) {
+            workingCats.push(cat);
+            newCats.push(cat);
+          }
+
+          if (type === 'income') totalIncome += absAmount;
+          else totalExpense += absAmount;
+
+          parsedTxs.push({
+            id: generateId() + '_' + i,
+            type,
+            category: cat.id,
+            amount: absAmount,
+            account,
+            date: isoDate,
+            note: description,
+            createdAt: Date.now() - i,
+            deletedAt: null
+          });
+        }
+
+        if (parsedTxs.length === 0) {
+          showToast('No valid Monefy Pro entries found');
+          return;
+        }
+
+        state.pendingCsvImport = { transactions: parsedTxs, newCats, totalIncome, totalExpense };
+
+        const net = totalIncome - totalExpense;
+        $('csv-preview-stats').innerHTML = `
+          <div class="summary-card"><span>Total Entries</span><strong>${parsedTxs.length}</strong></div>
+          <div class="summary-card"><span>Net Balance</span><strong>${formatINR(net)}</strong></div>
+          <div class="summary-card"><span>Total Income</span><strong class="income">${formatINR(totalIncome)}</strong></div>
+          <div class="summary-card"><span>Total Expense</span><strong class="expense">${formatINR(totalExpense)}</strong></div>
+        `;
+
+        const newWrap = $('csv-new-cats-wrap');
+        if (newCats.length > 0) {
+          newWrap.textContent = `Auto-creating ${newCats.length} new categories: ${newCats.map((c) => c.name).join(', ')}`;
+          newWrap.classList.remove('hidden');
+        } else {
+          newWrap.classList.add('hidden');
+        }
+
+        $('csv-preview-backdrop').classList.remove('hidden');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to parse CSV file');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  async function commitCsvImport() {
+    if (!state.pendingCsvImport) return;
+    const { transactions, newCats } = state.pendingCsvImport;
+
+    // Save newly discovered categories
+    for (const c of newCats) {
+      await dbPut(STORE_CATS, c);
+      if (!state.categories.some((ec) => ec.id === c.id)) {
+        state.categories.push(c);
+      }
     }
+
+    // Keep soft-deleted items in Recycle Bin, replace active entries
+    const keepDeleted = getDeletedTransactions();
+    await dbClear(STORE_TX);
+    for (const tx of transactions) await dbPut(STORE_TX, tx);
+    for (const del of keepDeleted) await dbPut(STORE_TX, del);
+    await saveSetting('seeded', true);
+
+    state.transactions = [...transactions, ...keepDeleted];
+    state.pendingCsvImport = null;
+    $('csv-preview-backdrop').classList.add('hidden');
+    state.periodType = 'all';
+    render();
+    showToast(`Imported ${transactions.length} Monefy Pro entries`);
+    queueSync(true);
+  }
+
+  // -------------------- Passcode with 5-Attempt 1-Min Lockout --------------------
+  function getLockRemainingMs() {
+    const until = Number(localStorage.getItem('mkh_pin_lock_until') || 0);
+    return Math.max(0, until - Date.now());
+  }
+
+  function startLockCountdown() {
+    clearInterval(state.lockTimer);
+    const tick = () => {
+      const rem = getLockRemainingMs();
+      if (rem <= 0) {
+        clearInterval(state.lockTimer);
+        $('passcode-error').textContent = '';
+        localStorage.removeItem('mkh_pin_fails');
+        localStorage.removeItem('mkh_pin_lock_until');
+        return;
+      }
+      const sec = Math.ceil(rem / 1000);
+      $('passcode-error').textContent = `Locked! Try again in ${sec}s`;
+    };
+    tick();
+    state.lockTimer = setInterval(tick, 1000);
+  }
+
+  function requirePasscode(callback, subtitle = 'Enter 4-digit Edit Passcode') {
     state.passcodeMode = 'verify';
     state.passcodeInput = '';
     state.passcodeCallback = callback;
     $('passcode-modal-title').textContent = 'Enter 4-digit PIN';
-    $('passcode-modal-subtitle').textContent = 'Passcode required to edit or delete';
+    $('passcode-modal-subtitle').textContent = subtitle;
     $('passcode-error').textContent = '';
-    $('btn-remove-passcode').classList.add('hidden');
     updatePasscodeDots();
     $('passcode-modal-backdrop').classList.remove('hidden');
+    if (getLockRemainingMs() > 0) startLockCountdown();
   }
 
-  function openPasscodeManager() {
-    const hasPin = state.settings.passcode && state.settings.passcode.length === 4;
-    state.passcodeInput = '';
-    state.passcodeTemp = '';
-    state.passcodeCallback = null;
-    $('passcode-error').textContent = '';
-
-    if (hasPin) {
-      state.passcodeMode = 'verify';
-      $('passcode-modal-title').textContent = 'Manage Passcode';
-      $('passcode-modal-subtitle').textContent = 'Enter current PIN to change or disable';
-      $('btn-remove-passcode').classList.add('hidden');
-      state.passcodeCallback = () => {
-        state.passcodeMode = 'set_new';
-        state.passcodeInput = '';
-        $('passcode-modal-title').textContent = 'New 4-digit PIN';
-        $('passcode-modal-subtitle').textContent = 'Enter a new PIN or disable below';
-        $('btn-remove-passcode').classList.remove('hidden');
-        updatePasscodeDots();
-      };
-    } else {
+  function openPasscodeChanger() {
+    requirePasscode(() => {
       state.passcodeMode = 'set_new';
-      $('passcode-modal-title').textContent = 'Set 4-digit PIN';
-      $('passcode-modal-subtitle').textContent = 'Protects editing and deleting entries';
-      $('btn-remove-passcode').classList.add('hidden');
-    }
-
-    updatePasscodeDots();
-    $('passcode-modal-backdrop').classList.remove('hidden');
+      state.passcodeInput = '';
+      state.passcodeTemp = '';
+      $('passcode-modal-title').textContent = 'New 4-digit PIN';
+      $('passcode-modal-subtitle').textContent = 'Enter your new 4-digit Edit Passcode';
+      $('passcode-error').textContent = '';
+      updatePasscodeDots();
+      $('passcode-modal-backdrop').classList.remove('hidden');
+    }, 'Enter current PIN to change');
   }
 
   function updatePasscodeDots() {
@@ -986,6 +1528,10 @@
   }
 
   async function handlePasscodeKey(key) {
+    if (getLockRemainingMs() > 0) {
+      startLockCountdown();
+      return;
+    }
     if (key === 'clear') {
       state.passcodeInput = '';
       $('passcode-error').textContent = '';
@@ -1004,26 +1550,27 @@
     if (state.passcodeInput.length === 4) {
       if (state.passcodeMode === 'verify') {
         if (state.passcodeInput === state.settings.passcode) {
+          localStorage.removeItem('mkh_pin_fails');
+          localStorage.removeItem('mkh_pin_lock_until');
           const cb = state.passcodeCallback;
           state.passcodeCallback = null;
-          if (cb) {
-            if ($('passcode-modal-title').textContent === 'Manage Passcode') {
-              cb();
-            } else {
-              $('passcode-modal-backdrop').classList.add('hidden');
-              cb();
-            }
-          } else {
-            $('passcode-modal-backdrop').classList.add('hidden');
-          }
+          $('passcode-modal-backdrop').classList.add('hidden');
+          if (cb) cb();
         } else {
-          $('passcode-error').textContent = 'Incorrect PIN';
+          const fails = Number(localStorage.getItem('mkh_pin_fails') || 0) + 1;
+          localStorage.setItem('mkh_pin_fails', String(fails));
+          if (fails >= MAX_PIN_ATTEMPTS) {
+            localStorage.setItem('mkh_pin_lock_until', String(Date.now() + PIN_LOCK_MS));
+            startLockCountdown();
+          } else {
+            $('passcode-error').textContent = `Wrong PIN (${MAX_PIN_ATTEMPTS - fails} tries left)`;
+          }
           const dotsWrap = $('passcode-dots');
           dotsWrap.classList.remove('shake');
           void dotsWrap.offsetWidth;
           dotsWrap.classList.add('shake');
           state.passcodeInput = '';
-          setTimeout(updatePasscodeDots, 250);
+          setTimeout(updatePasscodeDots, 240);
         }
       } else if (state.passcodeMode === 'set_new') {
         state.passcodeTemp = state.passcodeInput;
@@ -1031,28 +1578,211 @@
         state.passcodeMode = 'confirm_new';
         $('passcode-modal-title').textContent = 'Confirm 4-digit PIN';
         $('passcode-modal-subtitle').textContent = 'Re-enter your new PIN';
-        $('passcode-error').textContent = '';
         updatePasscodeDots();
       } else if (state.passcodeMode === 'confirm_new') {
         if (state.passcodeInput === state.passcodeTemp) {
           await saveSetting('passcode', state.passcodeInput);
           $('passcode-modal-backdrop').classList.add('hidden');
-          syncSettingsUI();
-          showToast('Passcode enabled');
+          showToast('Passcode updated');
         } else {
-          $('passcode-error').textContent = 'PINs do not match. Try again.';
+          $('passcode-error').textContent = 'PINs do not match';
           state.passcodeMode = 'set_new';
           state.passcodeInput = '';
           state.passcodeTemp = '';
-          $('passcode-modal-title').textContent = 'Set 4-digit PIN';
-          $('passcode-modal-subtitle').textContent = 'Enter a new 4-digit PIN';
+          $('passcode-modal-title').textContent = 'New 4-digit PIN';
           updatePasscodeDots();
         }
       }
     }
   }
 
-  // -------------------- Export / Import / Sync --------------------
+  // -------------------- Single-Flight Google Sheets Sync Queue --------------------
+  function queueSync(force = false) {
+    if (!state.settings.sheetsUrl) return;
+    if (!force && !state.settings.autoSync) return;
+    if (state.syncInFlight) {
+      state.syncQueued = true;
+      return;
+    }
+    runSync(force, true);
+  }
+
+  async function runSync(forceOverwrite = false, silent = false) {
+    const url = (state.settings.sheetsUrl || '').trim();
+    if (!url) {
+      if (!silent) showToast('Add Google Apps Script URL first');
+      return;
+    }
+    if (!navigator.onLine) {
+      if (!silent) showToast('Offline — sync skipped');
+      return;
+    }
+
+    state.syncInFlight = true;
+    if (!silent) $('sync-status-text').textContent = 'Syncing to Google Sheet...';
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'sync',
+          secret: state.settings.syncSecret || '',
+          deviceId: state.deviceId,
+          baseVersion: Number(state.settings.cloudVersion) || 0,
+          forceOverwrite,
+          transactions: state.transactions,
+          categories: state.categories
+        })
+      });
+
+      const data = await res.json();
+      if (data.status === 'OK' && data.meta) {
+        await saveSetting('cloudVersion', Number(data.meta.CloudVersion) || 0);
+        await saveSetting('lastSync', data.meta.LastSyncedIST || new Date().toLocaleString('en-IN'));
+        await saveSetting('mirrorStatus', data.meta.MirrorStatus || 'Not configured');
+        syncSettingsUI();
+        if (!silent) showToast(`Synced v${data.meta.CloudVersion} to Sheet & Mirror`);
+      } else if (data.status === 'CLOUD_NEWER') {
+        if (!silent) showToast('Blocked: another device has newer data. Run Health Check.');
+      } else if (data.status === 'OVERWRITE_BLOCKED') {
+        if (!silent) showToast('Blocked: >50% entry drop detected. Check Health Check.');
+      } else if (data.status === 'UNAUTHORIZED') {
+        if (!silent) showToast('Sync unauthorized: check SYNC_SECRET');
+      } else {
+        if (!silent) showToast(data.message || 'Sync error');
+      }
+    } catch (err) {
+      console.warn('Sync error:', err);
+      if (!silent) showToast('Sync failed — check URL & deployment');
+    } finally {
+      state.syncInFlight = false;
+      if (state.syncQueued) {
+        state.syncQueued = false;
+        runSync(false, true);
+      }
+    }
+  }
+
+  // -------------------- Backup Health Check (Phone vs Sheet) --------------------
+  async function openHealthCheck() {
+    const url = (state.settings.sheetsUrl || '').trim();
+    if (!url) {
+      showToast('Add your Apps Script URL first');
+      return;
+    }
+
+    const active = getActiveTransactions();
+    const phoneIncome = active.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const phoneExpense = active.filter((t) => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const phoneNet = phoneIncome - phoneExpense;
+
+    $('health-body').innerHTML = `<div class="empty-state" style="padding:20px 0">Checking Google Sheet...</div>`;
+    $('health-warning').classList.add('hidden');
+    $('health-actions').innerHTML = '';
+    $('health-modal-backdrop').classList.remove('hidden');
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'health', secret: state.settings.syncSecret || '' })
+      });
+      const cloud = await res.json();
+      if (cloud.status !== 'OK') {
+        $('health-body').innerHTML = `<div class="warning-callout">${escapeHTML(cloud.message || cloud.status)}</div>`;
+        return;
+      }
+
+      const cloudVer = Number(cloud.meta && cloud.meta.CloudVersion) || 0;
+      const localVer = Number(state.settings.cloudVersion) || 0;
+      const cloudCount = Number(cloud.activeCount) || 0;
+      const cloudIncome = Number(cloud.totalIncome) || 0;
+      const cloudExpense = Number(cloud.totalExpense) || 0;
+      const cloudNet = cloudIncome - cloudExpense;
+      const mirrorStatus = (cloud.meta && cloud.meta.MirrorStatus) || 'Not configured';
+
+      $('health-body').innerHTML = `
+        <table class="health-table">
+          <thead>
+            <tr><th>Metric</th><th>Phone</th><th>Google Sheet</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Active Entries</td><td>${active.length}</td><td>${cloudCount}</td></tr>
+            <tr><td>Income</td><td>${formatINR(phoneIncome)}</td><td>${formatINR(cloudIncome)}</td></tr>
+            <tr><td>Expense</td><td>${formatINR(phoneExpense)}</td><td>${formatINR(cloudExpense)}</td></tr>
+            <tr><td>Net Balance</td><td>${formatINR(phoneNet)}</td><td>${formatINR(cloudNet)}</td></tr>
+            <tr><td>Sync Version</td><td>v${localVer}</td><td>v${cloudVer}</td></tr>
+            <tr><td>2nd Mirror Sheet</td><td colspan="2">${escapeHTML(mirrorStatus)}</td></tr>
+          </tbody>
+        </table>
+      `;
+
+      const warn = $('health-warning');
+      const actions = $('health-actions');
+
+      if (cloudVer > localVer && active.length > cloudCount) {
+        warn.textContent = 'Warning: Sheet version is newer, but your Phone has MORE entries. Choose carefully before overwriting either side.';
+        warn.classList.remove('hidden');
+        actions.innerHTML = `
+          <button type="button" id="hc-sync-now" class="btn-primary">Sync Now</button>
+          <button type="button" id="hc-restore-sheet" class="btn-secondary">Restore Sheet</button>
+        `;
+      } else {
+        actions.innerHTML = `
+          <button type="button" id="hc-sync-now" class="btn-primary">Sync Now</button>
+          <button type="button" id="hc-restore-sheet" class="btn-secondary">Restore Sheet</button>
+        `;
+      }
+
+      $('hc-sync-now').onclick = () => {
+        $('health-modal-backdrop').classList.add('hidden');
+        runSync(true, false);
+      };
+      $('hc-restore-sheet').onclick = () => {
+        $('health-modal-backdrop').classList.add('hidden');
+        requirePasscode(() => restoreFromGoogleSheet(), 'Enter PIN to restore from Sheet');
+      };
+    } catch (err) {
+      $('health-body').innerHTML = `<div class="warning-callout">Could not reach Google Sheet. Check internet &amp; Web App URL.</div>`;
+    }
+  }
+
+  async function restoreFromGoogleSheet() {
+    const url = (state.settings.sheetsUrl || '').trim();
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'restore', secret: state.settings.syncSecret || '' })
+      });
+      const data = await res.json();
+      if (data.status !== 'OK' || !Array.isArray(data.transactions)) {
+        showToast(data.message || 'Restore failed');
+        return;
+      }
+
+      await dbClear(STORE_TX);
+      for (const tx of data.transactions) await dbPut(STORE_TX, tx);
+      if (Array.isArray(data.categories) && data.categories.length > 0) {
+        await dbClear(STORE_CATS);
+        for (const c of data.categories) await dbPut(STORE_CATS, c);
+        state.categories = data.categories;
+      }
+      state.transactions = data.transactions;
+      if (data.meta) {
+        await saveSetting('cloudVersion', Number(data.meta.CloudVersion) || 0);
+        await saveSetting('lastSync', data.meta.LastSyncedIST || '');
+        await saveSetting('mirrorStatus', data.meta.MirrorStatus || 'Unknown');
+      }
+      render();
+      showToast('Restored from Google Sheet');
+    } catch (err) {
+      showToast('Restore failed — check connection');
+    }
+  }
+
+  // -------------------- Export / Import JSON & CSV --------------------
   function downloadFile(filename, content, mimeType) {
     const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
@@ -1067,7 +1797,7 @@
 
   function exportCSV() {
     const headers = ['Date', 'Type', 'Category', 'Amount (INR)', 'Account', 'Note'];
-    const rows = state.transactions
+    const rows = getActiveTransactions()
       .slice()
       .sort((a, b) => b.date.localeCompare(a.date))
       .map((tx) => {
@@ -1085,80 +1815,76 @@
   function exportJSON() {
     const payload = {
       app: 'My Kharcha',
-      version: 1,
+      version: APP_VERSION,
       exportedAt: new Date().toISOString(),
       settings: state.settings,
+      categories: state.categories,
       transactions: state.transactions
     };
     downloadFile(`my-kharcha-backup-${formatDateISO(new Date())}.json`, JSON.stringify(payload, null, 2), 'application/json');
     showToast('JSON backup exported');
   }
 
-  async function importJSON(file) {
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      if (!parsed || !Array.isArray(parsed.transactions)) {
-        showToast('Invalid backup file');
-        return;
-      }
-      await dbClear(STORE_TX);
-      for (const tx of parsed.transactions) {
-        if (tx && tx.id && tx.date && tx.amount !== undefined) {
-          await dbPut(STORE_TX, tx);
+  function importJSON(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (!parsed || !Array.isArray(parsed.transactions)) {
+          showToast('Invalid JSON backup file');
+          return;
         }
+        requirePasscode(() => {
+          showConfirmModal(
+            'Restore JSON Backup?',
+            `Replace current entries with ${parsed.transactions.length} transactions from backup?`,
+            'Restore',
+            async () => {
+              await dbClear(STORE_TX);
+              for (const tx of parsed.transactions) {
+                if (tx && tx.id && tx.date && tx.amount !== undefined) await dbPut(STORE_TX, tx);
+              }
+              if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+                await dbClear(STORE_CATS);
+                for (const c of parsed.categories) await dbPut(STORE_CATS, c);
+                state.categories = parsed.categories;
+              }
+              if (parsed.settings && typeof parsed.settings === 'object') {
+                for (const [k, v] of Object.entries(parsed.settings)) await saveSetting(k, v);
+              }
+              await saveSetting('seeded', true);
+              state.transactions = await dbGetAll(STORE_TX);
+              render();
+              showToast('Backup restored');
+            }
+          );
+        }, 'Enter PIN to restore backup');
+      } catch (err) {
+        showToast('Invalid JSON file');
       }
-      if (parsed.settings && typeof parsed.settings === 'object') {
-        for (const [k, v] of Object.entries(parsed.settings)) {
-          await saveSetting(k, v);
-        }
-      }
-      await saveSetting('seeded', true);
-      state.transactions = await dbGetAll(STORE_TX);
-      render();
-      showToast(`Restored ${state.transactions.length} transactions`);
-    } catch (err) {
-      console.error(err);
-      showToast('Failed to restore backup');
-    }
+    };
+    reader.readAsText(file, 'utf-8');
   }
 
-  async function syncToGoogleSheets(silent = false) {
-    const url = (state.settings.sheetsUrl || '').trim();
-    if (!url) {
-      if (!silent) showToast('Enter a Google Sheets Apps Script URL first');
-      return;
-    }
-    if (!navigator.onLine) {
-      if (!silent) showToast('Offline — will sync when online');
-      return;
-    }
+  // -------------------- Safe Cache-Only Update Check --------------------
+  async function checkAndReloadUpdate() {
+    showToast('Checking for latest update...');
     try {
-      if (!silent) $('sync-status-text').textContent = 'Syncing...';
-      await fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          app: 'My Kharcha',
-          syncedAt: new Date().toISOString(),
-          transactions: state.transactions
-        })
-      });
-      const stamp = new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' });
-      await saveSetting('lastSync', stamp);
-      syncSettingsUI();
-      if (!silent) showToast('Sync request sent to Google Sheets');
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        // STRICT: only delete caches containing 'kharcha' — NEVER khata or ledger
+        await Promise.all(
+          keys.filter((k) => k.toLowerCase().includes('kharcha')).map((k) => caches.delete(k))
+        );
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update()));
+      }
     } catch (err) {
-      console.error(err);
-      if (!silent) showToast('Sync failed — check URL');
+      console.warn('Cache refresh skipped:', err);
     }
-  }
-
-  function maybeAutoSync() {
-    if (state.settings.autoSync && state.settings.sheetsUrl) {
-      syncToGoogleSheets(true);
-    }
+    setTimeout(() => location.reload(), 450);
   }
 
   // -------------------- Drawer & Screen Navigation --------------------
@@ -1166,22 +1892,18 @@
     $('filter-drawer').classList.add('open');
     $('filter-drawer-backdrop').classList.remove('hidden');
   }
-
   function closeDrawer() {
     $('filter-drawer').classList.remove('open');
     $('filter-drawer-backdrop').classList.add('hidden');
   }
-
   function openSettingsPage() {
     $('settings-screen').classList.add('active');
     syncSettingsUI();
   }
-
   function closeSettingsPage() {
     $('settings-screen').classList.remove('active');
     render();
   }
-
   function toggleView() {
     state.view = state.view === 'chart' ? 'list' : 'chart';
     render();
@@ -1189,11 +1911,9 @@
 
   // -------------------- Wire Events --------------------
   function bindEvents() {
-    // Top bar
     $('btn-filter-drawer').addEventListener('click', openDrawer);
     $('btn-close-drawer').addEventListener('click', closeDrawer);
     $('filter-drawer-backdrop').addEventListener('click', closeDrawer);
-
     $('btn-settings').addEventListener('click', openSettingsPage);
     $('btn-settings-back').addEventListener('click', closeSettingsPage);
 
@@ -1211,53 +1931,46 @@
         render();
       }
     });
-
     $('search-input').addEventListener('input', (e) => {
       state.searchQuery = e.target.value;
       if (state.view !== 'list') state.view = 'list';
       render();
     });
-
     $('btn-search-clear').addEventListener('click', () => {
       state.searchQuery = '';
       $('search-input').value = '';
       $('search-bar').classList.add('hidden');
       render();
     });
-
     $('btn-clear-cat-filter').addEventListener('click', () => {
       state.categoryFilter = null;
       render();
     });
 
-    // Period arrows
+    // Period & View switches
     $('btn-prev-period').addEventListener('click', () => shiftPeriod(-1));
     $('btn-next-period').addEventListener('click', () => shiftPeriod(1));
-
-    // Toggle chart / list
     $('btn-balance').addEventListener('click', toggleView);
     $('btn-balance-top').addEventListener('click', toggleView);
     $('btn-side-list-left').addEventListener('click', toggleView);
     $('btn-side-list-right').addEventListener('click', toggleView);
     $('btn-toggle-from-list').addEventListener('click', toggleView);
-
     $('btn-sort-toggle').addEventListener('click', () => {
       state.sortDesc = !state.sortDesc;
       render();
       showToast(state.sortDesc ? 'Newest dates first' : 'Oldest dates first');
     });
 
-    // FAB Add buttons
+    // Add buttons
     $('btn-add-expense').addEventListener('click', () => openTransactionModal('expense'));
     $('btn-add-income').addEventListener('click', () => openTransactionModal('income'));
 
-    // Drawer account & periods
+    // Drawer account & period buttons
     $('account-selector').addEventListener('change', (e) => {
       state.account = e.target.value;
       closeDrawer();
       render();
     });
-
     document.querySelectorAll('.period-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const p = btn.getAttribute('data-period');
@@ -1267,7 +1980,7 @@
           $('date-start-label').textContent = 'Start date';
           $('date-end-wrap').classList.remove('hidden');
           $('filter-start-date').value = state.customStart || formatDateISO(new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth(), 1));
-          $('filter-end-date').value = state.customEnd || formatDateISO(new Date());
+          $('filter-end-date').value = state.customEnd || getTodayISO();
           $('date-modal-backdrop').dataset.mode = 'interval';
           $('date-modal-backdrop').classList.remove('hidden');
           return;
@@ -1288,19 +2001,12 @@
       });
     });
 
-    // Custom Interval / Choose date modal
     $('btn-close-date-modal').addEventListener('click', () => $('date-modal-backdrop').classList.add('hidden'));
-    $('date-modal-backdrop').addEventListener('click', (e) => {
-      if (e.target === $('date-modal-backdrop')) $('date-modal-backdrop').classList.add('hidden');
-    });
-
     $('date-filter-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const mode = $('date-modal-backdrop').dataset.mode;
       const startVal = $('filter-start-date').value;
       if (!startVal) return;
-
-      if (mode === 'interval') {
+      if ($('date-modal-backdrop').dataset.mode === 'interval') {
         const endVal = $('filter-end-date').value || startVal;
         state.periodType = 'interval';
         state.customStart = startVal <= endVal ? startVal : endVal;
@@ -1315,16 +2021,11 @@
 
     // Transaction Modal
     $('btn-close-tx-modal').addEventListener('click', closeTxModal);
-    $('tx-modal-backdrop').addEventListener('click', (e) => {
-      if (e.target === $('tx-modal-backdrop')) closeTxModal();
-    });
-
+    $('tx-modal-backdrop').addEventListener('click', (e) => { if (e.target === $('tx-modal-backdrop')) closeTxModal(); });
     document.querySelectorAll('.type-pill').forEach((pill) => {
       pill.addEventListener('click', () => {
         const type = pill.getAttribute('data-type');
-        $('tx-modal-title').textContent = state.editingTxId
-          ? 'Edit Transaction'
-          : (type === 'income' ? 'New Income' : 'New Expense');
+        $('tx-modal-title').textContent = state.editingTxId ? 'Edit Transaction' : (type === 'income' ? 'New Income' : 'New Expense');
         updateTxTypeUI(type, null);
       });
     });
@@ -1350,9 +2051,8 @@
         account,
         date,
         note,
-        createdAt: state.editingTxId
-          ? ((state.transactions.find((t) => t.id === state.editingTxId) || {}).createdAt || Date.now())
-          : Date.now()
+        createdAt: state.editingTxId ? ((state.transactions.find((t) => t.id === state.editingTxId) || {}).createdAt || Date.now()) : Date.now(),
+        deletedAt: null
       };
 
       await dbPut(STORE_TX, tx);
@@ -1363,36 +2063,27 @@
         state.transactions.push(tx);
         showToast(type === 'income' ? 'Income added' : 'Expense added');
       }
-
       closeTxModal();
       render();
-      maybeAutoSync();
+      queueSync();
     });
 
-    $('btn-delete-tx').addEventListener('click', async () => {
+    $('btn-delete-tx').addEventListener('click', () => {
       if (!state.editingTxId) return;
       const id = state.editingTxId;
-      await dbDelete(STORE_TX, id);
-      state.transactions = state.transactions.filter((t) => t.id !== id);
       closeTxModal();
-      render();
-      showToast('Transaction deleted');
-      maybeAutoSync();
+      softDeleteTransaction(id);
     });
 
     // Transfer Modal
     $('btn-transfer').addEventListener('click', () => {
       $('transfer-amount').value = '';
       $('transfer-note').value = '';
-      $('transfer-date').value = formatDateISO(new Date());
+      $('transfer-date').value = getTodayISO();
       $('transfer-modal-backdrop').classList.remove('hidden');
       setTimeout(() => $('transfer-amount').focus(), 80);
     });
     $('btn-close-transfer').addEventListener('click', () => $('transfer-modal-backdrop').classList.add('hidden'));
-    $('transfer-modal-backdrop').addEventListener('click', (e) => {
-      if (e.target === $('transfer-modal-backdrop')) $('transfer-modal-backdrop').classList.add('hidden');
-    });
-
     $('transfer-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fromAccount = $('transfer-from').value;
@@ -1415,96 +2106,132 @@
         amount,
         date: $('transfer-date').value,
         note: $('transfer-note').value.trim(),
-        createdAt: Date.now()
+        createdAt: Date.now(),
+        deletedAt: null
       };
       await dbPut(STORE_TX, tx);
       state.transactions.push(tx);
       $('transfer-modal-backdrop').classList.add('hidden');
       render();
       showToast('Transfer saved');
-      maybeAutoSync();
+      queueSync();
     });
 
-    // Settings controls
-    $('setting-carry-over').addEventListener('change', async (e) => {
-      await saveSetting('carryOver', e.target.checked);
-      showToast(e.target.checked ? 'Carry over enabled' : 'Carry over disabled');
+    // Settings Controls
+    $('btn-check-update').addEventListener('click', checkAndReloadUpdate);
+    $('setting-carry-over').addEventListener('change', async (e) => saveSetting('carryOver', e.target.checked));
+    $('setting-budget-mode').addEventListener('change', async (e) => { await saveSetting('budgetMode', e.target.checked); syncSettingsUI(); });
+    $('setting-budget-amount').addEventListener('change', async (e) => { await saveSetting('budgetAmount', Math.max(0, Number(e.target.value) || 0)); showToast('Budget saved'); });
+    $('setting-future-records').addEventListener('change', async (e) => { await saveSetting('futureRecords', e.target.checked); showToast(e.target.checked ? 'Future entries included' : 'Future entries hidden'); });
+    $('setting-dark-theme').addEventListener('change', async (e) => { await saveSetting('darkTheme', e.target.checked); applyTheme(); });
+    $('btn-passcode-setting').addEventListener('click', openPasscodeChanger);
+
+    // Import / Export / Recycle Bin
+    $('input-import-monefy').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (f) handleMonefyCsvFile(f);
+      e.target.value = '';
+    });
+    $('btn-close-csv-preview').addEventListener('click', () => $('csv-preview-backdrop').classList.add('hidden'));
+    $('btn-cancel-csv-import').addEventListener('click', () => $('csv-preview-backdrop').classList.add('hidden'));
+    $('btn-confirm-csv-import').addEventListener('click', () => {
+      requirePasscode(() => commitCsvImport(), 'Enter PIN to replace & import CSV');
     });
 
-    $('setting-budget-mode').addEventListener('change', async (e) => {
-      await saveSetting('budgetMode', e.target.checked);
-      syncSettingsUI();
+    $('btn-open-recycle-bin').addEventListener('click', () => {
+      renderRecycleBinModal();
+      $('recycle-modal-backdrop').classList.remove('hidden');
     });
-
-    $('setting-budget-amount').addEventListener('change', async (e) => {
-      const val = Math.max(0, Number(e.target.value) || 0);
-      await saveSetting('budgetAmount', val);
-      showToast('Monthly budget saved');
-    });
-
-    $('setting-dark-theme').addEventListener('change', async (e) => {
-      await saveSetting('darkTheme', e.target.checked);
-      applyTheme();
-    });
-
-    $('btn-passcode-setting').addEventListener('click', openPasscodeManager);
+    $('btn-close-recycle').addEventListener('click', () => $('recycle-modal-backdrop').classList.add('hidden'));
 
     $('btn-export-csv').addEventListener('click', exportCSV);
     $('btn-export-json').addEventListener('click', exportJSON);
     $('input-import-json').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (file) importJSON(file);
+      const f = e.target.files[0];
+      if (f) importJSON(f);
       e.target.value = '';
     });
 
-    $('btn-clear-data').addEventListener('click', async () => {
-      if (!confirm('Clear ALL transactions permanently from this device?')) return;
-      await dbClear(STORE_TX);
-      await saveSetting('seeded', true);
-      state.transactions = [];
-      render();
-      showToast('All data cleared');
+    // Google Sheets Sync & Secrets (Passcode protected)
+    $('btn-unlock-url').addEventListener('click', () => {
+      requirePasscode(() => {
+        $('setting-sheets-url').removeAttribute('readonly');
+        $('setting-sync-secret').removeAttribute('readonly');
+        $('setting-sheets-url').focus();
+        showToast('URL & Secret unlocked for editing');
+      }, 'Enter PIN to unlock URL & Secret');
+    });
+    $('btn-copy-url').addEventListener('click', () => {
+      requirePasscode(async () => {
+        const val = $('setting-sheets-url').value.trim();
+        if (!val) { showToast('No URL to copy'); return; }
+        await navigator.clipboard.writeText(val);
+        showToast('URL copied');
+      }, 'Enter PIN to copy Sheet URL');
+    });
+    $('btn-toggle-secret-eye').addEventListener('click', () => {
+      const inp = $('setting-sync-secret');
+      if (inp.type === 'text') {
+        inp.type = 'password';
+        return;
+      }
+      requirePasscode(() => {
+        inp.type = 'text';
+      }, 'Enter PIN to reveal SYNC_SECRET');
     });
 
     $('setting-sheets-url').addEventListener('change', async (e) => {
       await saveSetting('sheetsUrl', e.target.value.trim());
-      showToast('Sync URL saved');
+      e.target.setAttribute('readonly', 'true');
+      showToast('Apps Script URL saved');
+    });
+    $('setting-sync-secret').addEventListener('change', async (e) => {
+      await saveSetting('syncSecret', e.target.value.trim());
+      e.target.setAttribute('readonly', 'true');
+      showToast('SYNC_SECRET saved');
+    });
+    $('setting-auto-sync').addEventListener('change', async (e) => saveSetting('autoSync', e.target.checked));
+    $('btn-sync-now').addEventListener('click', () => runSync(false, false));
+    $('btn-health-check').addEventListener('click', openHealthCheck);
+    $('btn-close-health').addEventListener('click', () => $('health-modal-backdrop').classList.add('hidden'));
+
+    // Apps Script Modal
+    $('btn-open-script-guide').addEventListener('click', () => {
+      $('apps-script-code').textContent = APPS_SCRIPT_TEMPLATE;
+      $('script-modal-backdrop').classList.remove('hidden');
+    });
+    $('btn-close-script').addEventListener('click', () => $('script-modal-backdrop').classList.add('hidden'));
+    $('btn-copy-script').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE);
+      showToast('Google Apps Script copied');
     });
 
-    $('setting-auto-sync').addEventListener('change', async (e) => {
-      await saveSetting('autoSync', e.target.checked);
+    // In-App Confirm Modal
+    $('btn-close-confirm').addEventListener('click', closeConfirmModal);
+    $('btn-confirm-cancel').addEventListener('click', closeConfirmModal);
+    $('btn-confirm-ok').addEventListener('click', () => {
+      const cb = state.confirmCallback;
+      closeConfirmModal();
+      if (cb) cb();
     });
 
-    $('btn-sync-now').addEventListener('click', () => syncToGoogleSheets(false));
-
-    // Passcode modal controls
+    // Passcode keypad
     $('btn-close-passcode').addEventListener('click', () => {
       $('passcode-modal-backdrop').classList.add('hidden');
       state.passcodeCallback = null;
+      clearInterval(state.lockTimer);
     });
-
     document.querySelectorAll('.keypad-grid button').forEach((btn) => {
       btn.addEventListener('click', () => handlePasscodeKey(btn.getAttribute('data-key')));
     });
-
-    $('btn-remove-passcode').addEventListener('click', async () => {
-      await saveSetting('passcode', '');
-      $('passcode-modal-backdrop').classList.add('hidden');
-      syncSettingsUI();
-      showToast('Passcode disabled');
-    });
   }
 
-  // -------------------- Service Worker Registration --------------------
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
-        console.warn('SW registration skipped:', err);
-      });
+      navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW skipped:', err));
     }
   }
 
-  // -------------------- Boot --------------------
   async function init() {
     try {
       state.db = await openDB();
@@ -1513,7 +2240,7 @@
       render();
       registerServiceWorker();
     } catch (err) {
-      console.error('Initialization failed:', err);
+      console.error('Init failed:', err);
       showToast('Error opening local database');
     }
   }

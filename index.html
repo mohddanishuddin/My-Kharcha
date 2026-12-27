@@ -20,7 +20,7 @@
       <!-- Top App Bar -->
       <header class="topbar">
         <button id="btn-filter-drawer" class="icon-btn" aria-label="Open filter drawer" title="Filters & Accounts">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <line x1="3" y1="7" x2="21" y2="7" />
             <line x1="6" y1="12" x2="18" y2="12" />
             <line x1="10" y1="17" x2="14" y2="17" />
@@ -34,7 +34,7 @@
 
         <div class="topbar-actions">
           <button id="btn-search" class="icon-btn" aria-label="Search transactions" title="Search">
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="7" />
               <line x1="20" y1="20" x2="16.2" y2="16.2" />
             </svg>
@@ -48,7 +48,7 @@
             </svg>
           </button>
           <button id="btn-settings" class="icon-btn" aria-label="Open settings" title="Settings">
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3" />
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
@@ -84,27 +84,26 @@
         <button id="btn-search-clear" class="icon-btn small" aria-label="Clear search">&times;</button>
       </div>
 
-      <!-- Active Category Filter Pill (when drilling down) -->
+      <!-- Active Category Filter Pill -->
       <div id="active-filter-chip" class="active-filter-chip hidden">
         <span id="active-filter-text"></span>
         <button id="btn-clear-cat-filter" aria-label="Clear category filter">&times;</button>
       </div>
 
-      <!-- Content Area: switches between Donut Chart & Transaction List -->
+      <!-- Content Area -->
       <main id="content-area" class="content-area">
-        <!-- HOME: Interactive Donut Chart with 16 Perimeter Categories -->
+        <!-- HOME: Large Interactive Donut Chart (zero wasted space) -->
         <div id="chart-view" class="view-panel active">
           <div id="donut-stage" class="donut-stage">
-            <svg id="donut-svg" class="donut-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet"></svg>
+            <svg id="donut-svg" class="donut-svg" viewBox="0 0 400 480" preserveAspectRatio="xMidYMid meet"></svg>
           </div>
-          <div id="chart-hint" class="chart-hint">Tap any category icon to add an expense</div>
         </div>
 
         <!-- LIST: Date-Wise Collapsible Transactions -->
         <div id="list-view" class="view-panel">
           <div class="list-balance-header">
             <button id="btn-toggle-from-list" class="list-icon-btn" title="Chart view" aria-label="Switch to chart view">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="4" y1="7" x2="20" y2="7" />
                 <line x1="4" y1="12" x2="20" y2="12" />
                 <line x1="4" y1="17" x2="20" y2="17" />
@@ -112,7 +111,7 @@
             </button>
             <button id="btn-balance-top" class="balance-btn compact">Balance ₹0</button>
             <button id="btn-sort-toggle" class="list-icon-btn accent" title="Toggle sort order" aria-label="Sort by date">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="5" y1="4" x2="5" y2="20" />
                 <polyline points="2 17 5 20 8 17" />
                 <rect x="11" y="5" width="10" height="14" rx="2" />
@@ -126,7 +125,7 @@
         </div>
       </main>
 
-      <!-- Bottom Control Bar -->
+      <!-- Bottom Control Bar (Monefy Pro proportions) -->
       <footer class="bottom-bar">
         <div id="balance-row" class="balance-row">
           <button id="btn-side-list-left" class="side-bars-btn" aria-label="Toggle transaction list" title="Transaction list">
@@ -140,12 +139,12 @@
 
         <div class="action-buttons">
           <button id="btn-add-expense" class="fab-outline expense" aria-label="Add expense" title="Add Expense">
-            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
+            <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round">
               <line x1="6" y1="12" x2="18" y2="12" />
             </svg>
           </button>
           <button id="btn-add-income" class="fab-outline income" aria-label="Add income" title="Add Income">
-            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
+            <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round">
               <line x1="12" y1="6" x2="12" y2="18" />
               <line x1="6" y1="12" x2="18" y2="12" />
             </svg>
@@ -165,12 +164,31 @@
         </button>
         <div class="brand-block">
           <h1 class="page-title">Settings</h1>
-          <span class="brand-subtitle">My Kharcha preferences</span>
+          <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <div class="topbar-spacer"></div>
+        <span class="version-badge-top">v2</span>
       </header>
 
       <div class="settings-body">
+        <!-- App Version & Update -->
+        <div class="settings-group">
+          <div class="settings-group-header">APP VERSION &amp; UPDATE</div>
+          <div class="settings-row">
+            <div class="settings-row-info">
+              <span class="settings-row-title">My Kharcha</span>
+              <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
+            </div>
+            <span class="version-pill">v2</span>
+          </div>
+          <button id="btn-check-update" class="settings-row action-row">
+            <div class="settings-row-info">
+              <span class="settings-row-title">Check / Reload Latest Update</span>
+              <span class="settings-row-desc">Clears only Kharcha app cache (keeps all data safe)</span>
+            </div>
+            <span class="settings-value-pill">Reload</span>
+          </button>
+        </div>
+
         <!-- Balance Options -->
         <div class="settings-group">
           <div class="settings-group-header">BALANCE</div>
@@ -199,6 +217,15 @@
             </div>
             <input id="setting-budget-amount" type="number" min="0" step="100" placeholder="25000" class="inline-number-input" />
           </div>
+
+          <label class="settings-row toggle-row">
+            <div class="settings-row-info">
+              <span class="settings-row-title">Future recurring records</span>
+              <span class="settings-row-desc">Include future-dated entries after today (default OFF)</span>
+            </div>
+            <input id="setting-future-records" type="checkbox" class="toggle-input" />
+            <span class="toggle-switch"></span>
+          </label>
         </div>
 
         <!-- General Settings -->
@@ -224,16 +251,33 @@
 
           <button id="btn-passcode-setting" class="settings-row action-row">
             <div class="settings-row-info">
-              <span class="settings-row-title">Passcode protection</span>
-              <span id="passcode-status-desc" class="settings-row-desc">4-digit PIN for editing/deleting (Off)</span>
+              <span class="settings-row-title">4-Digit Edit Passcode</span>
+              <span id="passcode-status-desc" class="settings-row-desc">Protects Edit, Delete, Restore &amp; Secrets</span>
             </div>
-            <span id="passcode-badge" class="settings-value-pill">Set PIN</span>
+            <span id="passcode-badge" class="settings-value-pill">Change PIN</span>
           </button>
         </div>
 
         <!-- Data & Backup -->
         <div class="settings-group">
           <div class="settings-group-header">DATA &amp; BACKUP</div>
+
+          <label class="settings-row action-row file-label">
+            <div class="settings-row-info">
+              <span class="settings-row-title">Import Monefy Pro CSV (;)</span>
+              <span class="settings-row-desc">1-tap full history import with preview &amp; auto-categories</span>
+            </div>
+            <span class="settings-value-pill">Import CSV</span>
+            <input id="input-import-monefy" type="file" accept=".csv,text/csv,text/plain" hidden />
+          </label>
+
+          <button id="btn-open-recycle-bin" class="settings-row action-row">
+            <div class="settings-row-info">
+              <span class="settings-row-title">30-Day Recycle Bin</span>
+              <span class="settings-row-desc">Restore deleted entries or delete forever</span>
+            </div>
+            <span id="recycle-count-badge" class="count-badge muted">0</span>
+          </button>
 
           <button id="btn-export-csv" class="settings-row action-row">
             <div class="settings-row-info">
@@ -246,53 +290,82 @@
           <button id="btn-export-json" class="settings-row action-row">
             <div class="settings-row-info">
               <span class="settings-row-title">Export JSON backup</span>
-              <span class="settings-row-desc">Full offline backup of data &amp; settings</span>
+              <span class="settings-row-desc">Full offline backup of data, categories &amp; settings</span>
             </div>
             <span class="settings-chevron">&rsaquo;</span>
           </button>
 
           <label class="settings-row action-row file-label">
             <div class="settings-row-info">
-              <span class="settings-row-title">Import / Restore backup</span>
+              <span class="settings-row-title">Import / Restore JSON backup</span>
               <span class="settings-row-desc">Restore from a My Kharcha JSON file</span>
             </div>
             <span class="settings-chevron">&rsaquo;</span>
             <input id="input-import-json" type="file" accept=".json,application/json" hidden />
           </label>
-
-          <button id="btn-clear-data" class="settings-row action-row danger-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Clear all data</span>
-              <span class="settings-row-desc">Permanently delete local IndexedDB entries</span>
-            </div>
-            <span class="settings-chevron">&rsaquo;</span>
-          </button>
         </div>
 
-        <!-- Google Sheets Auto-Sync -->
+        <!-- Google Sheets Auto-Sync + 2nd Mirror Sheet -->
         <div class="settings-group">
-          <div class="settings-group-header">GOOGLE SHEETS SYNC (OPTIONAL)</div>
+          <div class="settings-group-header">GOOGLE SHEETS SYNC &amp; MIRROR BACKUP</div>
 
           <div class="settings-row stacked-row">
-            <div class="settings-row-info">
-              <span class="settings-row-title">Apps Script Web App URL</span>
-              <span class="settings-row-desc">Optional endpoint for automatic POST backup</span>
+            <div class="sync-header-line">
+              <div class="settings-row-info">
+                <span class="settings-row-title">Apps Script URL &amp; Secret Key</span>
+                <span id="sync-status-text" class="settings-row-desc">Not synced yet</span>
+              </div>
+              <button id="btn-open-script-guide" type="button" class="btn-secondary small">URL &amp; Script</button>
             </div>
-            <input id="setting-sheets-url" type="url" class="text-input" placeholder="https://script.google.com/macros/s/.../exec" />
+
+            <div class="secret-input-row">
+              <input id="setting-sheets-url" type="url" class="text-input" placeholder="https://script.google.com/macros/s/.../exec" readonly />
+              <button id="btn-unlock-url" type="button" class="btn-mini-icon" title="Unlock / Edit URL" aria-label="Unlock URL">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </button>
+              <button id="btn-copy-url" type="button" class="btn-mini-icon" title="Copy URL (Passcode)" aria-label="Copy URL">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="secret-input-row">
+              <input id="setting-sync-secret" type="password" class="text-input" placeholder="SYNC_SECRET key (optional)" readonly />
+              <button id="btn-toggle-secret-eye" type="button" class="btn-mini-icon" title="Unhide Secret (Passcode)" aria-label="Show or hide secret">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+
             <div class="sync-actions-row">
               <label class="mini-checkbox">
                 <input id="setting-auto-sync" type="checkbox" />
                 <span>Auto-sync on changes</span>
               </label>
-              <button id="btn-sync-now" class="btn-secondary small">Sync Now</button>
+              <span id="sync-version-pill" class="settings-value-pill small-pill">v0</span>
             </div>
-            <span id="sync-status-text" class="sync-status">Not synced yet</span>
+
+            <div class="sync-btn-pair">
+              <button id="btn-sync-now" type="button" class="btn-secondary full">Sync Now</button>
+              <button id="btn-health-check" type="button" class="btn-secondary full">Backup Health Check</button>
+            </div>
+            <div class="sync-meta-line">
+              <span id="sync-device-id-label">Device: —</span>
+              <span id="sync-mirror-status">Mirror: Unknown</span>
+            </div>
           </div>
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha v1.0 &bull; Offline-first PWA</div>
-          <div>All data is stored locally on your device in IndexedDB.</div>
+          <div>My Kharcha <strong>v2</strong> &bull; Offline-first PWA</div>
+          <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
     </section>
@@ -384,11 +457,11 @@
 
           <label class="form-field">
             <span>Note / Description</span>
-            <input id="tx-note" type="text" maxlength="100" placeholder="e.g., Milk monthly, Sagar Gaire..." />
+            <input id="tx-note" type="text" maxlength="120" placeholder="e.g., Milk monthly, Sagar Gaire..." />
           </label>
 
           <div class="modal-actions">
-            <button type="button" id="btn-delete-tx" class="btn-danger hidden">Delete</button>
+            <button type="button" id="btn-delete-tx" class="btn-danger hidden">Move to Bin</button>
             <button type="submit" id="btn-save-tx" class="btn-primary">Save</button>
           </div>
         </form>
@@ -461,6 +534,92 @@
       </div>
     </div>
 
+    <!-- ==================== MONEFY CSV PREVIEW MODAL ==================== -->
+    <div id="csv-preview-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet compact-modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h2>Monefy Pro CSV Preview</h2>
+          <button id="btn-close-csv-preview" class="icon-btn small" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="csv-preview-stats" class="summary-grid"></div>
+          <div id="csv-new-cats-wrap" class="info-callout hidden"></div>
+          <p class="modal-note">
+            Confirming will replace your current active entries with this verified Monefy Pro history (requires Edit Passcode).
+          </p>
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-csv-import" class="btn-secondary">Cancel</button>
+            <button type="button" id="btn-confirm-csv-import" class="btn-primary">Replace &amp; Import</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 30-DAY RECYCLE BIN MODAL ==================== -->
+    <div id="recycle-modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet tall-modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h2>30-Day Recycle Bin</h2>
+          <button id="btn-close-recycle" class="icon-btn small" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-note">Deleted entries stay here for 30 days before auto-removal. Permanent delete requires your Edit Passcode.</p>
+          <div id="recycle-bin-list" class="recycle-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== BACKUP HEALTH CHECK MODAL ==================== -->
+    <div id="health-modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet compact-modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h2>Backup Health Check</h2>
+          <button id="btn-close-health" class="icon-btn small" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="health-body" class="health-body"></div>
+          <div id="health-warning" class="warning-callout hidden"></div>
+          <div id="health-actions" class="modal-actions"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== APPS SCRIPT GUIDE MODAL ==================== -->
+    <div id="script-modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet tall-modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h2>Google Apps Script (v2)</h2>
+          <button id="btn-close-script" class="icon-btn small" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-note">
+            Paste into <strong>Extensions &rarr; Apps Script</strong> of your Google Sheet. Set <code>SYNC_SECRET</code> and <code>MIRROR_SHEET_ID</code> (2nd backup Google Sheet), then deploy as Web App (<em>Anyone</em>).
+          </p>
+          <pre id="apps-script-code" class="script-code-box"></pre>
+          <div class="modal-actions">
+            <button type="button" id="btn-copy-script" class="btn-primary">Copy Full Script</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== IN-APP CONFIRM MODAL ==================== -->
+    <div id="confirm-modal-backdrop" class="modal-backdrop hidden">
+      <div class="modal-sheet compact-modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h2 id="confirm-modal-title">Confirm</h2>
+          <button id="btn-close-confirm" class="icon-btn small" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p id="confirm-modal-message" class="modal-note"></p>
+          <div class="modal-actions">
+            <button type="button" id="btn-confirm-cancel" class="btn-secondary">Cancel</button>
+            <button type="button" id="btn-confirm-ok" class="btn-primary">Confirm</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ==================== PASSCODE KEYPAD MODAL ==================== -->
     <div id="passcode-modal-backdrop" class="modal-backdrop hidden">
       <div class="modal-sheet compact-modal passcode-modal" role="dialog" aria-modal="true">
@@ -468,7 +627,7 @@
           <h2 id="passcode-modal-title">Enter 4-digit PIN</h2>
           <button id="btn-close-passcode" class="icon-btn small" aria-label="Close">&times;</button>
         </div>
-        <p id="passcode-modal-subtitle" class="passcode-subtitle">Passcode required to edit or delete</p>
+        <p id="passcode-modal-subtitle" class="passcode-subtitle">Passcode required</p>
         <div id="passcode-dots" class="passcode-dots">
           <span></span><span></span><span></span><span></span>
         </div>
@@ -487,12 +646,14 @@
           <button type="button" data-key="0">0</button>
           <button type="button" data-key="back" class="key-muted">&larr;</button>
         </div>
-        <button type="button" id="btn-remove-passcode" class="btn-link-danger hidden">Disable Passcode</button>
       </div>
     </div>
 
-    <!-- Toast Notification -->
-    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <!-- Toast Notification with optional UNDO button -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite">
+      <span id="toast-text"></span>
+      <button id="toast-action" type="button" class="toast-action hidden">UNDO</button>
+    </div>
   </div>
 
   <script src="./app.js"></script>
