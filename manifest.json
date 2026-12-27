@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first personal expense tracker (v25) with Monefy Pro-size Date-wise typography, card-based Settings page, long-press drag & drop to any date with quick date strip + UNDO, auto monthly & category-wise budgets, ±30% calendar heatmap, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
-  "version": "25",
+  "description": "Offline-first personal expense tracker (v26) with Carry over row, yearly category budget bars, quick entry templates, Top Spends sort, 6/12-month Trends & MoM insights, card-based Settings, long-press drag & drop, ±30% calendar heatmap, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
+  "version": "26",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

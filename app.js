@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v25';
+  const APP_VERSION = 'v26';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -465,6 +465,7 @@ function runMonthlyBackup() {
       budgetAmount: 25000,
       autoMonthlyBudget: true,
       categoryBudgets: {},
+      templates: [],
       futureRecords: false, // default OFF matching Monefy Pro
       darkTheme: true,
       passcode: DEFAULT_PIN,
@@ -484,7 +485,9 @@ function runMonthlyBackup() {
     customStart: '',
     customEnd: '',
     view: 'chart',
-    listMode: localStorage.getItem('mkh_list_mode') === 'category' ? 'category' : 'date',
+    listMode: ['date', 'category', 'amount'].includes(localStorage.getItem('mkh_list_mode'))
+      ? localStorage.getItem('mkh_list_mode')
+      : 'date',
     sortDesc: true,
     searchQuery: '',
     categoryFilter: null,
@@ -525,7 +528,12 @@ function runMonthlyBackup() {
     lastLongPressAt: 0,
     // Date-wise long-press drag & drop state (v25)
     draggingTx: null,
-    lastDragAt: 0
+    lastDragAt: 0,
+    // Trends & MoM insights state (v26)
+    trendsRange: 6,
+    trendsSeries: 'all',
+    trendsSelectedIdx: null,
+    trendsMomShowAll: false
   };
 
   // -------------------- Helpers --------------------
@@ -755,6 +763,7 @@ function runMonthlyBackup() {
       categoryBudgets: (map.categoryBudgets && typeof map.categoryBudgets === 'object' && !Array.isArray(map.categoryBudgets))
         ? map.categoryBudgets
         : {},
+      templates: Array.isArray(map.templates) ? map.templates : [],
       passcode: (map.passcode && String(map.passcode).length === 4) ? String(map.passcode) : DEFAULT_PIN
     };
 
@@ -1575,9 +1584,106 @@ function runMonthlyBackup() {
 
   const SORT_ICON_DATE = '<line x1="5" y1="4" x2="5" y2="20"/><polyline points="2 17 5 20 8 17"/><rect x="11" y="5" width="10" height="14" rx="2"/><line x1="11" y1="10" x2="21" y2="10"/><line x1="14" y1="3" x2="14" y2="6"/><line x1="18" y1="3" x2="18" y2="6"/>';
   const SORT_ICON_CAT = '<line x1="5" y1="4" x2="5" y2="20"/><polyline points="2 17 5 20 8 17"/><path d="M21 13.5l-5.2 5.2a1.6 1.6 0 0 1-2.2 0l-4.2-4.2V8.5h6l5.6 5.6z"/><circle cx="12.5" cy="11.5" r=".9"/>';
+  const SORT_ICON_AMOUNT = '<line x1="5" y1="4" x2="5" y2="20"/><polyline points="2 17 5 20 8 17"/><line x1="11" y1="7" x2="21" y2="7"/><line x1="11" y1="12" x2="18" y2="12"/><line x1="11" y1="17" x2="15" y2="17"/>';
+  const CARRY_OVER_SVG = '<path d="M4 17v-1a6 6 0 0 1 6-6h4V6.5l6.5 6L14 18.5V15h-4a3 3 0 0 0-3 3v.5"/>';
 
-  function buildCategoryWiseListMarkup(items) {
-    if (items.length === 0) {
+  function buildTopSpendsListMarkup(items) {
+    const filtered = items.slice().sort((a, b) => {
+      const diff = (Number(b.amount) || 0) - (Number(a.amount) || 0);
+      if (diff !== 0) return diff;
+      if (b.date !== a.date) return b.date.localeCompare(a.date);
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    if (filtered.length === 0) {
+      return `
+        <div class="empty-state">
+          No transactions found for this period.<br/>
+          Tap <strong>+</strong> or <strong>−</strong> below to add one.
+        </div>
+      `;
+    }
+    return filtered.map((tx) => {
+      const cat = getCategory(tx.type, tx.category);
+      const noteText = tx.type === 'transfer'
+        ? `${ACCOUNT_LABELS[tx.fromAccount] || ''} → ${ACCOUNT_LABELS[tx.toAccount] || ''}${tx.note ? ' • ' + tx.note : ''}`
+        : (tx.note || '');
+      const amtPrefix = tx.type === 'income' ? '+' : '';
+      const d = parseISODate(tx.date);
+      const shortDate = `${d.getDate()} ${MONTH_SHORT[d.getMonth()]} ${String(d.getFullYear()).slice(-2)}`;
+      return `
+        <div class="tx-row-wrap">
+          <button type="button" class="tx-item" data-id="${tx.id}">
+            <div class="tx-item-left">
+              <span class="tx-dot ${tx.type}"></span>
+              <div class="tx-info">
+                <div class="tx-cat">${escapeHTML(cat.name)}<span class="tx-top-date-badge">${shortDate}</span></div>
+                ${noteText ? `<div class="tx-note">${escapeHTML(noteText)}</div>` : ''}
+              </div>
+            </div>
+            <div class="tx-amount-col">
+              <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
+            </div>
+          </button>
+          <button type="button" class="tx-dup-btn" data-dup-id="${tx.id}" title="Duplicate for today" aria-label="Duplicate entry">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="12" height="12" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function buildCategoryWiseListMarkup(items, carryOver = 0) {
+    const showCarryOver = !!state.settings.carryOver &&
+      carryOver !== 0 &&
+      state.periodType !== 'all' &&
+      state.searchQuery.trim() === '' &&
+      !state.categoryFilter &&
+      !state.activeDateFilter;
+
+    let carryOverHtml = '';
+    if (showCarryOver) {
+      const coExpanded = state.expandedCats.has('__carry_over__');
+      const coColor = carryOver > 0 ? 'income' : 'expense';
+      const coStroke = state.settings.darkTheme ? '#A8A8A8' : '#64748B';
+      carryOverHtml = `
+        <div class="date-group cat-mode-group carry-over-group ${coExpanded ? '' : 'collapsed'}" data-cat-group="__carry_over__">
+          <button type="button" class="cat-group-header" data-toggle-cat="__carry_over__">
+            <div class="cat-group-left">
+              <svg class="chevron cat-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+              <span class="cat-group-icon">
+                <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="${coStroke}" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+                  ${CARRY_OVER_SVG}
+                </svg>
+              </span>
+              <span class="cat-group-name">Carry over</span>
+              <span class="count-badge">1</span>
+            </div>
+            <span class="cat-group-total ${coColor}">${formatINR(carryOver)}</span>
+          </button>
+          <div class="date-group-items">
+            <div class="tx-item-readonly">
+              <div class="tx-item-left">
+                <span class="tx-dot ${coColor}"></span>
+                <div class="tx-info">
+                  <div class="tx-cat">Carry over</div>
+                  <div class="tx-note">Previous period balance</div>
+                </div>
+              </div>
+              <div class="tx-amount-col">
+                <div class="tx-amount ${coColor}">${formatINR(carryOver)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (items.length === 0 && !showCarryOver) {
       return `
         <div class="empty-state">
           No transactions found for this period.<br/>
@@ -1599,7 +1705,7 @@ function runMonthlyBackup() {
     }
 
     const groups = Object.values(map);
-    if (groups.length === 0) {
+    if (groups.length === 0 && !showCarryOver) {
       return `<div class="empty-state">No income or expense entries for this period.</div>`;
     }
 
@@ -1608,25 +1714,28 @@ function runMonthlyBackup() {
     const expenseGroups = groups.filter((g) => g.type !== 'income').sort((a, b) => b.total - a.total);
     const ordered = [...incomeGroups, ...expenseGroups];
 
-    const showCatBudgets = state.periodType === 'month' && !!state.settings.budgetMode;
+    const isMonth = state.periodType === 'month';
+    const isYear = state.periodType === 'year';
+    const showCatBudgets = (isMonth || isYear) && !!state.settings.budgetMode;
+    const budgetMult = isYear ? 12 : 1;
     const completedStats = showCatBudgets ? computeCompletedMonthsStats() : null;
 
-    return ordered.map((g) => {
+    return carryOverHtml + ordered.map((g) => {
       const cat = getCategory(g.type, g.category);
       const isExpanded = state.expandedCats.has(g.key);
       let miniBudgetHtml = '';
       if (showCatBudgets && g.type === 'expense') {
-        const eff = getEffectiveCategoryBudget(g.category, completedStats);
-        if (eff.limit > 0) {
-          const pct = Math.round((g.total / eff.limit) * 100);
+        const effLimit = getEffectiveCategoryBudget(g.category, completedStats).limit * budgetMult;
+        if (effLimit > 0) {
+          const pct = Math.round((g.total / effLimit) * 100);
           const fillPct = Math.min(100, Math.max(0, pct));
-          const isOver = g.total > eff.limit;
+          const isOver = g.total > effLimit;
           miniBudgetHtml = `
             <div class="cat-budget-mini">
               <div class="cat-budget-mini-track">
                 <div class="cat-budget-mini-fill${isOver ? ' over' : ''}" style="width:${fillPct}%"></div>
               </div>
-              <div class="cat-budget-mini-label${isOver ? ' over' : ''}">${formatINR(g.total)} / ${formatINR(eff.limit)} (${pct}%)</div>
+              <div class="cat-budget-mini-label${isOver ? ' over' : ''}">${formatINR(g.total)} / ${formatINR(effLimit)} (${pct}%)</div>
             </div>
           `;
         }
@@ -1686,9 +1795,12 @@ function runMonthlyBackup() {
     }).join('');
   }
 
-  function buildTransactionListMarkup(items) {
+  function buildTransactionListMarkup(items, carryOver = 0) {
     if (state.listMode === 'category') {
-      return buildCategoryWiseListMarkup(items);
+      return buildCategoryWiseListMarkup(items, carryOver);
+    }
+    if (state.listMode === 'amount') {
+      return buildTopSpendsListMarkup(items);
     }
     if (items.length === 0) {
       return `
@@ -2137,15 +2249,27 @@ function runMonthlyBackup() {
     }, { passive: false });
   }
 
-  function renderTransactionList(items) {
+  function renderTransactionList(items, carryOver = 0) {
     renderSearchSummary(items);
     renderCalendarView();
     const container = $('transaction-groups');
-    container.innerHTML = buildTransactionListMarkup(items);
+    container.innerHTML = buildTransactionListMarkup(items, carryOver);
 
     const sortSvg = $('sort-toggle-svg');
+    const sortBtn = $('btn-sort-toggle');
     if (sortSvg) {
-      sortSvg.innerHTML = state.listMode === 'category' ? SORT_ICON_CAT : SORT_ICON_DATE;
+      sortSvg.innerHTML = state.listMode === 'category'
+        ? SORT_ICON_CAT
+        : (state.listMode === 'amount' ? SORT_ICON_AMOUNT : SORT_ICON_DATE);
+    }
+    if (sortBtn) {
+      const modeLabel = state.listMode === 'category'
+        ? 'Sort: Category-wise (tap for Top Spends)'
+        : (state.listMode === 'amount'
+          ? 'Sort: Top Spends (tap for Date-wise)'
+          : 'Sort: Date-wise (tap for Category-wise)');
+      sortBtn.setAttribute('aria-label', modeLabel);
+      sortBtn.setAttribute('title', modeLabel);
     }
 
     // Pre-render prev & next period slides for smooth 60fps swipe in List View!
@@ -2154,10 +2278,14 @@ function runMonthlyBackup() {
     const prevSlide = $('list-slide-prev');
     const nextSlide = $('list-slide-next');
     if (canSwipe && prevSlide && nextSlide) {
-      prevSlide.innerHTML = `<div class="transaction-groups">${buildTransactionListMarkup(getDataForOffset(-1).listItems)}</div>`;
-      nextSlide.innerHTML = allowNext
-        ? `<div class="transaction-groups">${buildTransactionListMarkup(getDataForOffset(1).listItems)}</div>`
-        : '';
+      const prevData = getDataForOffset(-1);
+      prevSlide.innerHTML = `<div class="transaction-groups">${buildTransactionListMarkup(prevData.listItems, prevData.carryOver)}</div>`;
+      if (allowNext) {
+        const nextData = getDataForOffset(1);
+        nextSlide.innerHTML = `<div class="transaction-groups">${buildTransactionListMarkup(nextData.listItems, nextData.carryOver)}</div>`;
+      } else {
+        nextSlide.innerHTML = '';
+      }
     } else if (prevSlide && nextSlide) {
       prevSlide.innerHTML = '';
       nextSlide.innerHTML = '';
@@ -2296,7 +2424,7 @@ function runMonthlyBackup() {
     $('balance-row').classList.toggle('hidden', !isChart);
 
     if (isChart) renderDonutChart(data);
-    else renderTransactionList(data.listItems);
+    else renderTransactionList(data.listItems, data.carryOver);
 
     syncSettingsUI();
   }
@@ -2588,6 +2716,120 @@ function runMonthlyBackup() {
         hintEl.classList.add('hidden');
       }
     }
+    renderEntryTemplatesBar();
+  }
+
+  // -------------------- v26: Quick Bookmarks / Templates on Entry Screen --------------------
+  function renderEntryTemplatesBar() {
+    const bar = $('entry-templates-bar');
+    if (!bar) return;
+    const all = Array.isArray(state.settings.templates) ? state.settings.templates : [];
+    const matching = all.filter((t) => t && t.type === state.entryType);
+
+    const pillsHtml = matching.map((tpl) => {
+      const cat = tpl.categoryId ? getCategory(tpl.type, tpl.categoryId) : null;
+      const smartSvg = cat ? (SMART_ICON_MAP[cat.name.trim().toLowerCase()] || cat.svg) : '';
+      const label = (tpl.note && tpl.note.trim()) ? tpl.note.trim() : (cat ? cat.name : 'Entry');
+      const iconHtml = cat
+        ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="${cat.color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${smartSvg}</svg>`
+        : '';
+      return `
+        <span class="tpl-pill-wrap">
+          <button type="button" class="tpl-pill-btn" data-tpl-apply="${escapeHTML(tpl.id)}">
+            ${iconHtml}
+            <span>${escapeHTML(label)} &bull; ${formatINR(tpl.amount)}</span>
+          </button>
+          <button type="button" class="tpl-pill-del" data-tpl-del="${escapeHTML(tpl.id)}" aria-label="Delete template">&times;</button>
+        </span>
+      `;
+    }).join('');
+
+    bar.innerHTML = `${pillsHtml}<button type="button" id="btn-save-template" class="tpl-save-btn">+ Save Template</button>`;
+
+    const saveBtn = $('btn-save-template');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', saveCurrentAsTemplate);
+    }
+
+    bar.querySelectorAll('[data-tpl-apply]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-tpl-apply');
+        const tpl = (state.settings.templates || []).find((t) => t.id === id);
+        if (!tpl) return;
+        state.entryExpr = String(tpl.amount);
+        state.entryCategory = tpl.categoryId || null;
+        state.entryCategoryAuto = false;
+        state.entryCategoryManual = !!tpl.categoryId;
+        state.entryAutoCatHint = null;
+        $('entry-note-input').value = tpl.note || '';
+        if (tpl.account === 'cash' || tpl.account === 'upi_bank') {
+          state.entryAccount = tpl.account;
+        }
+        hideNoteSuggestions();
+        updateEntryUI();
+        showToast('Template filled');
+      });
+    });
+
+    bar.querySelectorAll('[data-tpl-del]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-tpl-del');
+        const tpl = (state.settings.templates || []).find((t) => t.id === id);
+        if (!tpl) return;
+        const name = (tpl.note && tpl.note.trim()) || (tpl.categoryId ? getCategory(tpl.type, tpl.categoryId).name : 'Template');
+        showConfirmModal(
+          'Delete Template?',
+          `Remove quick template "${name} (${formatINR(tpl.amount)})"?`,
+          'Delete',
+          async () => {
+            const next = (state.settings.templates || []).filter((t) => t.id !== id);
+            await saveSetting('templates', next);
+            renderEntryTemplatesBar();
+            showToast('Template removed');
+          }
+        );
+      });
+    });
+  }
+
+  async function saveCurrentAsTemplate() {
+    const amount = safeEvaluateExpression(state.entryExpr);
+    const note = ($('entry-note-input').value || '').trim();
+    if (!amount || amount <= 0) {
+      showToast('Enter an amount greater than 0 first');
+      return;
+    }
+    if (!state.entryCategory && !note) {
+      showToast('Pick a category or enter a note first');
+      return;
+    }
+    const existing = Array.isArray(state.settings.templates) ? state.settings.templates : [];
+    const normNote = note.toLowerCase();
+    const isDup = existing.some((t) =>
+      t &&
+      t.type === state.entryType &&
+      Number(t.amount) === Number(amount) &&
+      (t.categoryId || '') === (state.entryCategory || '') &&
+      String(t.note || '').trim().toLowerCase() === normNote &&
+      (t.account || '') === (state.entryAccount || '')
+    );
+    if (isDup) {
+      showToast('This template already exists');
+      return;
+    }
+    const tpl = {
+      id: 'tpl_' + generateId(),
+      type: state.entryType,
+      amount: Number(amount),
+      categoryId: state.entryCategory || '',
+      note,
+      account: state.entryAccount || 'upi_bank'
+    };
+    const next = [...existing, tpl];
+    await saveSetting('templates', next);
+    renderEntryTemplatesBar();
+    showToast('Template saved');
   }
 
   function predictCategoryForNote(noteStr) {
@@ -3773,6 +4015,10 @@ function runMonthlyBackup() {
       closeDrawer(true);
       return;
     }
+    if ($('trends-screen').classList.contains('active')) {
+      closeTrendsScreen(true);
+      return;
+    }
     if ($('settings-screen').classList.contains('active')) {
       closeSettingsPage(true);
       return;
@@ -3807,11 +4053,12 @@ function runMonthlyBackup() {
     $('filter-drawer-backdrop').classList.remove('hidden');
     pushUiState('drawer');
   }
-  function closeDrawer(fromPop = false) {
+  function closeDrawer(fromPop = false, onAfterPop = null) {
     const wasOpen = $('filter-drawer').classList.contains('open');
     $('filter-drawer').classList.remove('open');
     $('filter-drawer-backdrop').classList.add('hidden');
-    if (wasOpen && !fromPop) popUiState('drawer');
+    if (wasOpen && !fromPop) popUiState('drawer', onAfterPop);
+    else if (onAfterPop) onAfterPop();
   }
   function openSettingsPage() {
     $('settings-screen').classList.add('active');
@@ -3823,6 +4070,271 @@ function runMonthlyBackup() {
     $('settings-screen').classList.remove('active');
     if (wasActive && !fromPop) popUiState('settings');
     render();
+  }
+
+  // -------------------- v26: Full-Screen 6/12-Month Trends & MoM Insights --------------------
+  function openTrendsScreen() {
+    state.trendsSelectedIdx = null;
+    state.trendsMomShowAll = false;
+    $('trends-screen').classList.add('active');
+    renderTrendsScreen();
+    pushUiState('trends');
+  }
+
+  function closeTrendsScreen(fromPop = false) {
+    const wasActive = $('trends-screen').classList.contains('active');
+    $('trends-screen').classList.remove('active');
+    if (wasActive && !fromPop) popUiState('trends');
+  }
+
+  function getTrendMonthKeys(range) {
+    const today = new Date();
+    const keys = [];
+    for (let i = range - 1; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = `${MONTH_SHORT[d.getMonth()]} ${String(d.getFullYear()).slice(-2)}`;
+      keys.push({ ym, shortMonth: MONTH_SHORT[d.getMonth()], label });
+    }
+    return keys;
+  }
+
+  function renderTrendsScreen() {
+    const acc = state.account;
+    $('trends-account-subtitle').textContent = ACCOUNT_LABELS[acc] || 'All accounts';
+
+    const btn6 = $('btn-trends-6m');
+    const btn12 = $('btn-trends-12m');
+    if (btn6) btn6.classList.toggle('active', state.trendsRange === 6);
+    if (btn12) btn12.classList.toggle('active', state.trendsRange === 12);
+
+    // Populate series dropdown (preserve selection)
+    const sel = $('trends-series-select');
+    if (sel) {
+      const curVal = state.trendsSeries || 'all';
+      const expCats = getExpenseCategories();
+      sel.innerHTML = `<option value="all">Income vs Expense</option>` +
+        expCats.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join('');
+      if (curVal !== 'all' && !expCats.some((c) => c.id === curVal)) {
+        state.trendsSeries = 'all';
+      }
+      sel.value = state.trendsSeries;
+    }
+
+    const months = getTrendMonthKeys(state.trendsRange);
+    const monthSet = new Set(months.map((m) => m.ym));
+    const buckets = {};
+    months.forEach((m) => { buckets[m.ym] = { income: 0, expense: 0, cat: 0 }; });
+
+    const todayISO = getTodayISO();
+    const curYM = todayISO.slice(0, 7);
+    const todayDate = new Date();
+    const prevDate = new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1);
+    const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+    const prevMonthShort = MONTH_SHORT[prevDate.getMonth()];
+
+    const curCatTotals = {};
+    const prevCatTotals = {};
+
+    for (const tx of getActiveTransactions()) {
+      if (tx.type === 'transfer') continue;
+      if (acc !== 'all' && tx.account !== acc) continue;
+      if (!tx.date || tx.date > todayISO) continue;
+      const ym = tx.date.slice(0, 7);
+      const amt = Number(tx.amount) || 0;
+      if (monthSet.has(ym)) {
+        if (tx.type === 'income') buckets[ym].income += amt;
+        else if (tx.type === 'expense') {
+          buckets[ym].expense += amt;
+          if (state.trendsSeries !== 'all' && tx.category === state.trendsSeries) {
+            buckets[ym].cat += amt;
+          }
+        }
+      }
+      if (tx.type === 'expense') {
+        if (ym === curYM) curCatTotals[tx.category] = (curCatTotals[tx.category] || 0) + amt;
+        else if (ym === prevYM) prevCatTotals[tx.category] = (prevCatTotals[tx.category] || 0) + amt;
+      }
+    }
+
+    // Summary metrics
+    const totalIncome = months.reduce((s, m) => s + buckets[m.ym].income, 0);
+    const totalExpense = months.reduce((s, m) => s + buckets[m.ym].expense, 0);
+    const avgIncome = Math.round(totalIncome / months.length);
+    const avgExpense = Math.round(totalExpense / months.length);
+    const totalNet = totalIncome - totalExpense;
+    const sumGrid = $('trends-summary-grid');
+    if (sumGrid) {
+      sumGrid.innerHTML = `
+        <div class="trends-sum-box">
+          <span class="trends-sum-label">Avg Expense</span>
+          <span class="trends-sum-val expense">${formatINR(avgExpense)}</span>
+        </div>
+        <div class="trends-sum-box">
+          <span class="trends-sum-label">Avg Income</span>
+          <span class="trends-sum-val income">${formatINR(avgIncome)}</span>
+        </div>
+        <div class="trends-sum-box">
+          <span class="trends-sum-label">Net Savings</span>
+          <span class="trends-sum-val ${totalNet >= 0 ? 'income' : 'expense'}">${totalNet > 0 ? '+' : ''}${formatINR(totalNet)}</span>
+        </div>
+      `;
+    }
+
+    // Pure-SVG Bar Chart
+    const svg = $('trends-chart-svg');
+    const legend = $('trends-chart-legend');
+    const banner = $('trends-selected-banner');
+    if (state.trendsSelectedIdx === null || state.trendsSelectedIdx >= months.length) {
+      state.trendsSelectedIdx = months.length - 1;
+    }
+    const isCatMode = state.trendsSeries !== 'all';
+    const selCatObj = isCatMode ? getCategory('expense', state.trendsSeries) : null;
+    const W = 360, H = 210, padL = 8, padR = 8, padT = 18, padB = 30;
+    const chartW = W - padL - padR;
+    const chartH = H - padT - padB;
+    const slotW = chartW / months.length;
+
+    let maxVal = 0;
+    months.forEach((m) => {
+      const b = buckets[m.ym];
+      if (isCatMode) maxVal = Math.max(maxVal, b.cat);
+      else maxVal = Math.max(maxVal, b.income, b.expense);
+    });
+    if (maxVal <= 0) maxVal = 1000;
+
+    const avgCat = isCatMode
+      ? months.reduce((s, m) => s + buckets[m.ym].cat, 0) / months.length
+      : 0;
+
+    const barsSvg = [];
+    // Baseline
+    barsSvg.push(`<line x1="${padL}" y1="${padT + chartH}" x2="${W - padR}" y2="${padT + chartH}" stroke="rgba(148,163,184,0.35)" stroke-width="1" />`);
+
+    if (isCatMode && avgCat > 0) {
+      const avgY = padT + chartH - (avgCat / maxVal) * chartH;
+      barsSvg.push(`<line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="${selCatObj.color}" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.85" />`);
+    }
+
+    months.forEach((m, idx) => {
+      const b = buckets[m.ym];
+      const isSelected = idx === state.trendsSelectedIdx;
+      const x0 = padL + idx * slotW;
+      const cx = x0 + slotW / 2;
+
+      if (isSelected) {
+        barsSvg.push(`<rect x="${(x0 + 1).toFixed(1)}" y="${padT - 4}" width="${(slotW - 2).toFixed(1)}" height="${chartH + 6}" rx="4" fill="rgba(105,201,136,0.12)" />`);
+      }
+
+      if (isCatMode) {
+        const bw = Math.min(28, slotW * 0.62);
+        const bh = b.cat > 0 ? Math.max(3, (b.cat / maxVal) * chartH) : 0;
+        const by = padT + chartH - bh;
+        barsSvg.push(`<rect x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${selCatObj.color}" opacity="${isSelected ? '1' : '0.78'}" />`);
+      } else {
+        const pairW = Math.min(30, slotW * 0.78);
+        const bw = Math.max(4, (pairW - 3) / 2);
+        const ih = b.income > 0 ? Math.max(3, (b.income / maxVal) * chartH) : 0;
+        const eh = b.expense > 0 ? Math.max(3, (b.expense / maxVal) * chartH) : 0;
+        barsSvg.push(`<rect x="${(cx - bw - 1.5).toFixed(1)}" y="${(padT + chartH - ih).toFixed(1)}" width="${bw.toFixed(1)}" height="${ih.toFixed(1)}" rx="2" fill="#69C988" opacity="${isSelected ? '1' : '0.8'}" />`);
+        barsSvg.push(`<rect x="${(cx + 1.5).toFixed(1)}" y="${(padT + chartH - eh).toFixed(1)}" width="${bw.toFixed(1)}" height="${eh.toFixed(1)}" rx="2" fill="#E87D84" opacity="${isSelected ? '1' : '0.8'}" />`);
+      }
+
+      const labelColor = isSelected ? '#69C988' : (state.settings.darkTheme ? '#A8A8A8' : '#64748B');
+      const shortLbl = state.trendsRange === 12 ? m.shortMonth.slice(0, 1) : m.shortMonth;
+      barsSvg.push(`<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="${state.trendsRange === 12 ? '9.5' : '11'}" font-weight="${isSelected ? '700' : '500'}" fill="${labelColor}">${shortLbl}</text>`);
+      barsSvg.push(`<rect class="trends-bar-hit" data-trend-idx="${idx}" x="${x0.toFixed(1)}" y="0" width="${slotW.toFixed(1)}" height="${H}" fill="transparent" />`);
+    });
+
+    if (svg) {
+      svg.innerHTML = barsSvg.join('');
+      svg.querySelectorAll('.trends-bar-hit').forEach((hit) => {
+        hit.addEventListener('click', () => {
+          state.trendsSelectedIdx = Number(hit.getAttribute('data-trend-idx'));
+          renderTrendsScreen();
+        });
+      });
+    }
+
+    const selMonth = months[state.trendsSelectedIdx];
+    const selB = buckets[selMonth.ym];
+    if (banner) {
+      if (isCatMode) {
+        const diffAvg = Math.round(selB.cat - avgCat);
+        const sign = diffAvg > 0 ? '+' : '';
+        banner.textContent = `${selMonth.label} • ${selCatObj.name} ${formatINR(selB.cat)} (${sign}\u2060${formatINR(diffAvg)} vs avg)`;
+      } else {
+        const net = selB.income - selB.expense;
+        banner.textContent = `${selMonth.label} • Income ${formatINR(selB.income)} • Expense ${formatINR(selB.expense)} • Net ${net > 0 ? '+\u2060' : ''}${formatINR(net)}`;
+      }
+    }
+    if (legend) {
+      legend.innerHTML = isCatMode
+        ? `<span><i style="background:${selCatObj.color}"></i>${escapeHTML(selCatObj.name)}</span><span>Avg ${formatINR(Math.round(avgCat))}/mo (dashed)</span>`
+        : `<span><i style="background:#69C988"></i>Income</span><span><i style="background:#E87D84"></i>Expense</span>`;
+    }
+
+    // Month-over-Month (MoM) Category Insights
+    const momTitle = $('trends-mom-title');
+    if (momTitle) momTitle.textContent = `MoM Insights (${MONTH_SHORT[todayDate.getMonth()]} vs ${prevMonthShort})`;
+
+    const allCatIds = new Set([...Object.keys(curCatTotals), ...Object.keys(prevCatTotals)]);
+    const movers = Array.from(allCatIds).map((catId) => {
+      const curSpend = curCatTotals[catId] || 0;
+      const prevSpend = prevCatTotals[catId] || 0;
+      const diff = curSpend - prevSpend;
+      const cat = getCategory('expense', catId);
+      let badgeText = '0%';
+      let badgeCls = 'down';
+      if (prevSpend === 0 && curSpend > 0) {
+        badgeText = 'New spend';
+        badgeCls = 'new';
+      } else if (prevSpend > 0) {
+        const pct = Math.round((diff / prevSpend) * 100);
+        if (pct > 0) {
+          badgeText = `+${pct}% vs ${prevMonthShort}`;
+          badgeCls = 'up';
+        } else if (pct < 0) {
+          badgeText = `${pct}% vs ${prevMonthShort}`;
+          badgeCls = 'down';
+        } else {
+          badgeText = `0% vs ${prevMonthShort}`;
+          badgeCls = 'down';
+        }
+      }
+      return { catId, cat, curSpend, prevSpend, diff, badgeText, badgeCls };
+    }).filter((m) => m.curSpend > 0 || m.prevSpend > 0)
+      .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+
+    const momList = $('trends-mom-list');
+    const moreBtn = $('btn-trends-mom-more');
+    if (momList) {
+      if (movers.length === 0) {
+        momList.innerHTML = `<div class="empty-state" style="padding:20px 10px;">Add expenses across two months to see category insights.</div>`;
+        if (moreBtn) moreBtn.classList.add('hidden');
+      } else {
+        const shown = state.trendsMomShowAll ? movers : movers.slice(0, 8);
+        momList.innerHTML = shown.map((m) => {
+          const smartSvg = SMART_ICON_MAP[m.cat.name.trim().toLowerCase()] || m.cat.svg;
+          return `
+          <div class="trends-mom-row">
+            <div class="trends-mom-left">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="${m.cat.color}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">${smartSvg}</svg>
+              <div class="trends-mom-info">
+                <span class="trends-mom-name">${escapeHTML(m.cat.name)}</span>
+                <span class="trends-mom-sub">${formatINR(m.curSpend)} vs ${formatINR(m.prevSpend)}</span>
+              </div>
+            </div>
+            <span class="trends-mom-pill ${m.badgeCls}">${escapeHTML(m.badgeText)}</span>
+          </div>
+        `;
+        }).join('');
+        if (moreBtn) {
+          moreBtn.classList.toggle('hidden', movers.length <= 8);
+          moreBtn.textContent = state.trendsMomShowAll ? 'Show top 8' : `Show all (${movers.length})`;
+        }
+      }
+    }
   }
   function toggleView() {
     state.view = state.view === 'chart' ? 'list' : 'chart';
@@ -3838,6 +4350,15 @@ function runMonthlyBackup() {
     $('filter-drawer-backdrop').addEventListener('click', () => closeDrawer(false));
     $('btn-settings').addEventListener('click', openSettingsPage);
     $('btn-settings-back').addEventListener('click', () => closeSettingsPage(false));
+    $('btn-trends').addEventListener('click', openTrendsScreen);
+    $('btn-drawer-trends').addEventListener('click', () => {
+      closeDrawer(false, openTrendsScreen);
+    });
+    $('btn-trends-back').addEventListener('click', () => closeTrendsScreen(false));
+    $('btn-trends-6m').addEventListener('click', () => { state.trendsRange = 6; state.trendsSelectedIdx = null; renderTrendsScreen(); });
+    $('btn-trends-12m').addEventListener('click', () => { state.trendsRange = 12; state.trendsSelectedIdx = null; renderTrendsScreen(); });
+    $('trends-series-select').addEventListener('change', (e) => { state.trendsSeries = e.target.value; renderTrendsScreen(); });
+    $('btn-trends-mom-more').addEventListener('click', () => { state.trendsMomShowAll = !state.trendsMomShowAll; renderTrendsScreen(); });
 
     // Search
     $('btn-search').addEventListener('click', () => {
@@ -3903,10 +4424,17 @@ function runMonthlyBackup() {
         state.showCalendar = false;
         popUiState('calendar');
       }
-      state.listMode = state.listMode === 'date' ? 'category' : 'date';
+      state.listMode = state.listMode === 'date'
+        ? 'category'
+        : (state.listMode === 'category' ? 'amount' : 'date');
       localStorage.setItem('mkh_list_mode', state.listMode);
       render();
-      showToast(state.listMode === 'category' ? 'Category-wise (Highest → Lowest)' : 'Date-wise (Newest first)');
+      const msg = state.listMode === 'category'
+        ? 'Sorted: Category-wise (Highest → Lowest)'
+        : (state.listMode === 'amount'
+          ? 'Sorted: Top Spends (Highest first)'
+          : 'Sorted: Date-wise (Newest first)');
+      showToast(msg);
     });
 
     // Add buttons

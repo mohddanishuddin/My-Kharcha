@@ -3,6 +3,14 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v26 — 2026-12-28
+- **Synthetic "Carry over" Row in Category-Wise List:** Added a read-only `Carry over` group at the very top (above `Net Income`) when Carry over is ON, non-zero, and unfiltered outside `All` view, with curved forward-arrow SVG, expandable read-only detail row, zero budget bar, and zero Balance double-counting.
+- **Yearly Category Budget Progress Bars:** Extended the 3px category budget progress bar and caption to `Year` view (`monthlyLimit * 12`) under expense categories only when Budget mode is ON.
+- **Quick Bookmarks / Templates on Entry Screen:** Persisted irregular expense/income templates in `STORE_SETTINGS` (`templates`, zero DB schema change) with a horizontal scrollable strip, 1-tap fill (`entryCategoryAuto = false`), duplicate prevention, and in-app delete confirmation modal.
+- **3-Way Top Spends Sort:** Extended `#btn-sort-toggle` to cycle `date` → `category` → `amount` (Top Spends: highest to lowest) with date badges, duplicate buttons, preserved PIN/filters, and Drag & Drop strictly scoped to `date` mode.
+- **6 / 12-Month Trend Bar Chart & MoM Insights:** Added full-screen `#trends-screen` accessible from `#top-bar` and `#filter-drawer` with pure-SVG offline `6M`/`12M` paired Income/Expense bars, single-category mode with dashed average line, tappable detail banner (non-breaking `+\u2060₹`), summary card, Month-over-Month category insights (`+X%`, `-X%`, `New spend`, zero `NaN`/`Infinity`), race-free `closeDrawer(false, openTrendsScreen)` navigation, and full Dark/Light theme parity.
+- **Version & Cache:** Bumped `manifest.json` (`"version": "26"`), `APP_VERSION` (`v26`), and `sw.js` cache (`my-kharcha-v26`).
+
 ## v25 — 2026-12-28
 - **Monefy Pro-Exact Date-Wise List Typography:** Upgraded date header and total sizes to `20px`, category and amount to `19.5px`, and note/comment text to `19px` (`opacity: 1`) for equal clarity, with crisp light-theme contrast and clean `360px` spacing.
 - **Card-Based Settings Redesign:** Reorganized Settings into distinct rounded cards (`Local Storage Info`, `1. App Version & Update`, `2. Balance & Budgets`, `3. General & Security`, `4. Google Sheets Cloud Sync`, `5. Backup & Import`, and warm amber `6. Recycle Bin (30 Days Safe)`) across both dark and light themes.

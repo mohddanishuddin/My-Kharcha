@@ -33,6 +33,13 @@
         </div>
 
         <div class="topbar-actions">
+          <button id="btn-trends" class="icon-btn" aria-label="Trends and Insights" title="Trends &amp; Insights">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+          </button>
           <button id="btn-search" class="icon-btn" aria-label="Search transactions" title="Search">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="7" />
@@ -200,7 +207,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v25</span>
+        <span class="version-badge-top">v26</span>
       </header>
 
       <div class="settings-body">
@@ -224,7 +231,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v25</span>
+            <span class="version-pill">v26</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -488,7 +495,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v25</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v26</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -518,6 +525,15 @@
           <span class="drawer-account-currency">INR</span>
         </div>
       </div>
+
+      <button id="btn-drawer-trends" type="button" class="drawer-trends-btn">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+        <span>Trends &amp; Insights</span>
+      </button>
 
       <div class="drawer-periods">
         <button class="period-btn" data-period="day">Day</button>
@@ -607,6 +623,9 @@
         <div id="entry-future-warning" class="warning-callout hidden">
           This date is in the future. Because <strong>Future recurring records</strong> is OFF, it won't show in your current Balance until enabled.
         </div>
+
+        <!-- Quick Bookmarks / Templates Strip (v26) -->
+        <div id="entry-templates-bar" class="entry-templates-bar" aria-label="Quick templates"></div>
 
         <!-- Clean Underlined Note Field (focusing hides inbuilt numpad -> zero overlap!) -->
         <div id="entry-note-row" class="entry-note-row">
@@ -887,6 +906,52 @@
         </div>
       </div>
     </div>
+
+    <!-- ==================== FULL-SCREEN TRENDS & INSIGHTS PAGE (v26) ==================== -->
+    <section id="trends-screen" class="screen trends-screen" aria-hidden="true">
+      <header class="topbar">
+        <button id="btn-trends-back" class="icon-btn" aria-label="Back">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+        </button>
+        <div class="brand-block">
+          <h1 class="page-title">Trends &amp; Insights</h1>
+          <span id="trends-account-subtitle" class="brand-subtitle">All accounts</span>
+        </div>
+      </header>
+
+      <div class="trends-body">
+        <div class="trends-controls">
+          <div class="trends-range-toggle" role="group" aria-label="Trend range">
+            <button type="button" id="btn-trends-6m" class="trends-seg-btn active" data-range="6">6M</button>
+            <button type="button" id="btn-trends-12m" class="trends-seg-btn" data-range="12">12M</button>
+          </div>
+          <select id="trends-series-select" class="trends-series-select" aria-label="Select trend series">
+            <option value="all">Income vs Expense</option>
+          </select>
+        </div>
+
+        <div class="trends-card">
+          <div id="trends-selected-banner" class="trends-selected-banner">Tap any bar to view month details</div>
+          <div class="trends-chart-wrap">
+            <svg id="trends-chart-svg" class="trends-chart-svg" viewBox="0 0 360 210" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+          <div id="trends-chart-legend" class="trends-chart-legend"></div>
+        </div>
+
+        <div id="trends-summary-grid" class="trends-summary-grid"></div>
+
+        <div class="trends-card">
+          <div class="trends-card-header">
+            <span id="trends-mom-title">Month-over-Month Insights</span>
+          </div>
+          <div id="trends-mom-list" class="trends-mom-list"></div>
+          <button type="button" id="btn-trends-mom-more" class="trends-more-btn hidden">Show all</button>
+        </div>
+      </div>
+    </section>
 
     <!-- Floating Ghost Card for Date-Wise Long-Press Drag & Drop (v25) -->
     <div id="tx-drag-ghost" class="tx-drag-ghost hidden" aria-hidden="true"></div>
