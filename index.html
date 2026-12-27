@@ -186,7 +186,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v8</span>
+        <span class="version-badge-top">v9</span>
       </header>
 
       <div class="settings-body">
@@ -202,7 +202,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v8</span>
+            <span class="version-pill">v9</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -212,7 +212,7 @@
               </div>
             </button>
             <button type="button" class="help-q-btn" data-help="check-update" aria-label="Help">?</button>
-            <span class="settings-value-pill">Reload</span>
+            <button type="button" id="btn-reload-pill" class="settings-value-pill">Reload</button>
           </div>
         </div>
 
@@ -311,7 +311,7 @@
               </div>
             </button>
             <button type="button" class="help-q-btn" data-help="passcode" aria-label="Help">?</button>
-            <span id="passcode-badge" class="settings-value-pill">Change PIN</span>
+            <button type="button" id="passcode-badge" class="settings-value-pill">Change PIN</button>
           </div>
         </div>
 
@@ -331,7 +331,7 @@
               <input id="input-import-monefy" type="file" accept=".csv,text/csv,text/plain" hidden />
             </label>
             <button type="button" class="help-q-btn" data-help="import-csv" aria-label="Help">?</button>
-            <span class="settings-value-pill">Import</span>
+            <label for="input-import-monefy" class="settings-value-pill" style="cursor:pointer;">Import</label>
           </div>
 
           <div class="settings-row action-row">
@@ -445,7 +445,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v8</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v9</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>

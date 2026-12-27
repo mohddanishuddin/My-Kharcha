@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v8';
+  const APP_VERSION = 'v9';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -2528,6 +2528,8 @@ function runMonthlyBackup() {
 
     // Settings Controls
     $('btn-check-update').addEventListener('click', checkAndReloadUpdate);
+    $('btn-reload-pill').addEventListener('click', checkAndReloadUpdate);
+    $('passcode-badge').addEventListener('click', openPasscodeChanger);
     $('setting-carry-over').addEventListener('change', async (e) => saveSetting('carryOver', e.target.checked));
     $('setting-budget-mode').addEventListener('change', async (e) => { await saveSetting('budgetMode', e.target.checked); syncSettingsUI(); });
     $('setting-budget-amount').addEventListener('change', async (e) => { await saveSetting('budgetAmount', Math.max(0, Number(e.target.value) || 0)); showToast('Budget saved'); });

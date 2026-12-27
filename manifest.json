@@ -2,7 +2,7 @@
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
   "description": "Offline-first personal expense tracker (v8) with smooth swipe carousels on both Chart & Transaction List views, HD icons, ? help guides, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
-  "version": "8",
+  "version": "9",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
