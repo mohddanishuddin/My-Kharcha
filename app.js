@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v11';
+  const APP_VERSION = 'v12';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -804,7 +804,62 @@ function runMonthlyBackup() {
     return { start, end };
   }
 
+  function getStartOfWeek(d) {
+    const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    s.setDate(s.getDate() - s.getDay());
+    return s;
+  }
+
+  function isAtOrAfterCurrentPeriod(anchor = state.anchorDate) {
+    const today = new Date();
+    if (state.periodType === 'day' || state.periodType === 'date') {
+      return formatDateISO(anchor) >= formatDateISO(today);
+    }
+    if (state.periodType === 'week') {
+      return formatDateISO(getStartOfWeek(anchor)) >= formatDateISO(getStartOfWeek(today));
+    }
+    if (state.periodType === 'month') {
+      return anchor.getFullYear() > today.getFullYear() ||
+        (anchor.getFullYear() === today.getFullYear() && anchor.getMonth() >= today.getMonth());
+    }
+    if (state.periodType === 'year') {
+      return anchor.getFullYear() >= today.getFullYear();
+    }
+    return true;
+  }
+
+  function isInFuturePeriod(anchor = state.anchorDate) {
+    const today = new Date();
+    if (state.periodType === 'day' || state.periodType === 'date') {
+      return formatDateISO(anchor) > formatDateISO(today);
+    }
+    if (state.periodType === 'week') {
+      return formatDateISO(getStartOfWeek(anchor)) > formatDateISO(getStartOfWeek(today));
+    }
+    if (state.periodType === 'month') {
+      return anchor.getFullYear() > today.getFullYear() ||
+        (anchor.getFullYear() === today.getFullYear() && anchor.getMonth() > today.getMonth());
+    }
+    if (state.periodType === 'year') {
+      return anchor.getFullYear() > today.getFullYear();
+    }
+    return false;
+  }
+
+  function canShiftForward() {
+    if (!['day', 'week', 'month', 'year', 'date'].includes(state.periodType)) return false;
+    if (state.settings.futureRecords) return true;
+    return !isAtOrAfterCurrentPeriod(state.anchorDate);
+  }
+
+  function clampAnchorToCurrentIfNeeded() {
+    if (!state.settings.futureRecords && isInFuturePeriod(state.anchorDate)) {
+      state.anchorDate = new Date();
+    }
+  }
+
   function shiftPeriod(dir) {
+    if (dir > 0 && !canShiftForward()) return;
     const a = state.anchorDate;
     if (state.periodType === 'day' || state.periodType === 'date') {
       state.anchorDate = new Date(a.getFullYear(), a.getMonth(), a.getDate() + dir);
@@ -817,6 +872,7 @@ function runMonthlyBackup() {
     } else {
       return;
     }
+    clampAnchorToCurrentIfNeeded();
     render();
   }
 
@@ -913,8 +969,11 @@ function runMonthlyBackup() {
     const prevBtn = $('btn-prev-period');
     const nextBtn = $('btn-next-period');
     const canShift = ['day', 'week', 'month', 'year', 'date'].includes(state.periodType);
+    const allowNext = canShiftForward();
     prevBtn.style.visibility = canShift ? 'visible' : 'hidden';
     nextBtn.style.visibility = canShift ? 'visible' : 'hidden';
+    nextBtn.disabled = !allowNext;
+    nextBtn.classList.toggle('disabled', !allowNext);
 
     if (state.periodType === 'month') {
       const currMonth = state.anchorDate.getMonth();
@@ -928,10 +987,13 @@ function runMonthlyBackup() {
     } else if (state.periodType === 'year') {
       labels.innerHTML = `<span class="period-label-current">${state.anchorDate.getFullYear()}</span>`;
     } else if (state.periodType === 'all') {
-      const active = getActiveTransactions();
+      const todayISO = getTodayISO();
+      const allowFuture = !!state.settings.futureRecords;
+      const active = getActiveTransactions().filter((t) => allowFuture || t.date <= todayISO);
       if (active.length > 0) {
         const sorted = active.map((t) => t.date).sort();
-        labels.innerHTML = `<span class="period-label-current">${formatReadableDate(sorted[0], true)} - ${formatReadableDate(sorted[sorted.length - 1], true)}</span>`;
+        const endDate = (!allowFuture && sorted[sorted.length - 1] > todayISO) ? todayISO : sorted[sorted.length - 1];
+        labels.innerHTML = `<span class="period-label-current">${formatReadableDate(sorted[0], true)} - ${formatReadableDate(endDate, true)}</span>`;
       } else {
         labels.innerHTML = `<span class="period-label-current">All time</span>`;
       }
@@ -1158,13 +1220,16 @@ function runMonthlyBackup() {
     svg.setAttribute('viewBox', '0 0 400 474');
     svg.innerHTML = buildDonutMarkup(data, true);
 
-    // Pre-render adjacent prev & next period slides for smooth 60fps swipe!
+    // Pre-render adjacent prev & next period slides (block next when futureRecords is OFF at current period)
     const canSwipe = ['day', 'week', 'month', 'year', 'date'].includes(state.periodType);
+    const allowNext = canShiftForward();
     const prevSlide = $('donut-slide-prev');
     const nextSlide = $('donut-slide-next');
     if (canSwipe && prevSlide && nextSlide) {
       prevSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 474" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(-1), false)}</svg>`;
-      nextSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 474" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(1), false)}</svg>`;
+      nextSlide.innerHTML = allowNext
+        ? `<svg class="donut-svg" viewBox="0 0 400 474" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(1), false)}</svg>`
+        : '';
     } else if (prevSlide && nextSlide) {
       prevSlide.innerHTML = '';
       nextSlide.innerHTML = '';
@@ -1286,11 +1351,14 @@ function runMonthlyBackup() {
 
     // Pre-render prev & next period slides for smooth 60fps swipe in List View!
     const canSwipe = ['day', 'week', 'month', 'year', 'date'].includes(state.periodType);
+    const allowNext = canShiftForward();
     const prevSlide = $('list-slide-prev');
     const nextSlide = $('list-slide-next');
     if (canSwipe && prevSlide && nextSlide) {
       prevSlide.innerHTML = `<div class="transaction-groups">${buildTransactionListMarkup(getDataForOffset(-1).listItems)}</div>`;
-      nextSlide.innerHTML = `<div class="transaction-groups">${buildTransactionListMarkup(getDataForOffset(1).listItems)}</div>`;
+      nextSlide.innerHTML = allowNext
+        ? `<div class="transaction-groups">${buildTransactionListMarkup(getDataForOffset(1).listItems)}</div>`
+        : '';
     } else if (prevSlide && nextSlide) {
       prevSlide.innerHTML = '';
       nextSlide.innerHTML = '';
@@ -1327,6 +1395,7 @@ function runMonthlyBackup() {
 
   function render() {
     applyTheme();
+    clampAnchorToCurrentIfNeeded();
     const data = getFilteredData();
 
     $('active-account-subtitle').textContent = ACCOUNT_LABELS[state.account] || 'All accounts';
@@ -2582,7 +2651,14 @@ function runMonthlyBackup() {
     $('setting-carry-over').addEventListener('change', async (e) => saveSetting('carryOver', e.target.checked));
     $('setting-budget-mode').addEventListener('change', async (e) => { await saveSetting('budgetMode', e.target.checked); syncSettingsUI(); });
     $('setting-budget-amount').addEventListener('change', async (e) => { await saveSetting('budgetAmount', Math.max(0, Number(e.target.value) || 0)); showToast('Budget saved'); });
-    $('setting-future-records').addEventListener('change', async (e) => { await saveSetting('futureRecords', e.target.checked); showToast(e.target.checked ? 'Future entries included' : 'Future entries hidden'); });
+    $('setting-future-records').addEventListener('change', async (e) => {
+      await saveSetting('futureRecords', e.target.checked);
+      if (!e.target.checked) {
+        clampAnchorToCurrentIfNeeded();
+      }
+      render();
+      showToast(e.target.checked ? 'Future entries included' : 'Future entries hidden (snapped to current period)');
+    });
     $('setting-dark-theme').addEventListener('change', async (e) => { await saveSetting('darkTheme', e.target.checked); applyTheme(); });
     $('btn-passcode-setting').addEventListener('click', openPasscodeChanger);
 
@@ -2772,8 +2848,10 @@ function runMonthlyBackup() {
       }
       if (lockedAxis !== 'x') return;
       dx = deltaX;
+      // Block forward drag beyond current period when Future recurring records is OFF
       const width = stage.clientWidth || 360;
-      const pct = -33.3333 + (dx / width) * 33.3333;
+      const effectiveDx = (dx < 0 && !canShiftForward()) ? Math.max(-24, dx * 0.14) : dx;
+      const pct = -33.3333 + (effectiveDx / width) * 33.3333;
       track.style.transform = `translate3d(${pct}%, 0, 0)`;
     }, { passive: true });
 
@@ -2784,6 +2862,10 @@ function runMonthlyBackup() {
       track.classList.add('animating');
       if (lockedAxis === 'x' && Math.abs(dx) > width * 0.2) {
         const dir = dx < 0 ? 1 : -1;
+        if (dir === 1 && !canShiftForward()) {
+          track.style.transform = 'translate3d(-33.3333%, 0, 0)';
+          return;
+        }
         track.style.transform = dir === 1 ? 'translate3d(-66.6666%, 0, 0)' : 'translate3d(0%, 0, 0)';
         setTimeout(() => {
           track.classList.remove('animating');
@@ -2814,8 +2896,10 @@ function runMonthlyBackup() {
         if (!e.changedTouches.length) return;
         const delta = e.changedTouches[0].clientX - sx;
         if (Math.abs(delta) > 40) {
+          const dir = delta < 0 ? 1 : -1;
+          if (dir === 1 && !canShiftForward()) return;
           state.selectedCategory = null;
-          shiftPeriod(delta < 0 ? 1 : -1);
+          shiftPeriod(dir);
         }
       }, { passive: true });
     }
