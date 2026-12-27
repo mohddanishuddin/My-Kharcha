@@ -1043,7 +1043,28 @@ html[data-theme="light"] .settings-group-header {
 }
 
 .tall-modal {
-  max-height: 86dvh;
+  max-height: 84dvh;
+}
+
+.tall-modal .modal-body {
+  min-height: 0;
+  flex: 1;
+}
+
+.script-code-box {
+  background-color: #161616;
+  color: #D4F5DD;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 10px;
+  font-family: Consolas, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  flex: 1;
+  min-height: 120px;
+  max-height: 44dvh;
+  overflow: auto;
+  white-space: pre;
 }
 
 @keyframes slideUp {
@@ -1171,20 +1192,6 @@ html[data-theme="light"] .settings-group-header {
 .health-table td:first-child {
   text-align: left;
   color: var(--text-secondary);
-}
-
-.script-code-box {
-  background-color: #161616;
-  color: #D4F5DD;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  padding: 10px;
-  font-family: Consolas, Menlo, monospace;
-  font-size: 11px;
-  line-height: 1.4;
-  max-height: 300px;
-  overflow: auto;
-  white-space: pre;
 }
 
 .type-toggle-row {

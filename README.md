@@ -1,24 +1,19 @@
-# My Kharcha (v3) — Personal Expense Tracker PWA
+# My Kharcha (v4) — Personal Expense Tracker PWA
 
 Offline-first Personal Expense Tracker Progressive Web App inspired by Monefy Pro, built with Indian Rupee (`₹` / INR) formatting, dark charcoal theme by default, **Monefy Pro CSV import**, **30-day Recycle Bin**, and **Google Sheets Mirror Backup**.
 
-## What's New in v3
+## What's New in v4
 
-- **Apps Script Plain-Text Date Guard**: Calls `.setNumberFormat('@')` before every `.setValues(...)` write on both the Main Sheet and Mirror Sheet, and normalizes any existing JavaScript `Date` cells to `YYYY-MM-DD` strings in `Asia/Kolkata`.
-- **Safe Non-Forced Sync & Restore**:
-  - Health Check compares **active entry count, total income, total expense, net balance, sync version, and 2nd Mirror Sheet status** between Phone and Google Sheet.
-  - Default **Sync Now** always uses guarded non-forced sync; forced overwrite requires an explicit warning modal + 4-digit Edit Passcode.
-  - **Restore Sheet** blocks empty/invalid responses and always shows exact counts & totals + Edit Passcode verification before overwriting IndexedDB.
-- **Account Transfer Balance Fix**: Incoming/outgoing transfers in the current period are accurately reflected when viewing `Cash` or `UPI / Bank` balances (while staying neutral on `All accounts`).
-- **Pending Sync Visibility & Auto-Retry**: Failed, offline, or blocked syncs show a clear warning toast and a persistent **Pending sync** badge/banner, and automatically retry when the device comes back online.
-- **Upgraded CSV Importer**: Supports both `;` and `,` delimiters, parses European decimal commas (`-12,50`) and thousands commas (`26,500`), shows skipped row counts/reasons in the preview modal, and uses normal guarded sync after import.
-- **Clean Fresh Installs**: Removed dummy/sample seed entries (existing IndexedDB data is untouched).
-- **Sanitized JSON Backup Export**: Strips `passcode`, `syncSecret`, and `sheetsUrl` before saving exported JSON backups.
-- **UX Fixes**: Monthly budget bar shown only in **Month** view, future-date warning when `Future recurring records` is OFF, and Android/browser **Back button** (`popstate`) navigation back to Home instead of exiting the PWA.
+- **Complete Android/Browser Back Button Support**: `popstate` history tracking now covers **all** modals (`Recycle Bin`, `Confirm`, `PIN Passcode`, `Transfer`, `Date/Interval`, `Apps Script`, `Transaction`, `CSV Preview`, `Health Check`), Filter Drawer, Settings, and List view — pressing Back unwinds cleanly to Home without accidentally closing the app.
+- **CSV Single Decimal Comma Fix**: `parseMonefyAmount` now parses single decimal commas like `-12,5` as `-12.5` (matching `-12,50`), while keeping thousands commas like `26,500` and `1,25,000` accurate.
+- **Auto-Retry Pending Sync on Launch**: When the app opens online with a `pendingSync` flag, it automatically retries a guarded non-forced sync without requiring a manual banner tap.
+- **Mobile Apps Script Modal Scroll Fix**: `Copy Full Script` button is always visible inside the modal on small mobile screens.
 
-## Core Architecture
+## Core Architecture (Unchanged from v3)
 
-- **IndexedDB**: `my_kharcha_db` (v2 schema preserved — safe upgrade with zero data loss).
+- **IndexedDB**: `my_kharcha_db` (v2 schema preserved — zero data loss for existing entries).
+- **Apps Script Plain-Text Date Guard**: `.setNumberFormat('@')` before every `.setValues(...)` write on Main & Mirror Sheets + `normalizeDateCell()` in `Asia/Kolkata`.
+- **Safe Non-Forced Sync & Restore**: Guarded sync by default; forced overwrite & Sheet restore both require confirmation + 4-digit Edit Passcode.
+- **Sanitized JSON Backup Export**: Strips `passcode`, `syncSecret`, and `sheetsUrl`.
 - **30-Day Recycle Bin**: Soft-delete with 1-tap `UNDO` toast, Restore, and passcode-gated Delete Forever.
-- **Security**: 4-digit Edit Passcode (default `7860`, changeable in Settings, 5 wrong attempts = 1-minute lockout). Zero native `confirm()`/`alert()` dialogs and no Delete All Data / Danger Zone button.
 - **Safe Cache Refresh**: `Check / Reload Latest Update` clears **only** caches matching `kharcha` (never touches `khata` or `ledger` caches or IndexedDB).

@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v3';
+  const APP_VERSION = 'v4';
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -488,6 +488,7 @@ function runMonthlyBackup() {
     $('btn-confirm-ok').textContent = okLabel || 'Confirm';
     state.confirmCallback = onOk;
     $('confirm-modal-backdrop').classList.remove('hidden');
+    pushUiState('confirm-modal');
   }
 
   function closeConfirmModal() {
@@ -1411,8 +1412,8 @@ function runMonthlyBackup() {
     } else if (lastComma !== -1) {
       const decimals = s.length - lastComma - 1;
       const commaCount = (s.match(/,/g) || []).length;
-      if (commaCount === 1 && decimals === 2) {
-        // European decimal comma: -12,50 -> -12.50
+      if (commaCount === 1 && (decimals === 1 || decimals === 2)) {
+        // European decimal comma: -12,5 -> -12.5, -12,50 -> -12.50
         s = s.replace(',', '.');
       } else {
         // Thousands separator: 26,500 or 1,25,000
@@ -1592,6 +1593,7 @@ function runMonthlyBackup() {
     $('passcode-error').textContent = '';
     updatePasscodeDots();
     $('passcode-modal-backdrop').classList.remove('hidden');
+    pushUiState('passcode-modal');
     if (getLockRemainingMs() > 0) startLockCountdown();
   }
 
@@ -2027,9 +2029,7 @@ function runMonthlyBackup() {
   // -------------------- History / Back Button Navigation (Android PWA) --------------------
   function pushUiState(tag) {
     try {
-      if (!history.state || history.state.mkh !== tag) {
-        history.pushState({ mkh: tag }, '');
-      }
+      history.pushState({ mkh: tag, ts: Date.now() }, '');
     } catch (_) {}
   }
 
@@ -2170,6 +2170,7 @@ function runMonthlyBackup() {
           $('filter-end-date').value = state.customEnd || getTodayISO();
           $('date-modal-backdrop').dataset.mode = 'interval';
           $('date-modal-backdrop').classList.remove('hidden');
+          pushUiState('date-modal');
           return;
         }
         if (p === 'date') {
@@ -2180,6 +2181,7 @@ function runMonthlyBackup() {
           $('filter-start-date').value = formatDateISO(state.anchorDate);
           $('date-modal-backdrop').dataset.mode = 'date';
           $('date-modal-backdrop').classList.remove('hidden');
+          pushUiState('date-modal');
           return;
         }
         state.periodType = p;
@@ -2271,6 +2273,7 @@ function runMonthlyBackup() {
       $('transfer-note').value = '';
       $('transfer-date').value = getTodayISO();
       $('transfer-modal-backdrop').classList.remove('hidden');
+      pushUiState('transfer-modal');
       setTimeout(() => $('transfer-amount').focus(), 80);
     });
     $('btn-close-transfer').addEventListener('click', () => $('transfer-modal-backdrop').classList.add('hidden'));
@@ -2331,6 +2334,7 @@ function runMonthlyBackup() {
     $('btn-open-recycle-bin').addEventListener('click', () => {
       renderRecycleBinModal();
       $('recycle-modal-backdrop').classList.remove('hidden');
+      pushUiState('recycle-modal');
     });
     $('btn-close-recycle').addEventListener('click', () => $('recycle-modal-backdrop').classList.add('hidden'));
 
@@ -2389,6 +2393,7 @@ function runMonthlyBackup() {
     $('btn-open-script-guide').addEventListener('click', () => {
       $('apps-script-code').textContent = APPS_SCRIPT_TEMPLATE;
       $('script-modal-backdrop').classList.remove('hidden');
+      pushUiState('script-modal');
     });
     $('btn-close-script').addEventListener('click', () => $('script-modal-backdrop').classList.add('hidden'));
     $('btn-copy-script').addEventListener('click', async () => {
@@ -2441,6 +2446,10 @@ function runMonthlyBackup() {
       bindEvents();
       render();
       registerServiceWorker();
+      // Auto-retry pending sync on app open when online
+      if (state.settings.pendingSync && state.settings.sheetsUrl && navigator.onLine) {
+        runSync(false, true);
+      }
     } catch (err) {
       console.error('Init failed:', err);
       showToast('Error opening local database');
