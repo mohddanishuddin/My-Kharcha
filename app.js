@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v30';
+  const APP_VERSION = 'v31';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
   const SYNC_TRANSIENT_WARN_MS = 48 * 60 * 60 * 1000;
@@ -859,6 +859,13 @@ function runMonthlyBackup() {
       sheetSchemaVersion: Number(map.sheetSchemaVersion) || 0,
       passcode: (map.passcode && String(map.passcode).length === 4) ? String(map.passcode) : DEFAULT_PIN
     };
+    // Normalize legacy/invalid periodType or listMode values safely on upgrade
+    if (!['day', 'week', 'month', 'year', 'all', 'interval', 'date'].includes(state.periodType)) {
+      state.periodType = 'month';
+    }
+    if (!['date', 'category', 'amount'].includes(state.listMode)) {
+      state.listMode = 'date';
+    }
     // v30: Silently lock active account filter to 'all' (preserve stored tx.account untouched!)
     state.account = 'all';
 
@@ -2500,6 +2507,9 @@ function runMonthlyBackup() {
 
   function render() {
     applyTheme();
+    if (!['day', 'week', 'month', 'year', 'all', 'interval', 'date'].includes(state.periodType)) {
+      state.periodType = 'month';
+    }
     clampAnchorToCurrentIfNeeded();
     const data = getFilteredData();
 
@@ -4539,6 +4549,9 @@ function runMonthlyBackup() {
     } catch (err) {
       console.warn('Cache refresh skipped:', err);
     }
+    try {
+      await fetch(location.href, { cache: 'reload' });
+    } catch (_) {}
     setTimeout(() => location.reload(), 450);
   }
 
@@ -6045,7 +6058,7 @@ function runMonthlyBackup() {
 
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW skipped:', err));
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch((err) => console.warn('SW skipped:', err));
     }
   }
 
@@ -6069,7 +6082,7 @@ function runMonthlyBackup() {
       }
     } catch (err) {
       console.error('Init failed:', err);
-      showToast('Error opening local database');
+      showToast(state.db ? 'App failed to start — tap Reload in Settings' : 'Error opening local database');
     }
   }
 

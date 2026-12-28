@@ -1,9 +1,9 @@
-const CACHE_NAME = 'my-kharcha-v30';
+const CACHE_NAME = 'my-kharcha-v31';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=31',
+  './app.js?v=31',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -11,7 +11,17 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        ASSETS.map((asset) =>
+          fetch(new Request(asset, { cache: 'reload' }))
+            .then((res) => {
+              if (!res || !res.ok) throw new Error('Failed to precache ' + asset);
+              return cache.put(asset, res);
+            })
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -40,6 +50,22 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Network-first for HTML navigations so online users NEVER get mismatched HTML + cached JS
+  const isNav = req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+  if (isNav) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.status === 200) {
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', res.clone()));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+    );
     return;
   }
 

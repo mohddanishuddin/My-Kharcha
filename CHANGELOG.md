@@ -3,6 +3,11 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v31 — 2026-12-28 (Home Render Hotfix)
+- **Root Cause Fixed (HTML/JS Cache Mismatch on Upgrade):** When upgrading from `v29` to `v30`, unversioned `./app.js` and cache-first `sw.js` (plus GitHub Pages `max-age=600`) allowed `index.html` (`v30`) to execute alongside stale cached `app.js` (`v29`). Old `bindEvents()` crashed at `$('btn-trends-6m').addEventListener(...)` after binding `#btn-settings` and before `render()`, leaving the Home screen blank (empty date strip, no donut/budget bar, static `Balance ₹0`) while Settings still opened and showed `v30`.
+- **Versioned Assets & Atomic Network-First HTML:** Added cache-busting query strings (`./styles.css?v=31`, `./app.js?v=31`) in `index.html` and updated `sw.js` (`my-kharcha-v31`) to precache with `{ cache: 'reload' }`, serve HTML navigations **network-first** (offline fallback to cached `./index.html`), and register with `{ updateViaCache: 'none' }` so mismatched HTML/JS versions can never load together again.
+- **Upgrade Safety Hardening:** Normalized `periodType`/`listMode` safely on startup and render, refreshed `location.href` with `{ cache: 'reload' }` on manual Reload, and improved `init()` error toast reporting. `DB_NAME` (`my_kharcha_db`), `DB_VERSION` (`2`), and `SYNC_SCHEMA_VERSION` (`30`) remain untouched.
+
 ## v30 — 2026-12-28
 - **Trends & Insights 5-Tab Polish:** Removed `6M`/`12M` buttons and locked the rolling window to `12M` for `Top Cats`, `Expense`, and `Savings`. Separated `MoM Insights` into its own dedicated 5th tab (`Yearly` [default], `Top Cats`, `Expense`, `Savings`, `MoM`) so every chart gets generous vertical height (`viewBox 360×286`) on `360×640` and `390×800`.
 - **Clean 6-Button Sidebar & Single-Account Header:** Removed the `All accounts INR` dropdown, `Day`, and `Week` buttons from the Left Drawer (leaving `Month`, `Year`, `All`, `Interval`, `Choose date`, `Trends & Insights`), and removed the redundant `"All accounts"` header subtitle. Silently locked active filter to `'all'` without deleting or modifying stored `tx.account` values.
