@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=32" />
+  <link rel="stylesheet" href="./styles.css?v=33" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -132,7 +132,7 @@
             <button id="btn-toggle-from-list" class="side-bars-btn list-side-bars-btn" title="Chart view" aria-label="Switch to chart view">
               <span></span><span></span><span></span>
             </button>
-            <button id="btn-balance-top" class="balance-btn compact">Balance ₹0</button>
+            <button id="btn-balance-top" class="balance-btn compact">Spent ₹0</button>
             <div class="list-header-right">
               <button id="btn-calendar-toggle" class="list-icon-btn accent" title="Calendar Heatmap" aria-label="Toggle Calendar Heatmap">
                 <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -177,22 +177,17 @@
           <button id="btn-side-list-left" class="side-bars-btn" aria-label="Category-wise list" title="Category-wise list">
             <span></span><span></span><span></span>
           </button>
-          <button id="btn-balance" class="balance-btn">Balance ₹0</button>
+          <button id="btn-balance" class="balance-btn">Spent ₹0</button>
           <button id="btn-side-list-right" class="side-bars-btn" aria-label="Date-wise list" title="Date-wise list">
             <span></span><span></span><span></span>
           </button>
         </div>
 
-        <div class="action-buttons">
+        <div class="action-buttons single-fab">
           <button id="btn-add-expense" class="fab-outline expense" aria-label="Add expense" title="Add Expense">
-            <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
-              <line x1="6" y1="12" x2="18" y2="12" />
-            </svg>
-          </button>
-          <button id="btn-add-income" class="fab-outline income" aria-label="Add income" title="Add Income">
-            <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
-              <line x1="12" y1="6" x2="12" y2="18" />
-              <line x1="6" y1="12" x2="18" y2="12" />
+            <svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
+              <line x1="12" y1="5.5" x2="12" y2="18.5" />
+              <line x1="5.5" y1="12" x2="18.5" y2="12" />
             </svg>
           </button>
         </div>
@@ -212,7 +207,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v32</span>
+        <span class="version-badge-top">v33</span>
       </header>
 
       <div class="settings-body">
@@ -236,7 +231,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v32</span>
+            <span class="version-pill">v33</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -250,14 +245,14 @@
           </div>
         </div>
 
-        <!-- 2. Balance & Budgets -->
+        <!-- 2. Budgets & Recurring -->
         <div class="settings-card">
           <div class="settings-card-header">
-            <span class="settings-card-title">2. Balance &amp; Budgets</span>
+            <span class="settings-card-title">2. Budgets &amp; Recurring</span>
             <button type="button" class="help-q-btn" data-help="group-balance" aria-label="Help">?</button>
           </div>
 
-          <div class="settings-row">
+          <div id="row-carry-over" class="settings-row hidden">
             <label class="settings-row-main" for="setting-carry-over">
               <div class="settings-row-info">
                 <span class="settings-row-title">Carry over</span>
@@ -514,7 +509,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v32</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v33</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -577,7 +572,7 @@
               <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
             </svg>
           </button>
-          <button id="btn-entry-switch-type" class="icon-btn" aria-label="Switch Expense or Income" title="Switch Expense / Income">
+          <button id="btn-entry-switch-type" class="icon-btn hidden" aria-label="Expense only" title="Expense only" tabindex="-1">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="17 2 21 6 17 10" />
               <line x1="3" y1="6" x2="21" y2="6" />
@@ -987,13 +982,15 @@
       </header>
 
       <div class="trends-body">
-        <div id="trends-chart-tabs" class="trends-chart-tabs five-tabs" role="tablist" aria-label="Trends view">
+        <div id="trends-chart-tabs" class="trends-chart-tabs four-tabs" role="tablist" aria-label="Trends view">
           <button type="button" class="trends-tab-btn active" data-chart="yearly" role="tab" aria-selected="true">Yearly</button>
           <button type="button" class="trends-tab-btn" data-chart="categories" role="tab" aria-selected="false">Top Cats</button>
           <button type="button" class="trends-tab-btn" data-chart="expense" role="tab" aria-selected="false">Expense</button>
-          <button type="button" class="trends-tab-btn" data-chart="savings" role="tab" aria-selected="false">Savings</button>
           <button type="button" class="trends-tab-btn" data-chart="mom" role="tab" aria-selected="false">MoM</button>
         </div>
+
+        <!-- v33: Always-open Overall 12M Expense Sparkline (Top Cats tab) -->
+        <div id="trends-overall-spark-card" class="trends-card trends-overall-spark-card hidden"></div>
 
         <div id="trends-chart-card" class="trends-card trends-card-tall">
           <div id="trends-selected-banner" class="trends-selected-banner">Tap any bar to view details</div>
@@ -1038,6 +1035,17 @@
       </div>
     </section>
 
+    <!-- ==================== RECURRING EDIT / DELETE SCOPE SHEET (v33 Monefy Match) ==================== -->
+    <div id="rec-scope-modal-backdrop" class="modal-backdrop bottom-sheet-backdrop hidden">
+      <div class="rec-scope-sheet" role="dialog" aria-modal="true" aria-labelledby="rec-scope-title">
+        <div class="rec-scope-header">
+          <h3 id="rec-scope-title" class="rec-scope-title">Recurring record</h3>
+          <p id="rec-scope-sub" class="rec-scope-sub">Choose which entries to update</p>
+        </div>
+        <div id="rec-scope-options" class="rec-scope-options"></div>
+      </div>
+    </div>
+
     <!-- Floating Ghost Card for Date-Wise Long-Press Drag & Drop (v25) -->
     <div id="tx-drag-ghost" class="tx-drag-ghost hidden" aria-hidden="true"></div>
 
@@ -1048,6 +1056,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=32"></script>
+  <script src="./app.js?v=33"></script>
 </body>
 </html>

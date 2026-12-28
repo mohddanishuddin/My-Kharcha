@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v32';
+  const APP_VERSION = 'v33';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
   const SYNC_TRANSIENT_WARN_MS = 48 * 60 * 60 * 1000;
@@ -986,8 +986,14 @@ function runMonthlyBackup() {
     }
   }
 
+    // Active transactions (ALL rows — used for backup/sync/export/health so zero income rows are ever lost!)
   function getActiveTransactions() {
     return state.transactions.filter((t) => !t.deletedAt);
+  }
+
+  // v33 Pure Expense Mode: UI & analytics see ONLY expense entries (non-destructive!)
+  function getExpenseTransactions() {
+    return state.transactions.filter((t) => !t.deletedAt && t.type === 'expense');
   }
 
   function getDeletedTransactions() {
@@ -1143,37 +1149,24 @@ function runMonthlyBackup() {
     const categoryTotals = {};
     const listItems = [];
 
-    for (const tx of getActiveTransactions()) {
+    for (const tx of getExpenseTransactions()) {
       // Respect "Future recurring records" toggle (default OFF)
       if (!allowFuture && tx.date > todayISO) continue;
 
-      const inAccount = acc === 'all' ||
-        tx.account === acc ||
-        (tx.type === 'transfer' && (tx.fromAccount === acc || tx.toAccount === acc));
+      const inAccount = acc === 'all' || tx.account === acc;
       if (!inAccount) continue;
 
       const amt = Number(tx.amount) || 0;
 
-      if (start && tx.date < start) {
-        const impact = computeAccountImpact(tx, acc);
-        if (impact !== null) carryOver += impact;
-        continue;
-      }
+      if (start && tx.date < start) continue;
       if (end && tx.date > end) continue;
 
-      if (tx.type === 'income') {
-        periodIncome += amt;
-      } else if (tx.type === 'expense') {
-        periodExpense += amt;
-        categoryTotals[tx.category] = (categoryTotals[tx.category] || 0) + amt;
-      } else if (tx.type === 'transfer' && acc !== 'all') {
-        // Include current-period incoming (+amt) / outgoing (-amt) transfers in account balance
-        periodTransferNet += computeAccountImpact(tx, acc) || 0;
-      }
+      periodExpense += amt;
+      categoryTotals[tx.category] = (categoryTotals[tx.category] || 0) + amt;
 
       if (state.categoryFilter) {
         if (state.categoryFilter === '__others_grouped__') {
-          if (tx.type === 'transfer' || !state.othersCatIds.includes(tx.category)) continue;
+          if (!state.othersCatIds.includes(tx.category)) continue;
         } else if (tx.category !== state.categoryFilter) {
           continue;
         }
@@ -1182,7 +1175,7 @@ function runMonthlyBackup() {
       if (state.activeDateFilter && tx.date !== state.activeDateFilter) continue;
 
       if (q) {
-        const cat = getCategory(tx.type, tx.category);
+        const cat = getCategory('expense', tx.category);
         const hay = `${cat.name} ${tx.note || ''} ${tx.amount} ${tx.account || ''}`.toLowerCase();
         if (!hay.includes(q)) continue;
       }
@@ -1190,8 +1183,8 @@ function runMonthlyBackup() {
       listItems.push(tx);
     }
 
-    const effectiveCarry = state.settings.carryOver ? carryOver : 0;
-    const balance = effectiveCarry + periodIncome - periodExpense + periodTransferNet;
+    const effectiveCarry = 0;
+    const balance = -periodExpense;
 
     return {
       periodIncome,
@@ -1247,7 +1240,7 @@ function runMonthlyBackup() {
         labels.innerHTML = `<span class="period-label-current">${state.anchorDate.getFullYear()}</span>`;
       } else if (state.periodType === 'all') {
         const todayISO = getTodayISO();
-        const active = getActiveTransactions().filter((t) => t.date <= todayISO);
+        const active = getExpenseTransactions().filter((t) => t.date <= todayISO);
         if (active.length > 0) {
           const sorted = active.map((t) => t.date).sort();
           const endDate = sorted[sorted.length - 1] > todayISO ? todayISO : sorted[sorted.length - 1];
@@ -1271,8 +1264,7 @@ function runMonthlyBackup() {
     let totalCompletedExpense = 0;
     const catCompletedTotals = {};
 
-    for (const tx of getActiveTransactions()) {
-      if (tx.type !== 'expense') continue;
+    for (const tx of getExpenseTransactions()) {
       if (!tx.date || tx.date >= currentMonthStart) continue;
       const amt = Number(tx.amount) || 0;
       if (amt <= 0) continue;
@@ -1355,8 +1347,8 @@ function runMonthlyBackup() {
       const allowFuture = !!state.settings.futureRecords;
       const todayISO = getTodayISO();
       let prevSpend = 0;
-      for (const tx of getActiveTransactions()) {
-        if (tx.type !== 'expense' || !tx.date) continue;
+      for (const tx of getExpenseTransactions()) {
+        if (!tx.date) continue;
         if (!allowFuture && tx.date > todayISO) continue;
         if (tx.date.slice(0, 7) !== prevYM) continue;
         const dNum = Number(tx.date.slice(8, 10)) || 0;
@@ -1378,8 +1370,8 @@ function runMonthlyBackup() {
       const allowFuture = !!state.settings.futureRecords;
       const todayISO = getTodayISO();
       let prevSpend = 0;
-      for (const tx of getActiveTransactions()) {
-        if (tx.type !== 'expense' || !tx.date) continue;
+      for (const tx of getExpenseTransactions()) {
+        if (!tx.date) continue;
         if (!allowFuture && tx.date > todayISO) continue;
         if (tx.date.slice(0, 4) === prevYr) prevSpend += Number(tx.amount) || 0;
       }
@@ -1809,17 +1801,23 @@ function runMonthlyBackup() {
         </g>
       `);
     } else if (isInteractive && state.donutCenterFlipped) {
-      // v32: Interactive Donut Center View 2 — Snapshot (Savings Rate, Est/Avg, Same-Date Pace)
+      // v33 Pure Expense Mode: Donut Center View 2 — Snapshot (% of Budget / entries, Est/Avg, Same-Date Pace)
       const snap = computePeriodSnapshot(data);
-      const rateColor = snap.income <= 0 ? 'var(--text-secondary)' : (snap.savingsRate >= 0 ? 'var(--green)' : 'var(--red)');
-      const rateText = snap.income <= 0
-        ? '0% Saved'
-        : (snap.savingsRate >= 0 ? `${snap.savingsRate}% Saved` : `${snap.savingsRate}% Deficit`);
-      const estText = snap.isMonth
+      const isMonthOrYear = snap.isMonth || snap.isYear;
+      const stats = (isMonthOrYear && state.settings.budgetMode) ? computeCompletedMonthsStats() : null;
+      const effMonthly = stats ? getEffectiveMonthlyBudget(stats) : 0;
+      const effBudget = snap.isYear ? effMonthly * 12 : effMonthly;
+      const useBudget = isMonthOrYear && state.settings.budgetMode && effBudget > 0;
+      const entryCnt = (data.listItems || []).length;
+      const line1Text = useBudget
+        ? `${Math.round((snap.expense / effBudget) * 100)}% of Budget`
+        : `${entryCnt} ${entryCnt === 1 ? 'entry' : 'entries'}`;
+      const line1Color = useBudget
+        ? (snap.expense <= effBudget ? 'var(--green)' : 'var(--red)')
+        : 'var(--text-primary)';
+      const estText = snap.isMonth || snap.isYear
         ? (snap.isCurrent ? `Est: ~${formatCompactINR(snap.estTotal)}` : `Avg ${formatINR(snap.dailyAvg)}/d`)
-        : (snap.isYear
-          ? (snap.isCurrent ? `Est: ~${formatCompactINR(snap.estTotal)}` : `Avg ${formatINR(snap.dailyAvg)}/d`)
-          : `Net ${formatCompactINR(snap.net)}`);
+        : `Avg ${formatINR(snap.dailyAvg)}/d`;
       let paceText = '';
       let paceColor = 'var(--text-secondary)';
       if (snap.hasPace) {
@@ -1827,32 +1825,46 @@ function runMonthlyBackup() {
         paceText = `${snap.paceLabel}: ${sign}${formatCompactINR(snap.paceDiff)}`;
         paceColor = snap.paceDiff <= 0 ? 'var(--green)' : 'var(--red)';
       } else {
-        paceText = `Net ${formatCompactINR(snap.net)}`;
-        paceColor = snap.net >= 0 ? 'var(--green)' : 'var(--red)';
+        paceText = `${entryCnt} ${entryCnt === 1 ? 'expense' : 'expenses'}`;
+        paceColor = 'var(--text-secondary)';
       }
       parts.push(`<circle cx="${cx}" cy="${cy}" r="${rInner + 0.4}" fill="var(--bg-main)" shape-rendering="geometricPrecision" />`);
       parts.push(`
         <g class="donut-center-flip-zone donut-center-snapshot" role="button" aria-label="Show totals">
-          <circle cx="${cx}" cy="${cy}" r="66" fill="rgba(105,201,136,0.06)" stroke="rgba(105,201,136,0.28)" stroke-width="1" />
-          <text x="${cx}" y="${cy - 22}" text-anchor="middle" fill="${rateColor}" font-size="14.5" font-weight="600">${escapeHTML(rateText)}</text>
+          <circle cx="${cx}" cy="${cy}" r="66" fill="rgba(232,125,132,0.06)" stroke="rgba(232,125,132,0.28)" stroke-width="1" />
+          <text x="${cx}" y="${cy - 22}" text-anchor="middle" fill="${line1Color}" font-size="14" font-weight="600">${escapeHTML(line1Text)}</text>
           <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--text-primary)" font-size="13.5" font-weight="500">${escapeHTML(estText)}</text>
           <text x="${cx}" y="${cy + 27}" text-anchor="middle" fill="${paceColor}" font-size="11.2" font-weight="500">${escapeHTML(paceText)}</text>
           <text x="${cx}" y="${cy + 46}" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" opacity="0.72">tap to flip</text>
         </g>
       `);
     } else {
-      // Concentric crisp dark inner mask circle for 100% smooth inner edge
+      // v33 Pure Expense Mode: Crisp 2-line center (Expense + Budget Left/Over or Avg/d)
       parts.push(`<circle cx="${cx}" cy="${cy}" r="${rInner + 0.4}" fill="var(--bg-main)" shape-rendering="geometricPrecision" />`);
-      const carryColor = data.carryOver >= 0 ? 'var(--green)' : 'var(--red)';
-      const incId = isInteractive ? ' id="donut-val-income"' : '';
+      const snap = computePeriodSnapshot(data);
+      const isMonthOrYear = snap.isMonth || snap.isYear;
+      const stats = (isMonthOrYear && state.settings.budgetMode) ? computeCompletedMonthsStats() : null;
+      const effMonthly = stats ? getEffectiveMonthlyBudget(stats) : 0;
+      const effBudget = snap.isYear ? effMonthly * 12 : effMonthly;
+      let subText = `Avg ${formatINR(snap.dailyAvg)}/d`;
+      let subColor = 'var(--text-secondary)';
+      if (isMonthOrYear && state.settings.budgetMode && effBudget > 0) {
+        const rem = effBudget - snap.expense;
+        if (rem >= 0) {
+          subText = `Left ${formatINR(rem)}`;
+          subColor = 'var(--green)';
+        } else {
+          subText = `Over ${formatINR(Math.abs(rem))}`;
+          subColor = 'var(--red)';
+        }
+      }
       const expId = isInteractive ? ' id="donut-val-expense"' : '';
-      const carId = isInteractive ? ' id="donut-val-carry"' : '';
+      const subId = isInteractive ? ' id="donut-val-sub"' : '';
       parts.push(`
         <g class="${isInteractive ? 'donut-center-flip-zone' : ''}"${isInteractive ? ' role="button" aria-label="Flip donut snapshot"' : ''}>
           ${isInteractive ? `<circle cx="${cx}" cy="${cy}" r="66" fill="transparent" />` : ''}
-          <text${incId} x="${cx}" y="${cy - 22}" text-anchor="middle" fill="var(--green)" font-size="18.5" font-weight="500">${formatINR(data.periodIncome)}</text>
-          <text${expId} x="${cx}" y="${cy + 6}" text-anchor="middle" fill="var(--red)" font-size="18.5" font-weight="500">${formatINR(data.periodExpense)}</text>
-          <text${carId} x="${cx}" y="${cy + 32}" text-anchor="middle" fill="${carryColor}" font-size="16" font-weight="500" opacity="${data.carryOver === 0 ? '0.72' : '1'}">${formatINR(data.carryOver)}</text>
+          <text${expId} x="${cx}" y="${cy - 8}" text-anchor="middle" fill="var(--red)" font-size="21.5" font-weight="600">${formatINR(data.periodExpense)}</text>
+          <text${subId} x="${cx}" y="${cy + 20}" text-anchor="middle" fill="${subColor}" font-size="14.5" font-weight="500">${escapeHTML(subText)}</text>
         </g>
       `);
     }
@@ -1933,11 +1945,9 @@ function runMonthlyBackup() {
       svg.classList.add('donut-crossfade');
     }
 
-    // Rolling counters for center totals when in View 1
+    // Rolling counter for center Expense total when in View 1
     if (!state.selectedCategory && !state.donutCenterFlipped) {
-      animateCounter($('donut-val-income'), 'donutIncome', data.periodIncome, formatINR, 240);
       animateCounter($('donut-val-expense'), 'donutExpense', data.periodExpense, formatINR, 240);
-      animateCounter($('donut-val-carry'), 'donutCarry', data.carryOver, formatINR, 240);
     }
 
     // Pre-render adjacent prev & next period slides (block next when futureRecords is OFF at current period)
@@ -2120,86 +2130,32 @@ function runMonthlyBackup() {
     }).join('');
   }
 
-  function buildCategoryWiseListMarkup(items, carryOver = 0) {
-    const showCarryOver = !!state.settings.carryOver &&
-      carryOver !== 0 &&
-      state.periodType !== 'all' &&
-      state.searchQuery.trim() === '' &&
-      !state.categoryFilter &&
-      !state.activeDateFilter;
-
-    let carryOverHtml = '';
-    if (showCarryOver) {
-      const coExpanded = state.expandedCats.has('__carry_over__');
-      const coColor = carryOver > 0 ? 'income' : 'expense';
-      const coStroke = state.settings.darkTheme ? '#A8A8A8' : '#64748B';
-      carryOverHtml = `
-        <div class="date-group cat-mode-group carry-over-group ${coExpanded ? '' : 'collapsed'}" data-cat-group="__carry_over__">
-          <button type="button" class="cat-group-header" data-toggle-cat="__carry_over__">
-            <div class="cat-group-left">
-              <svg class="chevron cat-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-              <span class="cat-group-icon">
-                <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="${coStroke}" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
-                  ${CARRY_OVER_SVG}
-                </svg>
-              </span>
-              <span class="cat-group-name">Carry over</span>
-              <span class="count-badge">1</span>
-            </div>
-            <span class="cat-group-total ${coColor}">${formatINR(carryOver)}</span>
-          </button>
-          <div class="date-group-items">
-            <div class="date-group-items-inner">
-              <div class="tx-item-readonly">
-                <div class="tx-item-left">
-                  <span class="tx-dot ${coColor}"></span>
-                  <div class="tx-info">
-                    <div class="tx-cat">Carry over</div>
-                    <div class="tx-note">Previous period balance</div>
-                  </div>
-                </div>
-                <div class="tx-amount-col">
-                  <div class="tx-amount ${coColor}">${formatINR(carryOver)}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    if (items.length === 0 && !showCarryOver) {
+  function buildCategoryWiseListMarkup(items) {
+    if (items.length === 0) {
       return `
         <div class="empty-state">
-          No transactions found for this period.<br/>
-          Tap <strong>+</strong> or <strong>−</strong> below to add one.
+          No expenses found for this period.<br/>
+          Tap <strong>+</strong> below to add one.
         </div>
       `;
     }
 
-    // Group non-transfer transactions by (type + category)
+    // Pure Expense Mode: group expenses by category (highest -> lowest)
     const map = {};
     for (const tx of items) {
-      if (tx.type === 'transfer') continue;
-      const key = `${tx.type}::${tx.category}`;
+      if (tx.type !== 'expense') continue;
+      const key = `expense::${tx.category}`;
       if (!map[key]) {
-        map[key] = { key, type: tx.type, category: tx.category, total: 0, items: [] };
+        map[key] = { key, type: 'expense', category: tx.category, total: 0, items: [] };
       }
       map[key].total += Number(tx.amount) || 0;
       map[key].items.push(tx);
     }
 
-    const groups = Object.values(map);
-    if (groups.length === 0 && !showCarryOver) {
-      return `<div class="empty-state">No income or expense entries for this period.</div>`;
+    const ordered = Object.values(map).sort((a, b) => b.total - a.total);
+    if (ordered.length === 0) {
+      return `<div class="empty-state">No expenses for this period.</div>`;
     }
-
-    // Sort: Income categories first (highest -> lowest), then Expense categories (highest -> lowest)
-    const incomeGroups = groups.filter((g) => g.type === 'income').sort((a, b) => b.total - a.total);
-    const expenseGroups = groups.filter((g) => g.type !== 'income').sort((a, b) => b.total - a.total);
-    const ordered = [...incomeGroups, ...expenseGroups];
 
     const isMonth = state.periodType === 'month';
     const isYear = state.periodType === 'year';
@@ -2207,7 +2163,7 @@ function runMonthlyBackup() {
     const budgetMult = isYear ? 12 : 1;
     const completedStats = showCatBudgets ? computeCompletedMonthsStats() : null;
 
-    return carryOverHtml + ordered.map((g) => {
+    return ordered.map((g) => {
       const cat = getCategory(g.type, g.category);
       const isExpanded = state.expandedCats.has(g.key);
       let miniBudgetHtml = '';
@@ -2375,17 +2331,11 @@ function runMonthlyBackup() {
       bar.textContent = '';
       return;
     }
-    let expenseSum = 0;
-    let incomeSum = 0;
-    for (const tx of items) {
-      const amt = Number(tx.amount) || 0;
-      if (tx.type === 'expense') expenseSum += amt;
-      else if (tx.type === 'income') incomeSum += amt;
-    }
-    const netSum = expenseSum - incomeSum;
-    const label = items.length === 1 ? 'entry' : 'entries';
-    bar.textContent = `${items.length} ${label} • Expense ${formatINR(expenseSum)} • Income ${formatINR(incomeSum)}`;
-    bar.setAttribute('data-net', String(netSum));
+    const expItems = items.filter((tx) => tx.type === 'expense');
+    const expenseSum = expItems.reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+    const label = expItems.length === 1 ? 'entry' : 'entries';
+    bar.textContent = `${expItems.length} ${label} • Spent ${formatINR(expenseSum)}`;
+    bar.setAttribute('data-net', String(expenseSum));
     bar.classList.remove('hidden');
   }
 
@@ -2873,11 +2823,13 @@ function runMonthlyBackup() {
       chip.classList.add('hidden');
     }
 
-    const balFmt = (v) => `Balance ${formatINR(v)}`;
-    animateCounter($('btn-balance'), 'balanceMain', data.balance, balFmt, 240);
-    animateCounter($('btn-balance-top'), 'balanceTop', data.balance, balFmt, 240);
-    $('btn-balance').classList.toggle('negative', data.balance < 0);
-    $('btn-balance-top').classList.toggle('negative', data.balance < 0);
+    const spentFmt = (v) => `Spent ${formatINR(v)}`;
+    animateCounter($('btn-balance'), 'balanceMain', data.periodExpense, spentFmt, 240);
+    animateCounter($('btn-balance-top'), 'balanceTop', data.periodExpense, spentFmt, 240);
+    $('btn-balance').classList.add('expense-pill');
+    $('btn-balance-top').classList.add('expense-pill');
+    $('btn-balance').classList.remove('negative');
+    $('btn-balance-top').classList.remove('negative');
 
     const isChart = state.view === 'chart';
     $('chart-view').classList.toggle('active', isChart);
@@ -2891,7 +2843,8 @@ function runMonthlyBackup() {
   }
 
   function syncSettingsUI() {
-    $('setting-carry-over').checked = !!state.settings.carryOver;
+    const carryEl = $('setting-carry-over');
+    if (carryEl) carryEl.checked = !!state.settings.carryOver;
     $('setting-budget-mode').checked = !!state.settings.budgetMode;
     $('budget-amount-row').classList.toggle('hidden', !state.settings.budgetMode);
     const catBudgetRow = $('row-category-budgets');
@@ -3277,6 +3230,7 @@ function runMonthlyBackup() {
     for (let rIdx = 0; rIdx < rules.length; rIdx++) {
       const rule = rules[rIdx];
       if (!rule || !rule.active || !rule.id || !rule.startOn) continue;
+      if (rule.type === 'income') continue;
       if (targetRuleId && rule.id !== targetRuleId) continue;
 
       const skippedSet = new Set(Array.isArray(rule.skippedDates) ? rule.skippedDates : []);
@@ -3405,6 +3359,7 @@ function runMonthlyBackup() {
     const list = $('recurring-rules-list');
     if (!list) return;
     const rules = (Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules : [])
+      .filter((r) => r && r.type !== 'income')
       .slice()
       .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
 
@@ -3670,8 +3625,7 @@ function runMonthlyBackup() {
     const byType = new Map();
     const anyType = new Map();
 
-    for (const tx of getActiveTransactions()) {
-      if (tx.type === 'transfer') continue;
+    for (const tx of getExpenseTransactions()) {
       if (String(tx.note || '').trim().toLowerCase() !== q) continue;
       const ts = (Date.parse(tx.date) || 0) + (Number(tx.createdAt) || 0) % 86400000;
       const key = `${tx.type}::${tx.category}`;
@@ -3812,7 +3766,7 @@ function runMonthlyBackup() {
     const qLower = q.toLowerCase();
     const map = new Map();
 
-    for (const tx of getActiveTransactions()) {
+    for (const tx of getExpenseTransactions()) {
       const note = String(tx.note || '').trim();
       if (!note) continue;
       const key = note.toLowerCase();
@@ -3991,9 +3945,9 @@ function runMonthlyBackup() {
     updateEntryUI();
   }
 
-  function openTransactionModal(type = 'expense', categoryId = null) {
+  function openTransactionModal(_type = 'expense', categoryId = null) {
     state.editingTxId = null;
-    state.entryType = type;
+    state.entryType = 'expense';
     state.entryAccount = state.account === 'all' ? 'upi_bank' : state.account;
     state.entryDate = getTodayISO();
     state.entryCategory = categoryId || null;
@@ -4014,7 +3968,7 @@ function runMonthlyBackup() {
 
   function openEditTransactionModal(tx) {
     state.editingTxId = tx.id;
-    state.entryType = tx.type;
+    state.entryType = 'expense';
     state.entryAccount = tx.account || 'upi_bank';
     state.entryDate = tx.date;
     state.entryCategory = tx.category;
@@ -4040,6 +3994,169 @@ function runMonthlyBackup() {
     popUiState('entry-screen');
   }
 
+    // v33: Monefy-Style Recurring Edit & Delete Scope Bottom Sheet
+    function closeRecurringScopeSheet(onAfterPop = null) {
+      const bd = $('rec-scope-modal-backdrop');
+      if (bd) bd.classList.add('hidden');
+      popUiState('rec-scope-modal', onAfterPop);
+    }
+
+    function openRecurringScopeSheet(title, subtitle, options) {
+      const bd = $('rec-scope-modal-backdrop');
+      const tEl = $('rec-scope-title');
+      const sEl = $('rec-scope-sub');
+      const listEl = $('rec-scope-options');
+      if (!bd || !listEl) return;
+      if (tEl) tEl.textContent = title;
+      if (sEl) sEl.textContent = subtitle;
+      listEl.innerHTML = options.map((opt, idx) => `
+        <button type="button" class="rec-scope-btn${opt.variant ? ' ' + opt.variant : ''}" data-scope-idx="${idx}">
+          ${escapeHTML(opt.label)}
+        </button>
+      `).join('');
+      listEl.querySelectorAll('.rec-scope-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-scope-idx'));
+          const chosen = options[idx];
+          hapticTap(10);
+          closeRecurringScopeSheet(() => {
+            if (chosen && typeof chosen.onSelect === 'function') chosen.onSelect();
+          });
+        });
+      });
+      bd.classList.remove('hidden');
+      pushUiState('rec-scope-modal');
+    }
+
+    async function applyRecurringEditScope(scope, tx, prevTx, attachedRuleId) {
+      const ruleId = prevTx.recurringRuleId;
+      const rules = Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules.slice() : [];
+      const rIdx = rules.findIndex((r) => r && r.id === ruleId);
+
+      if (scope === 'single') {
+        await dbPut(STORE_TX, tx);
+        state.transactions = state.transactions.map((t) => (t.id === tx.id ? tx : t));
+        showToast('Updated this record only');
+      } else if (scope === 'future') {
+        if (rIdx !== -1) {
+          rules[rIdx] = {
+            ...rules[rIdx],
+            type: 'expense',
+            amount: tx.amount,
+            category: tx.category,
+            account: tx.account,
+            note: tx.note,
+            updatedAt: Date.now()
+          };
+          await saveSetting('recurringRules', rules);
+        }
+        const updatedList = [];
+        for (const t of state.transactions) {
+          if (t.id === tx.id) {
+            await dbPut(STORE_TX, tx);
+            updatedList.push(tx);
+          } else if (!t.deletedAt && t.recurringRuleId === ruleId && t.date >= prevTx.date) {
+            const nt = { ...t, type: 'expense', amount: tx.amount, category: tx.category, account: tx.account, note: tx.note };
+            await dbPut(STORE_TX, nt);
+            updatedList.push(nt);
+          } else {
+            updatedList.push(t);
+          }
+        }
+        state.transactions = updatedList;
+        showToast('Updated this & future recurring records');
+      } else if (scope === 'all') {
+        if (rIdx !== -1) {
+          rules[rIdx] = {
+            ...rules[rIdx],
+            type: 'expense',
+            amount: tx.amount,
+            category: tx.category,
+            account: tx.account,
+            note: tx.note,
+            updatedAt: Date.now()
+          };
+          await saveSetting('recurringRules', rules);
+        }
+        const updatedList = [];
+        for (const t of state.transactions) {
+          if (t.id === tx.id) {
+            await dbPut(STORE_TX, tx);
+            updatedList.push(tx);
+          } else if (!t.deletedAt && t.recurringRuleId === ruleId) {
+            const nt = { ...t, type: 'expense', amount: tx.amount, category: tx.category, account: tx.account, note: tx.note };
+            await dbPut(STORE_TX, nt);
+            updatedList.push(nt);
+          } else {
+            updatedList.push(t);
+          }
+        }
+        state.transactions = updatedList;
+        showToast('Updated all linked recurring records');
+      }
+      if (attachedRuleId) {
+        await materializeRecurringRules(attachedRuleId);
+      }
+      closeTxModal();
+      render();
+      queueSync();
+    }
+
+    async function applyRecurringDeleteScope(scope, tx) {
+      const ruleId = tx.recurringRuleId;
+      const nowTs = Date.now();
+      if (scope === 'single') {
+        closeTxModal();
+        await softDeleteTransaction(tx.id);
+        return;
+      }
+      if (scope === 'future') {
+        const rules = Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules.slice() : [];
+        const rIdx = rules.findIndex((r) => r && r.id === ruleId);
+        const skipped = new Set(rIdx !== -1 && Array.isArray(rules[rIdx].skippedDates) ? rules[rIdx].skippedDates : []);
+        for (const t of state.transactions) {
+          if (!t.deletedAt && t.recurringRuleId === ruleId && t.date >= tx.date) {
+            t.deletedAt = nowTs;
+            if (t.recurringDate) skipped.add(t.recurringDate);
+            else if (t.date) skipped.add(t.date);
+            await dbPut(STORE_TX, t);
+          }
+        }
+        if (rIdx !== -1) {
+          const prevDay = addDaysLocalISO(tx.date, -1);
+          const shouldPause = !rules[rIdx].startOn || prevDay < rules[rIdx].startOn;
+          rules[rIdx] = {
+            ...rules[rIdx],
+            stopOn: prevDay,
+            active: shouldPause ? false : rules[rIdx].active,
+            skippedDates: Array.from(skipped).sort(),
+            updatedAt: nowTs
+          };
+          await saveSetting('recurringRules', rules);
+        }
+        closeTxModal();
+        render();
+        showToast('Deleted this & future recurring records');
+        queueSync();
+        return;
+      }
+      if (scope === 'all') {
+        for (const t of state.transactions) {
+          if (!t.deletedAt && t.recurringRuleId === ruleId) {
+            t.deletedAt = nowTs;
+            await dbPut(STORE_TX, t);
+          }
+        }
+        const nextRules = (Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules : [])
+          .filter((r) => r && r.id !== ruleId);
+        await saveSetting('recurringRules', nextRules);
+        closeTxModal();
+        render();
+        showToast('Deleted all linked recurring records & rule');
+        queueSync();
+      }
+    }
+
   async function saveCurrentEntry() {
     const amount = safeEvaluateExpression(state.entryExpr);
     state.entryExpr = String(amount);
@@ -4057,7 +4174,7 @@ function runMonthlyBackup() {
     const prevTx = state.editingTxId ? state.transactions.find((t) => t.id === state.editingTxId) : null;
     const tx = {
       id: state.editingTxId || generateId(),
-      type: state.entryType,
+      type: 'expense',
       category: state.entryCategory,
       amount,
       account: state.entryAccount,
@@ -4068,6 +4185,21 @@ function runMonthlyBackup() {
       createdAt: prevTx ? (prevTx.createdAt || Date.now()) : Date.now(),
       deletedAt: null
     };
+
+    // v33: If editing an existing recurring expense, ask scope BEFORE saving!
+    if (prevTx && prevTx.recurringRuleId && !state.entryRecurringConfig) {
+      openRecurringScopeSheet(
+        'Save recurring changes',
+        'Choose which entries should be updated',
+        [
+          { label: 'THIS RECORD ONLY', variant: 'primary', onSelect: () => applyRecurringEditScope('single', tx, prevTx, null) },
+          { label: 'THIS AND FUTURE RECORDS', onSelect: () => applyRecurringEditScope('future', tx, prevTx, null) },
+          { label: 'ALL RECORDS', onSelect: () => applyRecurringEditScope('all', tx, prevTx, null) },
+          { label: 'DO NOT SAVE CHANGES', variant: 'muted', onSelect: () => {} }
+        ]
+      );
+      return;
+    }
 
     // v30: Save / attach recurring rule (with deterministic startOn tagging + safe backfill up to TODAY!)
     let attachedRuleId = null;
@@ -4086,7 +4218,7 @@ function runMonthlyBackup() {
         id: ruleId,
         active: true,
         updatedAt: Date.now(),
-        type: tx.type,
+        type: 'expense',
         amount: tx.amount,
         category: tx.category,
         account: tx.account,
@@ -4097,7 +4229,6 @@ function runMonthlyBackup() {
         monthMode: cfg.monthMode || 'sameDay',
         reminder: cfg.reminder || 'NEVER'
       };
-      // If startOn is in the past and user explicitly edited/created a rule, only skip startOn itself (saved tx covers it)
       if (existingIdx === -1 && baseStart <= todayISO) {
         updatedRule.lastGeneratedDate = null;
       }
@@ -4111,10 +4242,10 @@ function runMonthlyBackup() {
     const isFutureHidden = tx.date > getTodayISO() && !state.settings.futureRecords;
     if (state.editingTxId) {
       state.transactions = state.transactions.map((t) => (t.id === tx.id ? tx : t));
-      showToast(isFutureHidden ? 'Updated (hidden until Future records is ON)' : 'Transaction updated');
+      showToast(isFutureHidden ? 'Updated (hidden until Future records is ON)' : 'Expense updated');
     } else {
       state.transactions.push(tx);
-      showToast(isFutureHidden ? 'Saved future entry (hidden from current Balance)' : (tx.type === 'income' ? 'Income added' : 'Expense added'));
+      showToast(isFutureHidden ? 'Saved future expense (hidden until enabled)' : 'Expense added');
     }
     if (attachedRuleId) {
       const gen = await materializeRecurringRules(attachedRuleId);
@@ -4946,6 +5077,7 @@ function runMonthlyBackup() {
     }
     // Priority order: close topmost modal -> drawer -> settings -> list -> home
     const modals = [
+      'rec-scope-modal-backdrop',
       'recurring-modal-backdrop',
       'recurring-list-modal-backdrop',
       'cat-budgets-modal-backdrop',
@@ -5300,11 +5432,11 @@ function runMonthlyBackup() {
     const subEl = $('trends-account-subtitle');
     if (subEl) subEl.textContent = ACCOUNT_LABELS[state.account] || 'All accounts';
 
-    const mode = ['yearly', 'categories', 'expense', 'savings', 'mom'].includes(state.trendsChartMode)
+    const mode = ['yearly', 'categories', 'expense', 'mom'].includes(state.trendsChartMode)
       ? state.trendsChartMode
       : 'yearly';
     state.trendsChartMode = mode;
-    // v30: Fixed 12M rolling window for Top Cats, Expense & Savings (6M/12M toggle removed)
+    // v30: Fixed 12M rolling window for Top Cats & Expense (6M/12M toggle removed)
     state.trendsRange = 12;
 
     document.querySelectorAll('#trends-chart-tabs .trends-tab-btn').forEach((tb) => {
@@ -5314,12 +5446,14 @@ function runMonthlyBackup() {
     });
 
     const chartCard = $('trends-chart-card');
+    const overallSparkEl = $('trends-overall-spark-card');
     const sumGridEl = $('trends-summary-grid');
     const paceCardEl = $('trends-pace-card');
     const top5CardEl = $('trends-top5-card');
     const momPanelEl = $('trends-mom-panel');
     const isMomTab = mode === 'mom';
     if (chartCard) chartCard.classList.toggle('hidden', isMomTab);
+    if (overallSparkEl) overallSparkEl.classList.toggle('hidden', mode !== 'categories');
     if (sumGridEl) sumGridEl.classList.toggle('hidden', isMomTab);
     if (paceCardEl) paceCardEl.classList.toggle('hidden', mode !== 'expense');
     if (top5CardEl) top5CardEl.classList.toggle('hidden', mode !== 'yearly');
@@ -5345,60 +5479,47 @@ function runMonthlyBackup() {
     const curCatTotals = {};
     const prevCatTotals = {};
 
-    for (const tx of getActiveTransactions()) {
-      if (tx.type === 'transfer') continue;
+    for (const tx of getExpenseTransactions()) {
       if (!tx.date || (!allowFuture && tx.date > todayISO)) continue;
       const ym = tx.date.slice(0, 7);
       const yr = tx.date.slice(0, 4);
       const amt = Number(tx.amount) || 0;
       if (/^\d{4}$/.test(yr)) {
         if (!yearMap[yr]) yearMap[yr] = { year: yr, income: 0, expense: 0 };
-        if (tx.type === 'income') yearMap[yr].income += amt;
-        else if (tx.type === 'expense') yearMap[yr].expense += amt;
+        yearMap[yr].expense += amt;
       }
       if (monthSet.has(ym)) {
-        if (tx.type === 'income') buckets[ym].income += amt;
-        else if (tx.type === 'expense') {
-          buckets[ym].expense += amt;
-          catWindowTotals[tx.category] = (catWindowTotals[tx.category] || 0) + amt;
-          if (!catMonthlySeries[tx.category]) catMonthlySeries[tx.category] = {};
-          catMonthlySeries[tx.category][ym] = (catMonthlySeries[tx.category][ym] || 0) + amt;
-        }
+        buckets[ym].expense += amt;
+        catWindowTotals[tx.category] = (catWindowTotals[tx.category] || 0) + amt;
+        if (!catMonthlySeries[tx.category]) catMonthlySeries[tx.category] = {};
+        catMonthlySeries[tx.category][ym] = (catMonthlySeries[tx.category][ym] || 0) + amt;
       }
-      if (tx.type === 'expense') {
-        if (ym === curYM) curCatTotals[tx.category] = (curCatTotals[tx.category] || 0) + amt;
-        else if (ym === prevYM) prevCatTotals[tx.category] = (prevCatTotals[tx.category] || 0) + amt;
-      }
+      if (ym === curYM) curCatTotals[tx.category] = (curCatTotals[tx.category] || 0) + amt;
+      else if (ym === prevYM) prevCatTotals[tx.category] = (prevCatTotals[tx.category] || 0) + amt;
     }
 
     const years = Object.values(yearMap).sort((a, b) => a.year.localeCompare(b.year));
 
-    // Summary KPI cards (exact totals for active window or all years in Yearly mode)
-    const sumIncome = mode === 'yearly'
-      ? years.reduce((s, y) => s + y.income, 0)
-      : months.reduce((s, m) => s + buckets[m.ym].income, 0);
+    // v33 Pure Expense Mode: 2 clean Expense-only KPI cards (zero Income / Net Savings)
+    const sumIncome = 0;
     const sumExpense = mode === 'yearly'
       ? years.reduce((s, y) => s + y.expense, 0)
       : months.reduce((s, m) => s + buckets[m.ym].expense, 0);
     const divisor = mode === 'yearly' ? Math.max(1, years.length) : Math.max(1, months.length);
-    const avgIncome = Math.round(sumIncome / divisor);
     const avgExpense = Math.round(sumExpense / divisor);
-    const totalNet = sumIncome - sumExpense;
     const sumGrid = $('trends-summary-grid');
     if (sumGrid) {
-      const avgLabelSuffix = mode === 'yearly' ? '/yr' : '';
+      const avgLabelSuffix = mode === 'yearly' ? '/yr' : '/mo';
+      const totalLabel = mode === 'yearly' ? 'All-Time Expense' : '12M Total Expense';
+      sumGrid.classList.add('two-cols');
       sumGrid.innerHTML = `
         <div class="trends-sum-box">
           <span class="trends-sum-label">Avg Expense${avgLabelSuffix}</span>
           <span class="trends-sum-val expense">${formatINR(avgExpense)}</span>
         </div>
         <div class="trends-sum-box">
-          <span class="trends-sum-label">Avg Income${avgLabelSuffix}</span>
-          <span class="trends-sum-val income">${formatINR(avgIncome)}</span>
-        </div>
-        <div class="trends-sum-box">
-          <span class="trends-sum-label">Net Savings</span>
-          <span class="trends-sum-val ${totalNet >= 0 ? 'income' : 'expense'}">${totalNet > 0 ? '+' : ''}${formatINR(totalNet)}</span>
+          <span class="trends-sum-label">${totalLabel}</span>
+          <span class="trends-sum-val expense">${formatINR(sumExpense)}</span>
         </div>
       `;
     }
@@ -5435,8 +5556,19 @@ function runMonthlyBackup() {
         .map(([catId, amt]) => ({ catId, amt, cat: getCategory('expense', catId) }))
         .sort((a, b) => b.amt - a.amt);
       if (catList.length === 0) {
-        showEmpty('No expenses found in this window yet. Add an entry to see top categories.');
+        if (overallSparkEl) { overallSparkEl.classList.add('hidden'); overallSparkEl.innerHTML = ''; }
+        showEmpty('No expenses found in this window yet. Add an expense to see top categories.');
       } else {
+        if (overallSparkEl) {
+          const totalSeries = months.map((m) => buckets[m.ym].expense || 0);
+          overallSparkEl.classList.remove('hidden');
+          overallSparkEl.innerHTML = `
+            <div class="trends-card-header trends-card-header-split">
+              <span>Overall (All Categories) • 12M Trend</span>
+            </div>
+            ${buildCategorySparklineMarkup(totalSeries, months, '#E87D84', isDark, axisText)}
+          `;
+        }
         if (svg) svg.classList.add('hidden');
         if (emptyEl) emptyEl.classList.add('hidden');
         if (catsPanel) catsPanel.classList.remove('hidden');
@@ -5598,127 +5730,50 @@ function runMonthlyBackup() {
 
         const sm = months[state.trendsSelectedIdx];
         const sb = buckets[sm.ym];
-        const net = sb.income - sb.expense;
-        if (banner) banner.textContent = `${sm.label} • Income ${formatINR(sb.income)} • Expense ${formatINR(sb.expense)} • Net ${net > 0 ? '+\u2060' : ''}${formatINR(net)}`;
+        const diffAvg = sb.expense - avgExpense;
+        const diffTxt = diffAvg === 0 ? 'at Avg' : (diffAvg > 0 ? `+\u2060${formatINR(diffAvg)} vs Avg` : `-\u2060${formatINR(Math.abs(diffAvg))} vs Avg`);
+        if (banner) banner.textContent = `${sm.label} • Spent ${formatINR(sb.expense)} • ${diffTxt}`;
         if (legend) legend.innerHTML = `<span><i style="background:${redBar}"></i>Monthly Expense</span><span><i style="background:${avgStroke}"></i>Avg ${formatCompactINR(avgExpense)}/mo</span>`;
         renderSpendPaceCard(isDark, axisText, gridColor, cardBg);
-      } else if (mode === 'savings') {
-        const count = months.length;
-        if (state.trendsSelectedIdx === null || state.trendsSelectedIdx >= count) {
-          state.trendsSelectedIdx = count - 1;
-        }
-        const slotW = chartW / count;
-        const nets = months.map((m) => buckets[m.ym].income - buckets[m.ym].expense);
-        const maxAbs = Math.max(...nets.map((n) => Math.abs(n)), 100);
-        const yMax = Math.ceil((maxAbs * 1.18) / 100) * 100 || 100;
-        const halfH = chartH / 2;
-        const zeroY = padT + halfH;
-
-        // Symmetric Y-axis guides (+max, 0, -max)
-        [1, 0, -1].forEach((frac) => {
-          const y = zeroY - frac * halfH;
-          const val = frac * yMax;
-          const lbl = frac === 0 ? '₹0' : `${frac > 0 ? '+' : ''}${formatCompactINR(val)}`;
-          parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${frac === 0 ? zeroLineColor : gridColor}" stroke-width="${frac === 0 ? '1.2' : '0.8'}" />`);
-          parts.push(`<text x="${padL - 5}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="8.6" fill="${axisText}">${lbl}</text>`);
-        });
-
-        months.forEach((m, idx) => {
-          const net = nets[idx];
-          const isSel = idx === state.trendsSelectedIdx;
-          const x0 = padL + idx * slotW;
-          const cx = x0 + slotW / 2;
-          const bw = Math.min(28, slotW * 0.6);
-          const bh = net !== 0 ? Math.max(3, (Math.abs(net) / yMax) * halfH) : 1.5;
-          const by = net >= 0 ? zeroY - bh : zeroY;
-          const color = net >= 0 ? greenBar : redBar;
-          if (isSel) {
-            parts.push(`<rect x="${(x0 + 1).toFixed(1)}" y="${padT - 8}" width="${(slotW - 2).toFixed(1)}" height="${chartH + 10}" rx="4" fill="rgba(105,201,136,0.12)" />`);
-          }
-          parts.push(`<rect class="${net >= 0 ? 'tbar-pos' : 'tbar-neg'}" x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2.5" fill="${color}" opacity="${isSel ? '1' : '0.84'}" />`);
-
-          const lblTxt = net > 0 ? `+${formatCompactINR(net)}` : formatCompactINR(net);
-          const valFont = count === 12 ? '7.0' : '9.2';
-          const stagger = count === 12 && idx % 2 === 1 ? 8.5 : 0;
-          const ly = net >= 0 ? Math.max(9, by - 4 - stagger) : Math.min(H - 22, by + bh + 10 + stagger);
-          parts.push(`<text class="trends-bar-val" x="${cx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="${valFont}" font-weight="${isSel ? '700' : '500'}" fill="${net >= 0 ? greenBar : redBar}">${lblTxt}</text>`);
-
-          const xLbl = count === 12 ? m.shortMonth.slice(0, 1) : m.shortMonth;
-          parts.push(`<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="${count === 12 ? '9.2' : '11'}" font-weight="${isSel ? '700' : '500'}" fill="${isSel ? '#69C988' : axisText}">${xLbl}</text>`);
-          parts.push(`<rect class="trends-bar-hit" data-trend-idx="${idx}" x="${x0.toFixed(1)}" y="0" width="${slotW.toFixed(1)}" height="${H}" fill="transparent" />`);
-        });
-
-        const sm = months[state.trendsSelectedIdx];
-        const sb = buckets[sm.ym];
-        const net = sb.income - sb.expense;
-        const rateStr = sb.income > 0
-          ? (() => {
-              const pct = Math.round((net / sb.income) * 100);
-              return pct >= 0 ? `${pct}% Saved` : `${pct}% Deficit`;
-            })()
-          : '—';
-        if (banner) banner.textContent = `${sm.label} • Net ${net > 0 ? '+\u2060' : ''}${formatINR(net)} • ${rateStr}`;
-        const avgRateStr = sumIncome > 0 ? `${Math.round(((sumIncome - sumExpense) / sumIncome) * 100)}%` : '—';
-        if (legend) legend.innerHTML = `<span><i style="background:${greenBar}"></i>Savings</span><span><i style="background:${redBar}"></i>Deficit</span><span class="trends-rate-pill">12M Avg Savings Rate: ${avgRateStr}</span>`;
       } else if (mode === 'yearly') {
         const count = years.length;
         if (state.trendsSelectedIdx === null || state.trendsSelectedIdx >= count) {
           state.trendsSelectedIdx = count - 1;
         }
         const slotW = chartW / count;
-        const yrNets = years.map((y) => y.income - y.expense);
-        const hasNegNet = yrNets.some((n) => n < 0);
-        const maxPos = Math.max(...years.map((y) => y.expense), ...yrNets.map((n) => Math.max(0, n)), 100);
-        const maxNeg = hasNegNet ? Math.max(...yrNets.map((n) => Math.abs(Math.min(0, n))), 0) : 0;
-        const yTopMax = Math.ceil((maxPos * 1.18) / 100) * 100 || 100;
-        const yBotMax = hasNegNet ? Math.ceil((maxNeg * 1.25) / 100) * 100 : 0;
-        const span = yTopMax + yBotMax || 1;
-        const zeroY = padT + (yTopMax / span) * chartH;
+        const maxExp = Math.max(...years.map((y) => y.expense), 100);
+        const yMax = Math.ceil((maxExp * 1.18) / 100) * 100 || 100;
 
-        const yTicks = hasNegNet ? [yTopMax, 0, -yBotMax] : [yTopMax, yTopMax / 2, 0];
-        yTicks.forEach((val) => {
-          const y = zeroY - (val / span) * chartH;
+        [yMax, yMax / 2, 0].forEach((val) => {
+          const y = padT + chartH - (val / yMax) * chartH;
           parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${val === 0 ? zeroLineColor : gridColor}" stroke-width="${val === 0 ? '1.15' : '0.8'}" />`);
           parts.push(`<text x="${padL - 5}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="8.6" fill="${axisText}">${formatCompactINR(val)}</text>`);
         });
 
         years.forEach((yr, idx) => {
-          const net = yrNets[idx];
           const isSel = idx === state.trendsSelectedIdx;
           const x0 = padL + idx * slotW;
           const cx = x0 + slotW / 2;
-          const pairW = Math.min(44, slotW * 0.78);
-          const bw = Math.max(6, (pairW - 4) / 2);
+          const bw = Math.min(38, slotW * 0.56);
 
           if (isSel) {
-            parts.push(`<rect x="${(x0 + 1).toFixed(1)}" y="${padT - 8}" width="${(slotW - 2).toFixed(1)}" height="${chartH + 10}" rx="4" fill="rgba(105,201,136,0.12)" />`);
+            parts.push(`<rect x="${(x0 + 1).toFixed(1)}" y="${padT - 8}" width="${(slotW - 2).toFixed(1)}" height="${chartH + 10}" rx="4" fill="rgba(232,125,132,0.12)" />`);
           }
 
-          // Expense bar (always >= 0, goes up)
-          const eh = yr.expense > 0 ? Math.max(3, (yr.expense / span) * chartH) : 0;
-          const ey = zeroY - eh;
-          parts.push(`<rect class="tbar-pos" x="${(cx - bw - 2).toFixed(1)}" y="${ey.toFixed(1)}" width="${bw.toFixed(1)}" height="${eh.toFixed(1)}" rx="2.5" fill="${redBar}" opacity="${isSel ? '1' : '0.82'}" />`);
+          const eh = yr.expense > 0 ? Math.max(3, (yr.expense / yMax) * chartH) : 0;
+          const ey = padT + chartH - eh;
+          parts.push(`<rect class="tbar-pos" x="${(cx - bw / 2).toFixed(1)}" y="${ey.toFixed(1)}" width="${bw.toFixed(1)}" height="${eh.toFixed(1)}" rx="3" fill="${redBar}" opacity="${isSel ? '1' : '0.84'}" />`);
 
-          // Net Savings bar (green up if >= 0, muted coral down if < 0)
-          const nh = net !== 0 ? Math.max(3, (Math.abs(net) / span) * chartH) : 0;
-          const ny = net >= 0 ? zeroY - nh : zeroY;
-          const nColor = net >= 0 ? greenBar : '#DC6B72';
-          parts.push(`<rect class="${net >= 0 ? 'tbar-pos' : 'tbar-neg'}" x="${(cx + 2).toFixed(1)}" y="${ny.toFixed(1)}" width="${bw.toFixed(1)}" height="${nh.toFixed(1)}" rx="2.5" fill="${nColor}" opacity="${isSel ? '1' : '0.82'}" />`);
-
-          const lblSize = count > 5 ? '7.2' : '8.2';
-          parts.push(`<text class="trends-bar-val" x="${(cx - bw / 2 - 2).toFixed(1)}" y="${Math.max(10, ey - 4).toFixed(1)}" text-anchor="middle" font-size="${lblSize}" font-weight="${isSel ? '700' : '500'}" fill="${labelMain}">${formatCompactINR(yr.expense)}</text>`);
-          const netLbl = net > 0 ? `+${formatCompactINR(net)}` : formatCompactINR(net);
-          const nly = net >= 0 ? Math.max(19, ny - 4) : Math.min(H - 22, ny + nh + 10);
-          parts.push(`<text class="trends-bar-val" x="${(cx + bw / 2 + 2).toFixed(1)}" y="${nly.toFixed(1)}" text-anchor="middle" font-size="${lblSize}" font-weight="${isSel ? '700' : '500'}" fill="${nColor}" style="paint-order:stroke;stroke:${cardBg};stroke-width:2.5px;stroke-linejoin:round;">${netLbl}</text>`);
-
+          const lblSize = count > 5 ? '7.8' : '9.2';
+          parts.push(`<text class="trends-bar-val" x="${cx.toFixed(1)}" y="${Math.max(11, ey - 5).toFixed(1)}" text-anchor="middle" font-size="${lblSize}" font-weight="${isSel ? '700' : '500'}" fill="${isSel ? redBar : labelMain}">${formatCompactINR(yr.expense)}</text>`);
           parts.push(`<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="${count > 5 ? '9.5' : '11'}" font-weight="${isSel ? '700' : '600'}" fill="${isSel ? '#69C988' : axisText}">${yr.year}</text>`);
           parts.push(`<rect class="trends-bar-hit" data-trend-idx="${idx}" x="${x0.toFixed(1)}" y="0" width="${slotW.toFixed(1)}" height="${H}" fill="transparent" />`);
         });
 
         const sy = years[state.trendsSelectedIdx];
-        const sNet = sy.income - sy.expense;
-        if (banner) banner.textContent = `${sy.year} • Income ${formatINR(sy.income)} • Expense ${formatINR(sy.expense)} • Net ${sNet > 0 ? '+\u2060' : ''}${formatINR(sNet)}`;
-        if (legend) legend.innerHTML = `<span><i style="background:${redBar}"></i>Expense</span><span><i style="background:${greenBar}"></i>Net Savings</span>`;
+        const avgYrMo = Math.round(sy.expense / 12);
+        if (banner) banner.textContent = `${sy.year} • Total Expense ${formatINR(sy.expense)} • Avg ${formatINR(avgYrMo)}/mo`;
+        if (legend) legend.innerHTML = `<span><i style="background:${redBar}"></i>Yearly Expense</span>`;
         renderTop5SpendsCard(sy.year, allowFuture, todayISO);
       }
 
@@ -5914,9 +5969,11 @@ function runMonthlyBackup() {
       showToast(msg);
     });
 
-    // Add buttons
-    $('btn-add-expense').addEventListener('click', () => { hapticTap(10); openTransactionModal('expense'); });
-    $('btn-add-income').addEventListener('click', () => { hapticTap(10); openTransactionModal('income'); });
+    // Add button (single centered + Expense button in v33)
+    const addExpBtn = $('btn-add-expense');
+    if (addExpBtn) addExpBtn.addEventListener('click', () => { hapticTap(10); openTransactionModal('expense'); });
+    const addIncBtn = $('btn-add-income');
+    if (addIncBtn) addIncBtn.addEventListener('click', () => { hapticTap(10); openTransactionModal('expense'); });
 
     // Drawer account & period buttons
     // v30: account-selector removed (locked silently to single combined 'all' view)
@@ -6032,6 +6089,12 @@ function runMonthlyBackup() {
       renderRecurringBottomSheet();
     });
     $('btn-rec-cancel').addEventListener('click', closeRecurringSheet);
+    const recScopeBd = $('rec-scope-modal-backdrop');
+    if (recScopeBd) {
+      recScopeBd.addEventListener('click', (e) => {
+        if (e.target === recScopeBd) closeRecurringScopeSheet();
+      });
+    }
     $('btn-rec-remove').addEventListener('click', async () => {
       if (!state.recDraft) return;
       const targetId = state.recDraft.ruleId;
@@ -6100,21 +6163,34 @@ function runMonthlyBackup() {
     $('btn-entry-delete').addEventListener('click', () => {
       if (!state.editingTxId) return;
       const id = state.editingTxId;
+      const tx = state.transactions.find((t) => t.id === id);
+      if (!tx) return;
       // Upgrade 2: ALWAYS require PIN for deleting any entry regardless of date
       requirePasscode(() => {
-        closeTxModal();
-        softDeleteTransaction(id);
+        if (tx.recurringRuleId) {
+          openRecurringScopeSheet(
+            'Delete recurring record',
+            'Choose which entries to move to Recycle Bin',
+            [
+              { label: 'THIS RECORD ONLY', variant: 'danger', onSelect: () => applyRecurringDeleteScope('single', tx) },
+              { label: 'THIS AND FUTURE RECORDS', variant: 'danger', onSelect: () => applyRecurringDeleteScope('future', tx) },
+              { label: 'ALL RECORDS', variant: 'danger', onSelect: () => applyRecurringDeleteScope('all', tx) },
+              { label: 'CANCEL', variant: 'muted', onSelect: () => {} }
+            ]
+          );
+        } else {
+          closeTxModal();
+          softDeleteTransaction(id);
+        }
       }, 'Enter PIN to delete entry');
     });
-    $('btn-entry-switch-type').addEventListener('click', () => {
-      state.entryType = state.entryType === 'expense' ? 'income' : 'expense';
-      state.entryCategory = null;
-      state.entryCategoryAuto = false;
-      state.entryCategoryManual = false;
-      state.entryAutoCatHint = null;
-      updateEntryUI();
-      showToast(state.entryType === 'income' ? 'Switched to Income' : 'Switched to Expense');
-    });
+    const swTypeBtn = $('btn-entry-switch-type');
+    if (swTypeBtn) {
+      swTypeBtn.addEventListener('click', () => {
+        state.entryType = 'expense';
+        updateEntryUI();
+      });
+    }
     $('btn-entry-account').addEventListener('click', () => {
       state.entryAccount = state.entryAccount === 'cash' ? 'upi_bank' : 'cash';
       updateEntryUI();
@@ -6295,7 +6371,8 @@ function runMonthlyBackup() {
     $('btn-check-update').addEventListener('click', checkAndReloadUpdate);
     $('btn-reload-pill').addEventListener('click', checkAndReloadUpdate);
     $('passcode-badge').addEventListener('click', openPasscodeChanger);
-    $('setting-carry-over').addEventListener('change', async (e) => saveSetting('carryOver', e.target.checked));
+    const carryBind = $('setting-carry-over');
+    if (carryBind) carryBind.addEventListener('change', async (e) => saveSetting('carryOver', e.target.checked));
     $('setting-budget-mode').addEventListener('change', async (e) => { await saveSetting('budgetMode', e.target.checked); render(); });
     $('setting-budget-amount').addEventListener('change', async (e) => {
       const val = Math.max(0, Number(e.target.value) || 0);

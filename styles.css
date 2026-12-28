@@ -1398,6 +1398,11 @@ html[data-theme="light"] .tx-amount.expense {
   box-shadow: 0 4px 14px rgba(232, 125, 132, 0.26), 0 2px 6px rgba(0, 0, 0, 0.24);
 }
 
+.balance-btn.expense-pill {
+  background: linear-gradient(180deg, #E87D84 0%, #CC5C64 100%);
+  box-shadow: 0 4px 14px rgba(232, 125, 132, 0.26), 0 2px 6px rgba(0, 0, 0, 0.24);
+}
+
 .list-side-bars-btn {
   width: 40px;
   height: 28px;
@@ -1431,6 +1436,16 @@ html[data-theme="light"] .tx-amount.expense {
   align-items: center;
   justify-content: space-around;
   padding: 0 6px;
+}
+
+.action-buttons.single-fab {
+  justify-content: center;
+  padding: 2px 0 4px;
+}
+
+.action-buttons.single-fab .fab-outline {
+  width: clamp(92px, 13.8vh, 114px);
+  height: clamp(92px, 13.8vh, 114px);
 }
 
 .fab-outline {
@@ -2800,13 +2815,116 @@ html[data-theme="light"] .trends-all-yrs-pill {
   display: none;
 }
 
-.trends-chart-tabs.five-tabs {
+.trends-chart-tabs.four-tabs {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
   overflow: visible;
   padding-bottom: 0;
+}
+
+.trends-chart-tabs.four-tabs .trends-tab-btn {
+  padding: 8px 4px;
+  font-size: clamp(12px, 3.3vw, 13px);
+  text-align: center;
+}
+
+.trends-summary-grid.two-cols {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* v33: Always-open Overall 12M Expense Sparkline Card */
+.trends-overall-spark-card {
+  gap: 6px;
+  padding: 12px 13px;
+}
+
+.trends-overall-spark-card .trends-spark-box {
+  margin-top: 2px;
+}
+
+/* v33: Monefy-Style Recurring Edit / Delete Scope Bottom Sheet */
+.rec-scope-sheet {
+  width: 100%;
+  background-color: #2F2F2F;
+  color: #F4F4F4;
+  border-radius: 18px 18px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+  padding: 16px 14px max(18px, env(safe-area-inset-bottom));
+  animation: slideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="light"] .rec-scope-sheet {
+  background-color: #FFFFFF;
+  color: #0F172A;
+  border-top-color: #E2E8F0;
+  box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.16);
+}
+
+.rec-scope-header {
+  padding: 0 4px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 10px;
+}
+
+.rec-scope-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.rec-scope-sub {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.rec-scope-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rec-scope-btn {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.45px;
+  text-align: center;
+  transition: transform 0.14s ease, background-color 0.15s ease;
+}
+
+html[data-theme="light"] .rec-scope-btn {
+  background-color: #F8FAFC;
+}
+
+.rec-scope-btn.primary {
+  background: linear-gradient(180deg, #74D292 0%, #5AB87A 100%);
+  border-color: transparent;
+  color: #FFFFFF;
+}
+
+.rec-scope-btn.danger {
+  color: var(--red);
+  border-color: rgba(232, 125, 132, 0.45);
+  background-color: rgba(232, 125, 132, 0.08);
+}
+
+.rec-scope-btn.muted {
+  color: var(--text-secondary);
+  background-color: transparent;
+  border-color: var(--border-subtle);
+}
+
+.rec-scope-btn:active {
+  transform: scale(0.97);
 }
 
 .trends-chart-tabs.five-tabs .trends-tab-btn {

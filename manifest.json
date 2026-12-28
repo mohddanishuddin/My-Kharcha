@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first personal expense tracker (v32) with Home budget sub-row/today marker/projection, interactive donut center snapshot flip, long-press category tooltip, Trends Spend Pace Curve, Top Cats 12M sparklines, Yearly Top 5 Biggest Spends, Savings Rate %, 60fps polish, Recurring Engine, and MyKharchaMeta Google Sheets sync.",
-  "version": "32",
+  "description": "Offline-first pure Expense Tracker PWA (v33) with non-destructive expense-only mode, single centered + button, Spent pill, 2-line donut center, 4-tab Trends with always-open Overall 12M Sparkline, Spend Pace Curve, Top 5 Spends, Monefy-style Recurring Edit/Delete Scope sheet, and MyKharchaMeta Google Sheets sync.",
+  "version": "33",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
