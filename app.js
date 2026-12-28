@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v37';
+  const APP_VERSION = 'v38';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
   const SYNC_TRANSIENT_WARN_MS = 48 * 60 * 60 * 1000;
@@ -1745,7 +1745,7 @@ function runMonthlyBackup() {
       const target = polarToCartesian(cx, cy, rOuter + 1, targetA);
       const dx = target.x - slot.x;
       const dy = target.y - slot.y;
-      const padX = 28, padTop = 26, padBot = 38;
+      const padX = 30, padTop = 28, padBot = 40;
       const txHit = dx !== 0 ? Math.abs(padX / dx) : Infinity;
       const tyHit = dy > 0 ? (padBot / dy) : (dy < 0 ? Math.abs(padTop / dy) : Infinity);
       const t = Math.min(txHit, tyHit);
@@ -1936,17 +1936,18 @@ function runMonthlyBackup() {
       const info = sliceInfo[cat.id];
 
       const isActive = state.selectedCategory === cat.id || state.categoryFilter === cat.id;
-      const iconTransform = isActive ? 'translate(-15.5, -19.5) scale(1.3)' : 'translate(-19, -23) scale(1.6)';
+      const iconTransform = isActive ? 'translate(-16, -20) scale(1.36)' : 'translate(-20.5, -24.5) scale(1.72)';
       const iconStroke = isActive ? '#FFFFFF' : cat.color;
-      const iconStrokeWidth = isActive ? '1.15' : '0.98';
-      // Solid category-colored circle + white icon when held/selected; sleek hairline when idle
+      const iconStrokeWidth = isActive ? '1.3' : '1.18';
+      const glowStyle = isActive ? '' : ` style="filter:drop-shadow(0 0 3px ${cat.color}55)"`;
+      // Solid category-colored circle + white icon when held/selected; crisp glowing bigger outline when idle (v38)
       iconNodes.push(`
         <g class="cat-node ${isActive ? 'active' : ''}" data-cat="${cat.id}" transform="translate(${slot.x}, ${slot.y})">
-          <circle class="cat-hit" cx="0" cy="-4" r="22" fill="${cat.color}" opacity="${isActive ? '1' : '0'}" />
-          <g transform="${iconTransform}" fill="none" stroke="${iconStroke}" stroke-width="${iconStrokeWidth}" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+          <circle class="cat-hit" cx="0" cy="-4" r="24" fill="${cat.color}" opacity="${isActive ? '1' : '0'}" />
+          <g transform="${iconTransform}"${glowStyle} fill="none" stroke="${iconStroke}" stroke-width="${iconStrokeWidth}" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
             ${cat.svg}
           </g>
-          <text y="32" text-anchor="middle" fill="var(--text-primary)" font-size="15.5" font-weight="600">${pctText}</text>
+          <text y="34" text-anchor="middle" fill="var(--text-primary)" font-size="16" font-weight="700">${pctText}</text>
           <title>${escapeHTML(cat.name)}: ${formatINR(val)} (${pctText})</title>
         </g>
       `);
@@ -1960,7 +1961,7 @@ function runMonthlyBackup() {
       // Exact ray-vs-bounding-box clipping so NO connector line ever touches an icon or % text
       const dx = target.x - slot.x;
       const dy = target.y - slot.y;
-      const padX = 28, padTop = 26, padBot = 38;
+      const padX = 30, padTop = 28, padBot = 40;
       const txHit = dx !== 0 ? Math.abs(padX / dx) : Infinity;
       const tyHit = dy > 0 ? (padBot / dy) : (dy < 0 ? Math.abs(padTop / dy) : Infinity);
       const t = Math.min(txHit, tyHit);
