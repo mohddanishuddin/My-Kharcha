@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first personal expense tracker (v29) with 4-graph Trends & Insights overhaul (Expense Trend with Y-axis & avg line, Savings Flow green up/red down, Top Categories horizontal breakdown, Yearly Comparison), rupee-delta MoM insights, smart 30-day PIN grace window, 48h sync banner, consistent big donut chart, and Google Sheets Mirror Backup.",
-  "version": "29",
+  "description": "Offline-first personal expense tracker (v30) with Monefy Pro Recurring Entry Engine, 5-tab Trends & Insights (Yearly default, 12M Top Cats, Expense, Savings, MoM), clean 6-button sidebar, MyKharchaMeta Google Sheets & Apps Script sync, smart 30-day PIN guard, 48h sync banner, and consistent big donut chart.",
+  "version": "30",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

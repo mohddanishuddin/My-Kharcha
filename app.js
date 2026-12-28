@@ -8,7 +8,9 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v29';
+  const APP_VERSION = 'v30';
+  const SYNC_SCHEMA_VERSION = 30;
+  const MAX_RECURRING_STEP = 500;
   const SYNC_TRANSIENT_WARN_MS = 48 * 60 * 60 * 1000;
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
@@ -232,19 +234,23 @@
   const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   // Complete Copyable Google Apps Script v15 (Plain-Text Date Guard + Mirror Sheet + Guards)
-  const APPS_SCRIPT_TEMPLATE = `// ===== MY KHARCHA v15 - GOOGLE APPS SCRIPT BACKUP & MIRROR =====
+  const APPS_SCRIPT_TEMPLATE = `// ===== MY KHARCHA v30 - GOOGLE APPS SCRIPT BACKUP, META & MIRROR =====
 // 1. Create a 2nd Google Sheet for your Mirror Backup (Backup of Backup).
 // 2. Paste its Sheet ID into MIRROR_SHEET_ID below.
 // 3. Set your own SYNC_SECRET password below (must match app Settings).
-// 4. Deploy -> New deployment -> Web app -> Execute as: Me -> Access: Anyone.
+// 4. Deploy -> Manage deployments -> Edit -> New version -> Deploy (keeps same URL!).
 
 const SYNC_SECRET = 'CHANGE_ME_MY_KHARCHA_SECRET';
 const MIRROR_SHEET_ID = ''; // Paste 2nd Google Sheet ID here (optional)
+const SCHEMA_VERSION = 30;
 
 const TAB_TX = 'MyKharchaBackup';
 const TAB_CATS = 'Categories';
 const TAB_META = '_SyncMeta';
+const TAB_APP_META = 'MyKharchaMeta';
 const TAB_PREV = 'PreviousBackup';
+
+const TX_HEADERS = ['id','type','category','amount','account','fromAccount','toAccount','date','note','createdAt','deletedAt','recurringRuleId','recurringDate'];
 
 function jsonOut(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
@@ -312,16 +318,54 @@ function readAllTx(ss) {
       date: normalizeDateCell(o.date),
       note: String(o.note || ''),
       createdAt: Number(o.createdAt) || 0,
-      deletedAt: o.deletedAt ? Number(o.deletedAt) : null
+      deletedAt: o.deletedAt ? Number(o.deletedAt) : null,
+      recurringRuleId: String(o.recurringRuleId || ''),
+      recurringDate: normalizeDateCell(o.recurringDate)
     };
   });
 }
 
 function writeTxTab(sh, txList) {
   sh.clear();
-  const head = ['id','type','category','amount','account','fromAccount','toAccount','date','note','createdAt','deletedAt'];
+  const head = TX_HEADERS;
   const rows = [head].concat(txList.map(t => head.map(k => t[k] == null ? '' : String(t[k]))));
   const range = sh.getRange(1, 1, rows.length, head.length);
+  range.setNumberFormat('@');
+  range.setValues(rows);
+}
+
+function readAppMeta(ss) {
+  const sh = ss.getSheetByName(TAB_APP_META);
+  if (!sh) return null;
+  const vals = sh.getDataRange().getValues();
+  if (vals.length <= 1) return null;
+  const out = {};
+  vals.slice(1).forEach(r => {
+    if (!r[0]) return;
+    const key = String(r[0]);
+    const raw = r[1] == null ? '' : String(r[1]);
+    if (key === 'updatedAt' || key === 'schemaVersion') {
+      out[key] = Number(raw) || 0;
+    } else {
+      try { out[key] = JSON.parse(raw); } catch (err) { out[key] = raw; }
+    }
+  });
+  return out;
+}
+
+function writeAppMeta(ss, appMeta) {
+  if (!appMeta || typeof appMeta !== 'object') return;
+  const sh = ensureTab(ss, TAB_APP_META);
+  sh.clear();
+  const rows = [
+    ['key', 'value'],
+    ['schemaVersion', String(SCHEMA_VERSION)],
+    ['updatedAt', String(Date.now())],
+    ['recurringRules', JSON.stringify(Array.isArray(appMeta.recurringRules) ? appMeta.recurringRules : [])],
+    ['templates', JSON.stringify(Array.isArray(appMeta.templates) ? appMeta.templates : [])],
+    ['budgets', JSON.stringify(appMeta.budgets && typeof appMeta.budgets === 'object' ? appMeta.budgets : {})]
+  ];
+  const range = sh.getRange(1, 1, rows.length, 2);
   range.setNumberFormat('@');
   range.setValues(rows);
 }
@@ -355,12 +399,13 @@ function pruneDailySnapshots(ss) {
   }
 }
 
-function mirrorBackup(txList, cats, meta) {
+function mirrorBackup(txList, cats, meta, appMeta) {
   if (!MIRROR_SHEET_ID) return 'Not configured';
   try {
     const ms = SpreadsheetApp.openById(MIRROR_SHEET_ID);
     writeTxTab(ensureTab(ms, TAB_TX), txList);
     writeCatsTab(ensureTab(ms, TAB_CATS), cats);
+    if (appMeta) writeAppMeta(ms, appMeta);
     writeMeta(ms, meta);
     return 'OK (' + getISTString() + ')';
   } catch (err) {
@@ -384,9 +429,12 @@ function doPost(e) {
     if (action === 'health' || action === 'restore') {
       const txList = readAllTx(ss);
       const cats = readAllCats(ss);
+      const appMeta = readAppMeta(ss);
       return jsonOut({
         status: 'OK',
+        schemaVersion: SCHEMA_VERSION,
         meta: meta,
+        appMeta: action === 'restore' ? appMeta : undefined,
         transactions: action === 'restore' ? txList : undefined,
         categories: action === 'restore' ? cats : undefined,
         activeCount: txList.filter(t => !t.deletedAt).length,
@@ -423,24 +471,27 @@ function doPost(e) {
       prevRange.setValues(normalizedPrev);
     }
 
-    // Save main + categories + 7-day rolling snapshot (all plain text)
+    // Save main + categories + appMeta + 7-day rolling snapshot (all plain text)
+    const incomingAppMeta = payload.appMeta && typeof payload.appMeta === 'object' ? payload.appMeta : null;
     writeTxTab(txSheet, incoming);
     writeCatsTab(ensureTab(ss, TAB_CATS), incomingCats);
+    if (incomingAppMeta) writeAppMeta(ss, incomingAppMeta);
     writeTxTab(ensureTab(ss, 'SnapTx_' + getTodayKey()), incoming);
     pruneDailySnapshots(ss);
 
     const nextVer = meta.CloudVersion + 1;
     const nextMeta = {
       CloudVersion: nextVer,
+      SchemaVersion: SCHEMA_VERSION,
       LastSyncedIST: getISTString(),
       ActiveCount: activeIncoming,
       LastDeviceId: deviceId,
       MirrorStatus: 'Pending'
     };
-    nextMeta.MirrorStatus = mirrorBackup(incoming, incomingCats, nextMeta);
+    nextMeta.MirrorStatus = mirrorBackup(incoming, incomingCats, nextMeta, incomingAppMeta);
     writeMeta(ss, nextMeta);
 
-    return jsonOut({ status: 'OK', meta: nextMeta });
+    return jsonOut({ status: 'OK', schemaVersion: SCHEMA_VERSION, meta: nextMeta });
   } catch (err) {
     return jsonOut({ status: 'ERROR', message: err.message });
   } finally {
@@ -483,6 +534,7 @@ function runMonthlyBackup() {
       autoMonthlyBudget: true,
       categoryBudgets: {},
       templates: [],
+      recurringRules: [],
       futureRecords: false, // default OFF matching Monefy Pro
       darkTheme: true,
       passcode: DEFAULT_PIN,
@@ -490,6 +542,7 @@ function runMonthlyBackup() {
       syncSecret: '',
       autoSync: false,
       cloudVersion: 0,
+      sheetSchemaVersion: 0,
       lastSync: '',
       mirrorStatus: 'Unknown',
       pendingSync: false,
@@ -548,12 +601,17 @@ function runMonthlyBackup() {
     // Date-wise long-press drag & drop state (v25)
     draggingTx: null,
     lastDragAt: 0,
-    // Trends & MoM insights state (v29)
-    trendsRange: 6,
-    trendsChartMode: 'expense',
+    // Trends & MoM insights state (v30 5-tab, fixed 12M, Yearly default)
+    trendsRange: 12,
+    trendsChartMode: 'yearly',
     trendsSelectedIdx: null,
     trendsMomShowAll: false,
-    trendsCatsShowAll: false
+    trendsCatsShowAll: false,
+    // Recurring entry editor & draft state (v30)
+    entryRecurringRuleId: null,
+    entryRecurringConfig: null,
+    recDraft: null,
+    recEditingFromManager: false
   };
 
   // -------------------- Helpers --------------------
@@ -774,6 +832,9 @@ function runMonthlyBackup() {
     const cutoff = Date.now() - RECYCLE_DAYS * 24 * 60 * 60 * 1000;
     const toRemove = state.transactions.filter((t) => t.deletedAt && t.deletedAt < cutoff);
     for (const item of toRemove) {
+      if (item.recurringRuleId && item.recurringDate) {
+        await markRecurringDateSkipped(item.recurringRuleId, item.recurringDate);
+      }
       await dbDelete(STORE_TX, item.id);
     }
     if (toRemove.length > 0) {
@@ -794,8 +855,12 @@ function runMonthlyBackup() {
         ? map.categoryBudgets
         : {},
       templates: Array.isArray(map.templates) ? map.templates : [],
+      recurringRules: Array.isArray(map.recurringRules) ? map.recurringRules : [],
+      sheetSchemaVersion: Number(map.sheetSchemaVersion) || 0,
       passcode: (map.passcode && String(map.passcode).length === 4) ? String(map.passcode) : DEFAULT_PIN
     };
+    // v30: Silently lock active account filter to 'all' (preserve stored tx.account untouched!)
+    state.account = 'all';
 
     // Load categories (merge newly introduced default categories safely without overwriting/duplicating existing ones)
     let savedCats = await dbGetAll(STORE_CATS);
@@ -2438,8 +2503,12 @@ function runMonthlyBackup() {
     clampAnchorToCurrentIfNeeded();
     const data = getFilteredData();
 
-    $('active-account-subtitle').textContent = ACCOUNT_LABELS[state.account] || 'All accounts';
-    $('account-selector').value = state.account;
+    // Silently locked to single combined view in v30 (guards removed header subtitle & drawer selector)
+    state.account = 'all';
+    const subEl = $('active-account-subtitle');
+    if (subEl) subEl.textContent = ACCOUNT_LABELS[state.account] || 'All accounts';
+    const accSelEl = $('account-selector');
+    if (accSelEl) accSelEl.value = state.account;
 
     document.querySelectorAll('.period-btn').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-period') === state.periodType);
@@ -2525,6 +2594,26 @@ function runMonthlyBackup() {
     $('sync-mirror-status').textContent = `Mirror: ${state.settings.mirrorStatus || 'Unknown'}`;
     $('recycle-count-badge').textContent = String(getDeletedTransactions().length);
 
+    // v30: Recurring Records card summary
+    const rules = Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules : [];
+    const activeRuleCount = rules.filter((r) => r && r.active).length;
+    const recPill = $('recurring-active-pill');
+    const recDesc = $('recurring-rules-desc');
+    if (recPill) recPill.textContent = String(activeRuleCount);
+    if (recDesc) {
+      if (rules.length === 0) recDesc.textContent = 'No recurring rules yet';
+      else recDesc.textContent = `${activeRuleCount} active • ${rules.length - activeRuleCount} paused`;
+    }
+
+    // v30: Old Apps Script detection (non-blocking notice when synced against schemaVersion < 30)
+    const oldWarn = $('old-script-warning');
+    if (oldWarn) {
+      const hasUrl = !!(state.settings.sheetsUrl || '').trim();
+      const hasSynced = !!state.settings.lastSync || (Number(state.settings.cloudVersion) || 0) > 0;
+      const schemaVer = Number(state.settings.sheetSchemaVersion) || 0;
+      oldWarn.classList.toggle('hidden', !(hasUrl && hasSynced && schemaVer < SYNC_SCHEMA_VERSION));
+    }
+
     // Smart Pending Sync Banner (Upgrade 3: 48h delay for transient network/offline; immediate for critical)
     const pending = !!state.settings.pendingSync;
     const isCritical = !!state.settings.pendingSyncCritical;
@@ -2541,16 +2630,22 @@ function runMonthlyBackup() {
     }
   }
 
-  // -------------------- Soft Delete (30-Day Recycle Bin + UNDO) --------------------
+  // -------------------- Soft Delete (30-Day Recycle Bin + UNDO + Skip Recurring Date) --------------------
   async function softDeleteTransaction(id) {
     const tx = state.transactions.find((t) => t.id === id);
     if (!tx) return;
     tx.deletedAt = Date.now();
     await dbPut(STORE_TX, tx);
+    if (tx.recurringRuleId && tx.recurringDate) {
+      await markRecurringDateSkipped(tx.recurringRuleId, tx.recurringDate);
+    }
     render();
     showToast('Moved to 30-day Recycle Bin', 'UNDO', async () => {
       tx.deletedAt = null;
       await dbPut(STORE_TX, tx);
+      if (tx.recurringRuleId && tx.recurringDate) {
+        await unskipRecurringDate(tx.recurringRuleId, tx.recurringDate);
+      }
       render();
       showToast('Entry restored');
       queueSync();
@@ -2610,6 +2705,10 @@ function runMonthlyBackup() {
             'This entry will be permanently removed from this device and cannot be undone.',
             'Delete Forever',
             async () => {
+              const victim = state.transactions.find((t) => t.id === id);
+              if (victim && victim.recurringRuleId && victim.recurringDate) {
+                await markRecurringDateSkipped(victim.recurringRuleId, victim.recurringDate);
+              }
               await dbDelete(STORE_TX, id);
               state.transactions = state.transactions.filter((t) => t.id !== id);
               renderRecycleBinModal();
@@ -2722,6 +2821,324 @@ function runMonthlyBackup() {
     return `${days[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
   }
 
+  // -------------------- v30: Bulletproof Recurring Entry Engine (Local Dates Only) --------------------
+  const RECURRING_LABELS = {
+    weekly: 'Every week',
+    biweekly: 'Every two weeks',
+    fourweekly: 'Every four weeks',
+    monthly: 'Every month',
+    bimonthly: 'Every two months',
+    quarterly: 'Every three months',
+    semiannual: 'Every six months'
+  };
+
+  function addDaysLocalISO(iso, days) {
+    const [y, m, d] = String(iso).split('-').map(Number);
+    return formatDateISO(new Date(y, m - 1, d + days));
+  }
+
+  function addMonthsClampedISO(startISO, monthsOffset, monthMode) {
+    const [sy, sm, sd] = String(startISO).split('-').map(Number);
+    const totalM = (sm - 1) + monthsOffset;
+    const ty = sy + Math.floor(totalM / 12);
+    const tm = ((totalM % 12) + 12) % 12;
+    const lastDay = new Date(ty, tm + 1, 0).getDate();
+    const day = monthMode === 'lastDay' ? lastDay : Math.min(sd, lastDay);
+    return `${ty}-${String(tm + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  function getRecurringOccurrenceISO(rule, stepIndex) {
+    const start = rule.startOn;
+    if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
+    if (rule.frequency === 'weekly') return addDaysLocalISO(start, stepIndex * 7);
+    if (rule.frequency === 'biweekly') return addDaysLocalISO(start, stepIndex * 14);
+    if (rule.frequency === 'fourweekly') return addDaysLocalISO(start, stepIndex * 28);
+    if (rule.frequency === 'monthly') return addMonthsClampedISO(start, stepIndex * 1, rule.monthMode);
+    if (rule.frequency === 'bimonthly') return addMonthsClampedISO(start, stepIndex * 2, rule.monthMode);
+    if (rule.frequency === 'quarterly') return addMonthsClampedISO(start, stepIndex * 3, rule.monthMode);
+    if (rule.frequency === 'semiannual') return addMonthsClampedISO(start, stepIndex * 6, rule.monthMode);
+    return null;
+  }
+
+  function formatRecHeaderDate(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 'NEVER';
+    const [y, m, d] = iso.split('-').map(Number);
+    return `${d} ${MONTH_SHORT[m - 1].toUpperCase()} ${y}`;
+  }
+
+  function formatRecModeDate(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 'Same day';
+    const [y, m, d] = iso.split('-').map(Number);
+    return `${d} ${MONTH_SHORT[m - 1]} ${y}`;
+  }
+
+  function getNextDueDateLabel(rule) {
+    if (!rule || !rule.active) return 'Paused';
+    const todayISO = getTodayISO();
+    const skipped = new Set(Array.isArray(rule.skippedDates) ? rule.skippedDates : []);
+    for (let step = 0; step < MAX_RECURRING_STEP; step++) {
+      const d = getRecurringOccurrenceISO(rule, step);
+      if (!d) return '—';
+      if (rule.stopOn && d > rule.stopOn) return 'Ended';
+      if (d <= todayISO) continue;
+      if (rule.lastGeneratedDate && d <= rule.lastGeneratedDate) continue;
+      if (skipped.has(d)) continue;
+      return formatRecModeDate(d);
+    }
+    return '—';
+  }
+
+  async function markRecurringDateSkipped(ruleId, dateISO) {
+    if (!ruleId || !dateISO) return;
+    const rules = Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules.slice() : [];
+    const idx = rules.findIndex((r) => r && r.id === ruleId);
+    if (idx === -1) return;
+    const rule = { ...rules[idx] };
+    const skipped = new Set(Array.isArray(rule.skippedDates) ? rule.skippedDates : []);
+    if (!skipped.has(dateISO)) {
+      skipped.add(dateISO);
+      rule.skippedDates = Array.from(skipped).sort();
+      rule.updatedAt = Date.now();
+      rules[idx] = rule;
+      await saveSetting('recurringRules', rules);
+    }
+  }
+
+  async function unskipRecurringDate(ruleId, dateISO) {
+    if (!ruleId || !dateISO) return;
+    const rules = Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules.slice() : [];
+    const idx = rules.findIndex((r) => r && r.id === ruleId);
+    if (idx === -1) return;
+    const rule = { ...rules[idx] };
+    if (!Array.isArray(rule.skippedDates) || !rule.skippedDates.includes(dateISO)) return;
+    rule.skippedDates = rule.skippedDates.filter((d) => d !== dateISO);
+    rule.updatedAt = Date.now();
+    rules[idx] = rule;
+    await saveSetting('recurringRules', rules);
+  }
+
+  async function materializeRecurringRules(targetRuleId = null) {
+    const rules = Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules.slice() : [];
+    if (rules.length === 0) return 0;
+
+    const todayISO = getTodayISO();
+    const existingKeys = new Set();
+    for (const tx of state.transactions) {
+      if (tx && tx.recurringRuleId && tx.recurringDate) {
+        existingKeys.add(`${tx.recurringRuleId}::${tx.recurringDate}`);
+      }
+    }
+
+    let createdCount = 0;
+    let rulesChanged = false;
+
+    for (let rIdx = 0; rIdx < rules.length; rIdx++) {
+      const rule = rules[rIdx];
+      if (!rule || !rule.active || !rule.id || !rule.startOn) continue;
+      if (targetRuleId && rule.id !== targetRuleId) continue;
+
+      const skippedSet = new Set(Array.isArray(rule.skippedDates) ? rule.skippedDates : []);
+      const effectiveStop = (rule.stopOn && rule.stopOn < todayISO) ? rule.stopOn : todayISO;
+      if (rule.startOn > effectiveStop) continue;
+
+      let highWater = rule.lastGeneratedDate || null;
+      let ruleUpdated = false;
+
+      for (let step = 0; step < MAX_RECURRING_STEP; step++) {
+        const occDate = getRecurringOccurrenceISO(rule, step);
+        if (!occDate || occDate > effectiveStop) break;
+        if (occDate > todayISO) break;
+        if (rule.stopOn && occDate > rule.stopOn) break;
+
+        if (rule.lastGeneratedDate && occDate <= rule.lastGeneratedDate) {
+          continue;
+        }
+        const key = `${rule.id}::${occDate}`;
+        if (!skippedSet.has(occDate) && !existingKeys.has(key)) {
+          const newTx = {
+            id: generateId() + '_r' + step,
+            type: rule.type || 'expense',
+            category: rule.category || 'others',
+            amount: Number(rule.amount) || 0,
+            account: rule.account || 'upi_bank',
+            date: occDate,
+            note: rule.note || '',
+            recurringRuleId: rule.id,
+            recurringDate: occDate,
+            createdAt: Date.now() + step,
+            deletedAt: null
+          };
+          if (newTx.amount > 0) {
+            await dbPut(STORE_TX, newTx);
+            state.transactions.push(newTx);
+            existingKeys.add(key);
+            createdCount++;
+          }
+        }
+        if (!highWater || occDate > highWater) {
+          highWater = occDate;
+          ruleUpdated = true;
+        }
+      }
+
+      if (ruleUpdated && highWater !== rule.lastGeneratedDate) {
+        rules[rIdx] = { ...rule, lastGeneratedDate: highWater, updatedAt: Date.now() };
+        rulesChanged = true;
+      }
+    }
+
+    if (rulesChanged) {
+      await saveSetting('recurringRules', rules);
+    }
+    return createdCount;
+  }
+
+  function renderRecurringBottomSheet() {
+    const d = state.recDraft;
+    if (!d) return;
+    $('rec-start-label').textContent = formatRecHeaderDate(d.startOn);
+    $('rec-start-input').value = d.startOn || getTodayISO();
+    $('rec-stop-label').textContent = d.stopOn ? formatRecHeaderDate(d.stopOn) : 'NEVER';
+    $('rec-stop-input').value = d.stopOn || '';
+    $('rec-reminder-label').textContent = d.reminder === 'ON' ? 'ON' : 'NEVER';
+
+    $('btn-rec-mode-same').textContent = formatRecModeDate(d.startOn);
+    $('btn-rec-mode-same').classList.toggle('active', d.monthMode !== 'lastDay');
+    $('btn-rec-mode-last').classList.toggle('active', d.monthMode === 'lastDay');
+
+    document.querySelectorAll('#rec-freq-list .rec-freq-row').forEach((btn) => {
+      const freq = btn.getAttribute('data-freq');
+      const isAct = freq === d.frequency;
+      btn.classList.toggle('active', isAct);
+      if (freq === 'monthly') {
+        const wrap = btn.closest('.rec-freq-month-wrap');
+        if (wrap) wrap.classList.toggle('active', isAct);
+      }
+    });
+    $('rec-month-modes').classList.toggle('hidden', d.frequency !== 'monthly');
+    $('btn-rec-remove').classList.toggle('hidden', !d.hasExistingRule);
+  }
+
+  function openRecurringSheet(fromRule = null) {
+    if (fromRule) {
+      state.recEditingFromManager = true;
+      state.recDraft = {
+        ruleId: fromRule.id,
+        hasExistingRule: true,
+        startOn: fromRule.startOn,
+        stopOn: fromRule.stopOn || null,
+        reminder: fromRule.reminder || 'NEVER',
+        frequency: fromRule.frequency || 'monthly',
+        monthMode: fromRule.monthMode || 'sameDay'
+      };
+    } else {
+      state.recEditingFromManager = false;
+      const existing = state.entryRecurringRuleId
+        ? (state.settings.recurringRules || []).find((r) => r && r.id === state.entryRecurringRuleId)
+        : null;
+      const cfg = state.entryRecurringConfig || existing;
+      state.recDraft = {
+        ruleId: existing ? existing.id : null,
+        hasExistingRule: !!(existing && existing.active) || !!state.entryRecurringConfig,
+        startOn: (cfg && cfg.startOn) || state.entryDate || getTodayISO(),
+        stopOn: (cfg && cfg.stopOn) || null,
+        reminder: (cfg && cfg.reminder) || 'NEVER',
+        frequency: (cfg && cfg.frequency) || 'monthly',
+        monthMode: (cfg && cfg.monthMode) || 'sameDay'
+      };
+    }
+    renderRecurringBottomSheet();
+    $('recurring-modal-backdrop').classList.remove('hidden');
+    pushUiState('recurring-modal');
+  }
+
+  function closeRecurringSheet() {
+    $('recurring-modal-backdrop').classList.add('hidden');
+    state.recDraft = null;
+    state.recEditingFromManager = false;
+    popUiState('recurring-modal');
+  }
+
+  function renderRecurringRulesManager() {
+    const list = $('recurring-rules-list');
+    if (!list) return;
+    const rules = (Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules : [])
+      .slice()
+      .sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
+
+    if (rules.length === 0) {
+      list.innerHTML = `<div class="empty-state">No recurring entries yet.<br/>Tap the loop icon on any New/Edit entry to set one up.</div>`;
+      return;
+    }
+
+    list.innerHTML = rules.map((r) => {
+      const cat = getCategory(r.type, r.category);
+      const smartSvg = SMART_ICON_MAP[(cat.name || '').trim().toLowerCase()] || cat.svg;
+      const freqLbl = RECURRING_LABELS[r.frequency] || r.frequency;
+      const modeLbl = (r.frequency === 'monthly' && r.monthMode === 'lastDay') ? ' • Last day' : '';
+      const stopLbl = r.stopOn ? ` • Stop: ${formatRecModeDate(r.stopOn)}` : '';
+      const nextLbl = getNextDueDateLabel(r);
+      const titleText = r.note ? `${cat.name} — ${r.note}` : cat.name;
+      return `
+        <div class="rec-rule-card${r.active ? '' : ' paused'}">
+          <div class="rec-rule-top">
+            <div class="rec-rule-left">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${cat.color}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">${smartSvg}</svg>
+              <div class="rec-rule-info">
+                <span class="rec-rule-name">${escapeHTML(titleText)}</span>
+                <span class="rec-rule-meta">${escapeHTML(freqLbl + modeLbl + stopLbl)} • Next: ${escapeHTML(nextLbl)}</span>
+              </div>
+            </div>
+            <span class="rec-rule-amt ${r.type}">${r.type === 'income' ? '+' : ''}${formatINR(r.amount)}</span>
+          </div>
+          <div class="rec-rule-btns">
+            <button type="button" class="rec-rule-btn" data-rec-edit="${escapeHTML(r.id)}">Edit</button>
+            ${r.active
+              ? `<button type="button" class="rec-rule-btn danger" data-rec-toggle="${escapeHTML(r.id)}">Stop / Pause</button>`
+              : `<button type="button" class="rec-rule-btn resume" data-rec-toggle="${escapeHTML(r.id)}">Resume</button>`}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    list.querySelectorAll('[data-rec-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rule = (state.settings.recurringRules || []).find((r) => r && r.id === btn.getAttribute('data-rec-edit'));
+        if (rule) openRecurringSheet(rule);
+      });
+    });
+
+    list.querySelectorAll('[data-rec-toggle]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-rec-toggle');
+        const nextRules = (state.settings.recurringRules || []).map((r) => {
+          if (r && r.id === id) {
+            return { ...r, active: !r.active, updatedAt: Date.now() };
+          }
+          return r;
+        });
+        await saveSetting('recurringRules', nextRules);
+        const toggled = nextRules.find((r) => r && r.id === id);
+        if (toggled && toggled.active) {
+          await materializeRecurringRules(id);
+          showToast('Recurring rule resumed');
+        } else {
+          showToast('Recurring rule paused (past entries kept)');
+        }
+        renderRecurringRulesManager();
+        syncSettingsUI();
+        render();
+        queueSync();
+      });
+    });
+  }
+
+  function openRecurringRulesManager() {
+    renderRecurringRulesManager();
+    $('recurring-list-modal-backdrop').classList.remove('hidden');
+    pushUiState('recurring-list-modal');
+  }
+
   // -------------------- Full-Screen Dark Entry & Calculator Screen (v14) --------------------
   function updateEntryUI() {
     const isEdit = !!state.editingTxId;
@@ -2731,6 +3148,22 @@ function runMonthlyBackup() {
       : (isIncome ? 'New income' : 'New expense');
 
     $('btn-entry-delete').classList.toggle('hidden', !isEdit);
+    // v30: Recurring loop icon highlight + schedule subtitle below date
+    const recBtn = $('btn-entry-recurring');
+    const recLbl = $('entry-recurring-label');
+    const existingRule = state.entryRecurringRuleId
+      ? (state.settings.recurringRules || []).find((r) => r && r.id === state.entryRecurringRuleId)
+      : null;
+    const activeRecCfg = state.entryRecurringConfig || (existingRule && existingRule.active ? existingRule : null);
+    if (recBtn) recBtn.classList.toggle('active', !!activeRecCfg);
+    if (recLbl) {
+      if (activeRecCfg) {
+        recLbl.textContent = RECURRING_LABELS[activeRecCfg.frequency] || 'Every month';
+        recLbl.classList.remove('hidden');
+      } else {
+        recLbl.classList.add('hidden');
+      }
+    }
     $('entry-amount-bar').classList.toggle('income', isIncome);
     $('entry-amount-bar').classList.toggle('expense', !isIncome);
     $('entry-account-code').textContent = state.entryAccount === 'cash' ? 'CASH' : 'UPI';
@@ -3226,6 +3659,8 @@ function runMonthlyBackup() {
     state.entryCategoryManual = !!categoryId;
     state.entryAutoCatHint = null;
     state.entryExpr = '0';
+    state.entryRecurringRuleId = null;
+    state.entryRecurringConfig = null;
     $('entry-note-input').value = '';
     $('entry-note-input').blur();
     hideNoteSuggestions();
@@ -3245,6 +3680,8 @@ function runMonthlyBackup() {
     state.entryCategoryManual = true;
     state.entryAutoCatHint = null;
     state.entryExpr = String(tx.amount);
+    state.entryRecurringRuleId = tx.recurringRuleId || null;
+    state.entryRecurringConfig = null;
     $('entry-note-input').value = tx.note || '';
     $('entry-note-input').blur();
     hideNoteSuggestions();
@@ -3275,6 +3712,7 @@ function runMonthlyBackup() {
     }
 
     const note = $('entry-note-input').value.trim();
+    const prevTx = state.editingTxId ? state.transactions.find((t) => t.id === state.editingTxId) : null;
     const tx = {
       id: state.editingTxId || generateId(),
       type: state.entryType,
@@ -3283,11 +3721,49 @@ function runMonthlyBackup() {
       account: state.entryAccount,
       date: state.entryDate,
       note,
-      createdAt: state.editingTxId
-        ? ((state.transactions.find((t) => t.id === state.editingTxId) || {}).createdAt || Date.now())
-        : Date.now(),
+      recurringRuleId: (prevTx && prevTx.recurringRuleId) || state.entryRecurringRuleId || '',
+      recurringDate: (prevTx && prevTx.recurringDate) || '',
+      createdAt: prevTx ? (prevTx.createdAt || Date.now()) : Date.now(),
       deletedAt: null
     };
+
+    // v30: Save / attach recurring rule (with deterministic startOn tagging + safe backfill up to TODAY!)
+    let attachedRuleId = null;
+    if (state.entryRecurringConfig) {
+      const cfg = state.entryRecurringConfig;
+      const rules = Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules.slice() : [];
+      const existingIdx = state.entryRecurringRuleId ? rules.findIndex((r) => r && r.id === state.entryRecurringRuleId) : -1;
+      const ruleId = existingIdx !== -1 ? rules[existingIdx].id : ('rec_' + generateId());
+      const todayISO = getTodayISO();
+      const baseStart = cfg.startOn || tx.date;
+      tx.recurringRuleId = ruleId;
+      tx.recurringDate = tx.recurringDate || tx.date;
+
+      const updatedRule = {
+        ...(existingIdx !== -1 ? rules[existingIdx] : { createdAt: Date.now(), skippedDates: [], lastGeneratedDate: null }),
+        id: ruleId,
+        active: true,
+        updatedAt: Date.now(),
+        type: tx.type,
+        amount: tx.amount,
+        category: tx.category,
+        account: tx.account,
+        note: tx.note,
+        startOn: baseStart,
+        stopOn: cfg.stopOn || null,
+        frequency: cfg.frequency || 'monthly',
+        monthMode: cfg.monthMode || 'sameDay',
+        reminder: cfg.reminder || 'NEVER'
+      };
+      // If startOn is in the past and user explicitly edited/created a rule, only skip startOn itself (saved tx covers it)
+      if (existingIdx === -1 && baseStart <= todayISO) {
+        updatedRule.lastGeneratedDate = null;
+      }
+      if (existingIdx !== -1) rules[existingIdx] = updatedRule;
+      else rules.push(updatedRule);
+      await saveSetting('recurringRules', rules);
+      attachedRuleId = ruleId;
+    }
 
     await dbPut(STORE_TX, tx);
     const isFutureHidden = tx.date > getTodayISO() && !state.settings.futureRecords;
@@ -3297,6 +3773,10 @@ function runMonthlyBackup() {
     } else {
       state.transactions.push(tx);
       showToast(isFutureHidden ? 'Saved future entry (hidden from current Balance)' : (tx.type === 'income' ? 'Income added' : 'Expense added'));
+    }
+    if (attachedRuleId) {
+      const gen = await materializeRecurringRules(attachedRuleId);
+      if (gen > 0) showToast(`Recurring saved (+${gen} due entr${gen === 1 ? 'y' : 'ies'} added up to today)`);
     }
     closeTxModal();
     render();
@@ -3678,6 +4158,21 @@ function runMonthlyBackup() {
     );
   }
 
+  function getAppMetaPayload() {
+    return {
+      schemaVersion: SYNC_SCHEMA_VERSION,
+      updatedAt: Date.now(),
+      recurringRules: Array.isArray(state.settings.recurringRules) ? state.settings.recurringRules : [],
+      templates: Array.isArray(state.settings.templates) ? state.settings.templates : [],
+      budgets: {
+        budgetMode: !!state.settings.budgetMode,
+        budgetAmount: Number(state.settings.budgetAmount) || 0,
+        autoMonthlyBudget: state.settings.autoMonthlyBudget === undefined ? true : !!state.settings.autoMonthlyBudget,
+        categoryBudgets: (state.settings.categoryBudgets && typeof state.settings.categoryBudgets === 'object') ? state.settings.categoryBudgets : {}
+      }
+    };
+  }
+
   async function runSync(forceOverwrite = false, silent = false) {
     const url = (state.settings.sheetsUrl || '').trim();
     if (!url) {
@@ -3705,18 +4200,25 @@ function runMonthlyBackup() {
           baseVersion: Number(state.settings.cloudVersion) || 0,
           forceOverwrite,
           transactions: state.transactions,
-          categories: state.categories
+          categories: state.categories,
+          appMeta: getAppMetaPayload()
         })
       });
       responseReceived = true;
 
       const data = await res.json();
       if (data.status === 'OK' && data.meta) {
+        const schemaVer = Number(data.schemaVersion || data.meta.SchemaVersion || 0);
+        await saveSetting('sheetSchemaVersion', schemaVer);
         await saveSetting('cloudVersion', Number(data.meta.CloudVersion) || 0);
         await saveSetting('lastSync', data.meta.LastSyncedIST || new Date().toLocaleString('en-IN'));
         await saveSetting('mirrorStatus', data.meta.MirrorStatus || 'Not configured');
         await clearPendingSync();
-        if (!silent) showToast(`Synced v${data.meta.CloudVersion} to Sheet & Mirror`);
+        if (!silent) {
+          showToast(schemaVer < SYNC_SCHEMA_VERSION
+            ? `Synced v${data.meta.CloudVersion} (redeploy v30 Apps Script to back up Recurring & Meta)`
+            : `Synced v${data.meta.CloudVersion} to Sheet & Mirror`);
+        }
       } else if (data.status === 'CLOUD_NEWER') {
         await markPendingSync('Another device is newer', true);
         showToast('Sync blocked: another device is newer');
@@ -3780,6 +4282,10 @@ function runMonthlyBackup() {
         $('health-body').innerHTML = `<div class="warning-callout">${escapeHTML(cloud.message || cloud.status)}</div>`;
         return;
       }
+
+      const cloudSchemaVer = Number(cloud.schemaVersion || (cloud.meta && cloud.meta.SchemaVersion) || 0);
+      await saveSetting('sheetSchemaVersion', cloudSchemaVer);
+      syncSettingsUI();
 
       const cloudVer = Number(cloud.meta && cloud.meta.CloudVersion) || 0;
       const localVer = Number(state.settings.cloudVersion) || 0;
@@ -3875,9 +4381,32 @@ function runMonthlyBackup() {
             await saveSetting('lastSync', data.meta.LastSyncedIST || '');
             await saveSetting('mirrorStatus', data.meta.MirrorStatus || 'Unknown');
           }
+          const schemaVer = Number(data.schemaVersion || (data.meta && data.meta.SchemaVersion) || 0);
+          await saveSetting('sheetSchemaVersion', schemaVer);
+
+          // v30: Restore appMeta safely (ONLY overwrite local metadata when cloud actually returned it!)
+          if (data.appMeta && typeof data.appMeta === 'object') {
+            if (Array.isArray(data.appMeta.recurringRules)) {
+              await saveSetting('recurringRules', data.appMeta.recurringRules);
+            }
+            if (Array.isArray(data.appMeta.templates)) {
+              await saveSetting('templates', data.appMeta.templates);
+            }
+            if (data.appMeta.budgets && typeof data.appMeta.budgets === 'object') {
+              if (data.appMeta.budgets.budgetMode !== undefined) await saveSetting('budgetMode', !!data.appMeta.budgets.budgetMode);
+              if (data.appMeta.budgets.budgetAmount !== undefined) await saveSetting('budgetAmount', Number(data.appMeta.budgets.budgetAmount) || 0);
+              if (data.appMeta.budgets.autoMonthlyBudget !== undefined) await saveSetting('autoMonthlyBudget', !!data.appMeta.budgets.autoMonthlyBudget);
+              if (data.appMeta.budgets.categoryBudgets && typeof data.appMeta.budgets.categoryBudgets === 'object') {
+                await saveSetting('categoryBudgets', data.appMeta.budgets.categoryBudgets);
+              }
+            }
+          }
           await clearPendingSync();
+          await materializeRecurringRules();
           render();
-          showToast(`Restored ${activeSheet.length} entries from Google Sheet`);
+          showToast(schemaVer < SYNC_SCHEMA_VERSION
+            ? `Restored ${activeSheet.length} entries (old Sheet — local rules preserved)`
+            : `Restored ${activeSheet.length} entries & meta from Google Sheet`);
         }, 'Enter PIN to overwrite phone data')
       );
     } catch (err) {
@@ -3971,11 +4500,15 @@ function runMonthlyBackup() {
               if (parsed.settings && typeof parsed.settings === 'object') {
                 const blockedKeys = new Set(['passcode', 'syncSecret', 'sheetsUrl']);
                 for (const [k, v] of Object.entries(parsed.settings)) {
-                  if (!blockedKeys.has(k)) await saveSetting(k, v);
+                  if (blockedKeys.has(k)) continue;
+                  // Keep local recurringRules/templates if missing in older JSON backups
+                  if ((k === 'recurringRules' || k === 'templates') && !Array.isArray(v)) continue;
+                  await saveSetting(k, v);
                 }
               }
               await saveSetting('seeded', true);
               state.transactions = await dbGetAll(STORE_TX);
+              await materializeRecurringRules();
               render();
               showToast('Backup restored (local PIN & sync keys preserved)');
             }
@@ -4068,6 +4601,8 @@ function runMonthlyBackup() {
     }
     // Priority order: close topmost modal -> drawer -> settings -> list -> home
     const modals = [
+      'recurring-modal-backdrop',
+      'recurring-list-modal-backdrop',
       'cat-budgets-modal-backdrop',
       'cat-picker-backdrop',
       'help-modal-backdrop',
@@ -4173,8 +4708,10 @@ function runMonthlyBackup() {
 
   // -------------------- v26: Full-Screen 6/12-Month Trends & MoM Insights --------------------
   function openTrendsScreen() {
+    state.trendsChartMode = 'yearly';
     state.trendsSelectedIdx = null;
     state.trendsMomShowAll = false;
+    state.trendsCatsShowAll = false;
     $('trends-screen').classList.add('active');
     renderTrendsScreen();
     pushUiState('trends');
@@ -4210,22 +4747,16 @@ function runMonthlyBackup() {
   }
 
   function renderTrendsScreen() {
-    const acc = state.account;
-    $('trends-account-subtitle').textContent = ACCOUNT_LABELS[acc] || 'All accounts';
+    state.account = 'all';
+    const subEl = $('trends-account-subtitle');
+    if (subEl) subEl.textContent = ACCOUNT_LABELS[state.account] || 'All accounts';
 
-    const mode = ['expense', 'savings', 'categories', 'yearly'].includes(state.trendsChartMode)
+    const mode = ['yearly', 'categories', 'expense', 'savings', 'mom'].includes(state.trendsChartMode)
       ? state.trendsChartMode
-      : 'expense';
+      : 'yearly';
     state.trendsChartMode = mode;
-
-    const btn6 = $('btn-trends-6m');
-    const btn12 = $('btn-trends-12m');
-    const rangeWrap = btn6 ? btn6.parentElement : null;
-    const allYrsPill = $('trends-all-yrs-pill');
-    if (btn6) btn6.classList.toggle('active', state.trendsRange === 6);
-    if (btn12) btn12.classList.toggle('active', state.trendsRange === 12);
-    if (rangeWrap) rangeWrap.classList.toggle('hidden', mode === 'yearly');
-    if (allYrsPill) allYrsPill.classList.toggle('hidden', mode !== 'yearly');
+    // v30: Fixed 12M rolling window for Top Cats, Expense & Savings (6M/12M toggle removed)
+    state.trendsRange = 12;
 
     document.querySelectorAll('#trends-chart-tabs .trends-tab-btn').forEach((tb) => {
       const active = tb.getAttribute('data-chart') === mode;
@@ -4233,8 +4764,16 @@ function runMonthlyBackup() {
       tb.setAttribute('aria-selected', active ? 'true' : 'false');
     });
 
+    const chartCard = $('trends-chart-card');
+    const sumGridEl = $('trends-summary-grid');
+    const momPanelEl = $('trends-mom-panel');
+    const isMomTab = mode === 'mom';
+    if (chartCard) chartCard.classList.toggle('hidden', isMomTab);
+    if (sumGridEl) sumGridEl.classList.toggle('hidden', isMomTab);
+    if (momPanelEl) momPanelEl.classList.toggle('hidden', !isMomTab);
+
     const allowFuture = !!state.settings.futureRecords;
-    const months = getTrendMonthKeys(state.trendsRange);
+    const months = getTrendMonthKeys(12);
     const monthSet = new Set(months.map((m) => m.ym));
     const buckets = {};
     months.forEach((m) => { buckets[m.ym] = { income: 0, expense: 0 }; });
@@ -4254,7 +4793,6 @@ function runMonthlyBackup() {
 
     for (const tx of getActiveTransactions()) {
       if (tx.type === 'transfer') continue;
-      if (acc !== 'all' && tx.account !== acc) continue;
       if (!tx.date || (!allowFuture && tx.date > todayISO)) continue;
       const ym = tx.date.slice(0, 7);
       const yr = tx.date.slice(0, 4);
@@ -4335,7 +4873,7 @@ function runMonthlyBackup() {
 
     const windowHasAny = sumIncome > 0 || sumExpense > 0;
 
-    if (mode === 'categories') {
+    if (!isMomTab && mode === 'categories') {
       const catList = Object.entries(catWindowTotals)
         .filter(([, amt]) => amt > 0)
         .map(([catId, amt]) => ({ catId, amt, cat: getCategory('expense', catId) }))
@@ -4411,20 +4949,20 @@ function runMonthlyBackup() {
           }
         }
         if (legend) {
-          legend.innerHTML = `<span>Total ${state.trendsRange}M Expense: ${formatINR(grandTotal)}</span>`;
+          legend.innerHTML = `<span>Total 12M Expense: ${formatINR(grandTotal)}</span>`;
         }
       }
-    } else if (!windowHasAny) {
+    } else if (!isMomTab && !windowHasAny) {
       showEmpty(mode === 'yearly'
         ? 'No transactions found yet. Add entries to compare years.'
-        : 'No income or expenses in this window yet.');
-    } else {
+        : 'No income or expenses in the last 12 months yet.');
+    } else if (!isMomTab) {
       if (svg) svg.classList.remove('hidden');
       if (catsPanel) catsPanel.classList.add('hidden');
       if (emptyEl) emptyEl.classList.add('hidden');
 
-      const W = 360, H = 226;
-      const padL = 44, padR = 10, padT = 30, padB = 32;
+      const W = 360, H = 286;
+      const padL = 44, padR = 10, padT = 32, padB = 34;
       const chartW = W - padL - padR;
       const chartH = H - padT - padB;
       const parts = [];
@@ -4701,8 +5239,6 @@ function runMonthlyBackup() {
       closeDrawer(false, openTrendsScreen);
     });
     $('btn-trends-back').addEventListener('click', () => closeTrendsScreen(false));
-    $('btn-trends-6m').addEventListener('click', () => { state.trendsRange = 6; state.trendsSelectedIdx = null; renderTrendsScreen(); });
-    $('btn-trends-12m').addEventListener('click', () => { state.trendsRange = 12; state.trendsSelectedIdx = null; renderTrendsScreen(); });
     $('trends-chart-tabs').querySelectorAll('.trends-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.trendsChartMode = btn.getAttribute('data-chart');
@@ -4795,11 +5331,15 @@ function runMonthlyBackup() {
     $('btn-add-income').addEventListener('click', () => openTransactionModal('income'));
 
     // Drawer account & period buttons
-    $('account-selector').addEventListener('change', (e) => {
-      state.account = e.target.value;
-      closeDrawer();
-      render();
-    });
+    // v30: account-selector removed (locked silently to single combined 'all' view)
+    const accSel = $('account-selector');
+    if (accSel) {
+      accSel.addEventListener('change', (e) => {
+        state.account = e.target.value;
+        closeDrawer();
+        render();
+      });
+    }
     document.querySelectorAll('.period-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const p = btn.getAttribute('data-period');
@@ -4857,6 +5397,114 @@ function runMonthlyBackup() {
       $('date-modal-backdrop').classList.add('hidden');
       popUiState('date-modal');
       render();
+    });
+
+    // v30: Recurring Entry Button, Bottom Sheet & Settings Manager
+    $('btn-entry-recurring').addEventListener('click', () => openRecurringSheet(null));
+    $('btn-open-recurring-list').addEventListener('click', openRecurringRulesManager);
+    $('btn-close-recurring-list').addEventListener('click', () => {
+      $('recurring-list-modal-backdrop').classList.add('hidden');
+      popUiState('recurring-list-modal');
+    });
+    $('rec-start-input').addEventListener('change', (e) => {
+      if (!state.recDraft || !e.target.value) return;
+      state.recDraft.startOn = e.target.value;
+      if (state.recDraft.stopOn && state.recDraft.stopOn < state.recDraft.startOn) {
+        state.recDraft.stopOn = state.recDraft.startOn;
+      }
+      renderRecurringBottomSheet();
+    });
+    $('rec-stop-input').addEventListener('change', (e) => {
+      if (!state.recDraft) return;
+      const val = e.target.value;
+      if (!val) state.recDraft.stopOn = null;
+      else state.recDraft.stopOn = val < state.recDraft.startOn ? state.recDraft.startOn : val;
+      renderRecurringBottomSheet();
+    });
+    $('btn-rec-reminder').addEventListener('click', () => {
+      if (!state.recDraft) return;
+      state.recDraft.reminder = state.recDraft.reminder === 'ON' ? 'NEVER' : 'ON';
+      renderRecurringBottomSheet();
+    });
+    document.querySelectorAll('#rec-freq-list .rec-freq-row').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!state.recDraft) return;
+        state.recDraft.frequency = btn.getAttribute('data-freq');
+        renderRecurringBottomSheet();
+      });
+    });
+    $('btn-rec-mode-same').addEventListener('click', () => {
+      if (!state.recDraft) return;
+      state.recDraft.monthMode = 'sameDay';
+      renderRecurringBottomSheet();
+    });
+    $('btn-rec-mode-last').addEventListener('click', () => {
+      if (!state.recDraft) return;
+      state.recDraft.monthMode = 'lastDay';
+      renderRecurringBottomSheet();
+    });
+    $('btn-rec-cancel').addEventListener('click', closeRecurringSheet);
+    $('btn-rec-remove').addEventListener('click', async () => {
+      if (!state.recDraft) return;
+      const targetId = state.recDraft.ruleId;
+      if (targetId) {
+        const nextRules = (state.settings.recurringRules || []).map((r) =>
+          r && r.id === targetId ? { ...r, active: false, updatedAt: Date.now() } : r
+        );
+        await saveSetting('recurringRules', nextRules);
+        queueSync();
+      }
+      if (state.recEditingFromManager) {
+        renderRecurringRulesManager();
+      } else {
+        state.entryRecurringConfig = null;
+        if (!state.editingTxId) state.entryRecurringRuleId = null;
+        updateEntryUI();
+      }
+      syncSettingsUI();
+      closeRecurringSheet();
+      showToast('Recurring stopped (past entries kept)');
+    });
+    $('btn-rec-ok').addEventListener('click', async () => {
+      if (!state.recDraft) return;
+      const d = { ...state.recDraft };
+      if (state.recEditingFromManager && d.ruleId) {
+        const nextRules = (state.settings.recurringRules || []).map((r) => {
+          if (r && r.id === d.ruleId) {
+            return {
+              ...r,
+              startOn: d.startOn,
+              stopOn: d.stopOn || null,
+              reminder: d.reminder || 'NEVER',
+              frequency: d.frequency || 'monthly',
+              monthMode: d.monthMode || 'sameDay',
+              updatedAt: Date.now()
+            };
+          }
+          return r;
+        });
+        await saveSetting('recurringRules', nextRules);
+        await materializeRecurringRules(d.ruleId);
+        renderRecurringRulesManager();
+        syncSettingsUI();
+        render();
+        queueSync();
+        closeRecurringSheet();
+        showToast('Recurring rule updated');
+      } else {
+        state.entryRecurringConfig = {
+          startOn: d.startOn,
+          stopOn: d.stopOn || null,
+          reminder: d.reminder || 'NEVER',
+          frequency: d.frequency || 'monthly',
+          monthMode: d.monthMode || 'sameDay'
+        };
+        if (d.startOn && d.startOn !== state.entryDate && !state.editingTxId) {
+          state.entryDate = d.startOn;
+        }
+        updateEntryUI();
+        closeRecurringSheet();
+      }
     });
 
     // Full-Screen Entry & Calculator Screen Events (v14)
@@ -5405,11 +6053,16 @@ function runMonthlyBackup() {
     try {
       state.db = await openDB();
       await loadAllData();
+      const recAdded = await materializeRecurringRules();
       bindEvents();
       bindGlobalTxDragListeners();
       bindSwipeCarousel();
       render();
       registerServiceWorker();
+      if (recAdded > 0) {
+        showToast(`Added ${recAdded} due recurring entr${recAdded === 1 ? 'y' : 'ies'}`);
+        queueSync();
+      }
       // Auto-retry pending sync on app open when online
       if (state.settings.pendingSync && state.settings.sheetsUrl && navigator.onLine) {
         runSync(false, true);

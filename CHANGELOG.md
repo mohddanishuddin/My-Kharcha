@@ -3,6 +3,13 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v30 — 2026-12-28
+- **Trends & Insights 5-Tab Polish:** Removed `6M`/`12M` buttons and locked the rolling window to `12M` for `Top Cats`, `Expense`, and `Savings`. Separated `MoM Insights` into its own dedicated 5th tab (`Yearly` [default], `Top Cats`, `Expense`, `Savings`, `MoM`) so every chart gets generous vertical height (`viewBox 360×286`) on `360×640` and `390×800`.
+- **Clean 6-Button Sidebar & Single-Account Header:** Removed the `All accounts INR` dropdown, `Day`, and `Week` buttons from the Left Drawer (leaving `Month`, `Year`, `All`, `Interval`, `Choose date`, `Trends & Insights`), and removed the redundant `"All accounts"` header subtitle. Silently locked active filter to `'all'` without deleting or modifying stored `tx.account` values.
+- **Monefy Pro-Style Recurring Entry Engine (Zero DB Bump):** Added top-right loop-arrows button (`#btn-entry-recurring`, coral-red when active) + schedule label beneath date, Monefy Pro bottom sheet (`START ON`, `STOP ON`, `REMINDER`, 7 frequencies, `Every month` inline `[Start Date]` vs `Last day of the Month` pills, `REMOVE`/`CANCEL`/`OK`), and Settings **Recurring Records** manager (`Edit`, `Stop/Pause`, `Resume`). Uses strictly local-date math with month-end clamping (`Feb 28/29`, `30`-day months), `MAX_RECURRING_STEP = 500` guard, generation strictly up to today, `lastGeneratedDate` high-water mark, and `skippedDates` recorded on soft-delete / permanent delete / 30-day Recycle Bin purge so deleted entries never resurrect.
+- **Google Sheet & Apps Script v30 Sync Upgrade:** Updated `APPS_SCRIPT_TEMPLATE` in place to append `recurringRuleId` and `recurringDate` at the END of `MyKharchaBackup` (backward-compatible with older Sheets), added dedicated `MyKharchaMeta` tab (mirrored to `MIRROR_SHEET_ID`) storing `recurringRules`, `templates`, and `budgets` with `schemaVersion: 30`, safe restore preserving local meta when absent on older Sheets/JSON backups, and a clear non-blocking old-Apps-Script redeploy notice in Settings.
+- **Version & Cache:** Bumped `manifest.json` (`"version": "30"`), `APP_VERSION` (`v30`), and `sw.js` cache (`my-kharcha-v30`).
+
 ## v29 — 2026-12-28
 - **Trends & Insights 4-Graph Overhaul:** Replaced the old dual-bar chart dropdown with a clean 4-pill switcher (`Expense`, `Savings`, `Top Cats`, `Yearly`) respecting active account filter and `Future recurring records`:
   - **Expense Trend (`6M`/`12M`):** Left Y-axis scale gridlines (`₹0`, mid, max), compact `₹` labels above every bar (staggered in `12M` mode so zero overlap on `360px`), dotted Average Expense line with `Avg ₹...` pill, and tap-to-inspect detail pill.
