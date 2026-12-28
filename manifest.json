@@ -1,14 +1,14 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first pure Expense Tracker PWA (v33) with non-destructive expense-only mode, single centered + button, Spent pill, 2-line donut center, 4-tab Trends with always-open Overall 12M Sparkline, Spend Pace Curve, Top 5 Spends, Monefy-style Recurring Edit/Delete Scope sheet, and MyKharchaMeta Google Sheets sync.",
-  "version": "33",
+  "description": "Offline-first pure Expense Tracker PWA (v34) with Midnight Navy + Mint Green UI overhaul, frosted 5-slot Bottom Navigation Bar with elevated + FAB, glassmorphic Budget Card, 14-slice Donut with tap-to-flip snapshot, 4-tab Trends with Overall 12M Sparkline, Spend Pace Curve, Recurring Scope sheet, and MyKharchaMeta Google Sheets sync.",
+  "version": "34",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#1E1E1E",
-  "theme_color": "#2B2B2B",
+  "background_color": "#0B101E",
+  "theme_color": "#0B101E",
   "categories": ["finance", "productivity", "utilities"],
   "icons": [
     {

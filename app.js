@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v33';
+  const APP_VERSION = 'v34';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
   const SYNC_TRANSIENT_WARN_MS = 48 * 60 * 60 * 1000;
@@ -1203,7 +1203,49 @@ function runMonthlyBackup() {
     const theme = state.settings.darkTheme ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', state.settings.darkTheme ? '#2B2B2B' : '#3C9D63');
+    if (meta) meta.setAttribute('content', state.settings.darkTheme ? '#0B101E' : '#059669');
+  }
+
+  // -------------------- v34: 5-Slot Bottom Navigation Bar Sync & Observer --------------------
+  function syncBottomNav() {
+    const nav = $('bottom-nav');
+    if (!nav) return;
+
+    const entryOpen = $('entry-screen')?.classList.contains('active');
+    const drawerOpen = $('filter-drawer')?.classList.contains('open');
+    const searchOpen = $('search-bar') && !$('search-bar').classList.contains('hidden');
+    const anyModalOpen = Array.from(document.querySelectorAll('.modal-backdrop')).some(
+      (el) => !el.classList.contains('hidden')
+    );
+    const shouldHide = !!(entryOpen || drawerOpen || searchOpen || anyModalOpen);
+    nav.classList.toggle('nav-hidden', shouldHide);
+
+    const settingsOpen = $('settings-screen')?.classList.contains('active');
+    const trendsOpen = $('trends-screen')?.classList.contains('active');
+    let activeKey = 'home';
+    if (settingsOpen) activeKey = 'settings';
+    else if (trendsOpen) activeKey = 'trends';
+    else if (state.view === 'list') activeKey = 'records';
+
+    nav.querySelectorAll('.bnav-item[data-nav]').forEach((btn) => {
+      const isAct = btn.getAttribute('data-nav') === activeKey;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-current', isAct ? 'page' : 'false');
+    });
+  }
+
+  function setupBottomNavObserver() {
+    if (typeof MutationObserver === 'undefined') return;
+    const targets = [
+      $('entry-screen'),
+      $('settings-screen'),
+      $('trends-screen'),
+      $('filter-drawer'),
+      $('search-bar'),
+      ...Array.from(document.querySelectorAll('.modal-backdrop'))
+    ].filter(Boolean);
+    const obs = new MutationObserver(() => syncBottomNav());
+    targets.forEach((el) => obs.observe(el, { attributes: true, attributeFilter: ['class'] }));
   }
 
   function renderPeriodStrip(start, end) {
@@ -2824,22 +2866,30 @@ function runMonthlyBackup() {
     }
 
     const spentFmt = (v) => `Spent ${formatINR(v)}`;
-    animateCounter($('btn-balance'), 'balanceMain', data.periodExpense, spentFmt, 240);
-    animateCounter($('btn-balance-top'), 'balanceTop', data.periodExpense, spentFmt, 240);
-    $('btn-balance').classList.add('expense-pill');
-    $('btn-balance-top').classList.add('expense-pill');
-    $('btn-balance').classList.remove('negative');
-    $('btn-balance-top').classList.remove('negative');
+    const balMainEl = $('btn-balance');
+    const balTopEl = $('btn-balance-top');
+    if (balMainEl) {
+      animateCounter(balMainEl, 'balanceMain', data.periodExpense, spentFmt, 240);
+      balMainEl.classList.add('expense-pill');
+      balMainEl.classList.remove('negative');
+    }
+    if (balTopEl) {
+      animateCounter(balTopEl, 'balanceTop', data.periodExpense, spentFmt, 240);
+      balTopEl.classList.add('expense-pill');
+      balTopEl.classList.remove('negative');
+    }
 
     const isChart = state.view === 'chart';
     $('chart-view').classList.toggle('active', isChart);
     $('list-view').classList.toggle('active', !isChart);
-    $('balance-row').classList.toggle('hidden', !isChart);
+    const balRowEl = $('balance-row');
+    if (balRowEl) balRowEl.classList.toggle('hidden', !isChart);
 
     if (isChart) renderDonutChart(data);
     else renderTransactionList(data.listItems, data.carryOver);
 
     syncSettingsUI();
+    syncBottomNav();
   }
 
   function syncSettingsUI() {
@@ -2916,6 +2966,8 @@ function runMonthlyBackup() {
     const elapsedMs = since > 0 ? Math.max(0, Date.now() - since) : 0;
     const showHomeBanner = pending && (isCritical || elapsedMs >= SYNC_TRANSIENT_WARN_MS);
     $('pending-sync-pill').classList.toggle('hidden', !pending);
+    const hdrSyncDot = $('header-sync-dot');
+    if (hdrSyncDot) hdrSyncDot.classList.toggle('hidden', !pending);
     $('pending-sync-banner').classList.toggle('hidden', !showHomeBanner);
     if (showHomeBanner) {
       const hrs = Math.floor(elapsedMs / 3600000);
@@ -3964,6 +4016,7 @@ function runMonthlyBackup() {
     updateEntryUI();
     $('entry-screen').classList.add('active');
     pushUiState('entry-screen');
+    syncBottomNav();
   }
 
   function openEditTransactionModal(tx) {
@@ -3985,6 +4038,7 @@ function runMonthlyBackup() {
     updateEntryUI();
     $('entry-screen').classList.add('active');
     pushUiState('entry-screen');
+    syncBottomNav();
   }
 
   function closeTxModal() {
@@ -3992,6 +4046,7 @@ function runMonthlyBackup() {
     $('entry-note-input').blur();
     $('entry-screen').classList.remove('active');
     popUiState('entry-screen');
+    syncBottomNav();
   }
 
     // v33: Monefy-Style Recurring Edit & Delete Scope Bottom Sheet
@@ -5175,6 +5230,7 @@ function runMonthlyBackup() {
     $('settings-screen').classList.add('active');
     syncSettingsUI();
     pushUiState('settings');
+    syncBottomNav();
   }
   function closeSettingsPage(fromPop = false) {
     const wasActive = $('settings-screen').classList.contains('active');
@@ -5396,12 +5452,14 @@ function runMonthlyBackup() {
     $('trends-screen').classList.add('active');
     renderTrendsScreen();
     pushUiState('trends');
+    syncBottomNav();
   }
 
   function closeTrendsScreen(fromPop = false) {
     const wasActive = $('trends-screen').classList.contains('active');
     $('trends-screen').classList.remove('active');
     if (wasActive && !fromPop) popUiState('trends');
+    syncBottomNav();
   }
 
   function getTrendMonthKeys(range) {
@@ -5875,13 +5933,89 @@ function runMonthlyBackup() {
     const closeBtn = $('btn-close-drawer');
     if (closeBtn) closeBtn.addEventListener('click', () => closeDrawer(false));
     $('filter-drawer-backdrop').addEventListener('click', () => closeDrawer(false));
-    $('btn-settings').addEventListener('click', openSettingsPage);
+    const btnSettings = $('btn-settings');
+    if (btnSettings) btnSettings.addEventListener('click', openSettingsPage);
     $('btn-settings-back').addEventListener('click', () => closeSettingsPage(false));
-    $('btn-trends').addEventListener('click', openTrendsScreen);
+    const btnTrends = $('btn-trends');
+    if (btnTrends) btnTrends.addEventListener('click', openTrendsScreen);
     $('btn-drawer-trends').addEventListener('click', () => {
       closeDrawer(false, openTrendsScreen);
     });
     $('btn-trends-back').addEventListener('click', () => closeTrendsScreen(false));
+
+    // v34: Header Sync button
+    const hdrSyncBtn = $('btn-header-sync');
+    if (hdrSyncBtn) {
+      hdrSyncBtn.addEventListener('click', async () => {
+        hapticTap(10);
+        if (!(state.settings.sheetsUrl || '').trim()) {
+          showToast('Add Google Sheet URL in Settings to sync');
+          openSettingsPage();
+          return;
+        }
+        hdrSyncBtn.classList.add('spinning');
+        try {
+          await runSync(false, false);
+        } finally {
+          setTimeout(() => hdrSyncBtn.classList.remove('spinning'), 450);
+        }
+      });
+    }
+
+    // v34: 5-Slot Bottom Navigation Bar routing
+    const navHome = $('nav-home');
+    const navRecords = $('nav-records');
+    const navAdd = $('nav-add');
+    const navTrends = $('nav-trends');
+    const navSettings = $('nav-settings');
+    const closeTopPages = () => {
+      if ($('settings-screen')?.classList.contains('active')) closeSettingsPage(false);
+      if ($('trends-screen')?.classList.contains('active')) closeTrendsScreen(false);
+    };
+    if (navHome) {
+      navHome.addEventListener('click', () => {
+        hapticTap(10);
+        closeTopPages();
+        if (state.view !== 'chart') {
+          state.view = 'chart';
+          popUiState('list');
+        }
+        render();
+      });
+    }
+    if (navRecords) {
+      navRecords.addEventListener('click', () => {
+        hapticTap(10);
+        closeTopPages();
+        if (state.view !== 'list') {
+          state.view = 'list';
+          pushUiState('list');
+        }
+        render();
+      });
+    }
+    if (navAdd) {
+      navAdd.addEventListener('click', () => {
+        hapticTap(12);
+        openTransactionModal('expense');
+      });
+    }
+    if (navTrends) {
+      navTrends.addEventListener('click', () => {
+        hapticTap(10);
+        if ($('settings-screen')?.classList.contains('active')) closeSettingsPage(false);
+        if (!$('trends-screen')?.classList.contains('active')) openTrendsScreen();
+        syncBottomNav();
+      });
+    }
+    if (navSettings) {
+      navSettings.addEventListener('click', () => {
+        hapticTap(10);
+        if ($('trends-screen')?.classList.contains('active')) closeTrendsScreen(false);
+        if (!$('settings-screen')?.classList.contains('active')) openSettingsPage();
+        syncBottomNav();
+      });
+    }
     $('trends-chart-tabs').querySelectorAll('.trends-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.trendsChartMode = btn.getAttribute('data-chart');
@@ -5940,11 +6074,16 @@ function runMonthlyBackup() {
     // Period & View switches
     $('btn-prev-period').addEventListener('click', () => shiftPeriod(-1));
     $('btn-next-period').addEventListener('click', () => shiftPeriod(1));
-    $('btn-balance').addEventListener('click', () => { hapticTap(10); toggleView(); });
-    $('btn-balance-top').addEventListener('click', () => { hapticTap(10); toggleView(); });
-    $('btn-side-list-left').addEventListener('click', () => { hapticTap(10); openListMode('category'); });
-    $('btn-side-list-right').addEventListener('click', () => { hapticTap(10); openListMode('date'); });
-    $('btn-toggle-from-list').addEventListener('click', () => { hapticTap(10); toggleView(); });
+    const balBtn = $('btn-balance');
+    if (balBtn) balBtn.addEventListener('click', () => { hapticTap(10); toggleView(); });
+    const balTopBtn = $('btn-balance-top');
+    if (balTopBtn) balTopBtn.addEventListener('click', () => { hapticTap(10); toggleView(); });
+    const sideLeftBtn = $('btn-side-list-left');
+    if (sideLeftBtn) sideLeftBtn.addEventListener('click', () => { hapticTap(10); openListMode('category'); });
+    const sideRightBtn = $('btn-side-list-right');
+    if (sideRightBtn) sideRightBtn.addEventListener('click', () => { hapticTap(10); openListMode('date'); });
+    const toggleListBtn = $('btn-toggle-from-list');
+    if (toggleListBtn) toggleListBtn.addEventListener('click', () => { hapticTap(10); toggleView(); });
     $('btn-calendar-toggle').addEventListener('click', () => {
       state.showCalendar = !state.showCalendar;
       if (state.showCalendar) pushUiState('calendar');
@@ -6318,15 +6457,18 @@ function runMonthlyBackup() {
       const isFuture = !!d && d > getTodayISO() && !state.settings.futureRecords;
       warn.classList.toggle('hidden', !isFuture);
     };
-    $('btn-transfer').addEventListener('click', () => {
-      $('transfer-amount').value = '';
-      $('transfer-note').value = '';
-      $('transfer-date').value = getTodayISO();
-      updateTransferFutureWarning();
-      $('transfer-modal-backdrop').classList.remove('hidden');
-      pushUiState('transfer-modal');
-      setTimeout(() => $('transfer-amount').focus(), 80);
-    });
+    const transferBtn = $('btn-transfer');
+    if (transferBtn) {
+      transferBtn.addEventListener('click', () => {
+        $('transfer-amount').value = '';
+        $('transfer-note').value = '';
+        $('transfer-date').value = getTodayISO();
+        updateTransferFutureWarning();
+        $('transfer-modal-backdrop').classList.remove('hidden');
+        pushUiState('transfer-modal');
+        setTimeout(() => $('transfer-amount').focus(), 80);
+      });
+    }
     $('transfer-date').addEventListener('change', updateTransferFutureWarning);
     $('transfer-date').addEventListener('input', updateTransferFutureWarning);
     $('btn-close-transfer').addEventListener('click', () => {
@@ -6722,6 +6864,7 @@ function runMonthlyBackup() {
       bindEvents();
       bindGlobalTxDragListeners();
       bindSwipeCarousel();
+      setupBottomNavObserver();
       render();
       registerServiceWorker();
       if (recAdded > 0) {

@@ -3,6 +3,13 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v34 — 2026-12-28
+- **Midnight Dark UI Overhaul:** Upgraded Dark theme from flat charcoal to a modern **Midnight Navy + Mint Green** fintech palette (`#0B101E` / `#0F172A` background, translucent `#131B2E` elevated cards with `1px` hairline borders, `#10B981 → #22C55E` mint accents, `#F43F5E` / `#FB7185` coral accents, `#F8FAFC` / `#94A3B8` text). Light theme stays clean and high-contrast.
+- **Sleek Top Header & Glassmorphic Budget Card:** Added mint-green **Wallet SVG icon** inline beside `My Kharcha`, kept `Search` + 1-tap `Sync` (with pending dot) in the header, removed duplicate `Trends` & `Settings` header buttons, and wrapped the Budget bar + sub-row (`Avg/day`, `Left/Over`, Today Marker, Ghost Fill) in a rounded `16px` glassmorphic card.
+- **Removed Duplicate Home Controls:** Removed the duplicate `Spent ₹...` pill, left/right `≡` buttons, and old floating `+` button from Home so the Donut center is the single source of truth (`213.4px` diameter on `390×800`, `+19px` bigger, `diff = 0.00px` across `NOV 26` & `DEC 26`).
+- **Modern 5-Slot Frosted Bottom Navigation Bar:** Fixed frosted-glass nav bar (`Home`, `Records`, elevated glowing mint **`+` Add Expense FAB**, `Trends`, `Settings`) with active mint indicator pill, safe-area padding across all scrollable screens (`Records`, `Trends`, `Settings`), and synchronous + `MutationObserver` auto-hide on overlays (`Add/Edit Expense`, `Search`, `Drawer`, modals).
+- **Version & Cache:** Bumped `APP_VERSION` (`v34`), `manifest.json` (`"version": "34"`), `index.html` (`?v=34`), and `sw.js` (`my-kharcha-v34`, deleting only `'kharcha'` caches). `DB_NAME` (`my_kharcha_db`), `DB_VERSION` (`2`), and `SYNC_SCHEMA_VERSION` (`30`) remain untouched.
+
 ## v33 — 2026-12-28
 - **100% Pure Expense Mode (Zero Data Deletion):** Existing `type === 'income'` rows remain untouched inside IndexedDB, JSON export, and Google Sheets sync, while being cleanly filtered out of UI, Home Donut, Lists, Search, Calendar, Trends, Note Auto-Suggest, and Recurring display.
 - **Home Screen Cleanup:** Replaced dual `-`/`+` circles with one centered tactile coral-red **`+` (Add Expense)** circle (with ambient glow + `scale(0.93)` press + `hapticTap(10)`), replaced `Balance ₹...` with **`Spent ₹...`** (rolling `rAF` counter preserved), simplified Donut Center View 1 to 2 crisp lines (`₹Spent` + `Left ₹...`/`Over ₹...` or `Avg ₹.../d`), and updated View 2 (flipped) to `% of Budget` / `Est:` / `vs Prev 1-D` (removing `% Saved`). Kept `NOV 26` vs `DEC 26` donut diameter locked (`diff = 0.00px`).
