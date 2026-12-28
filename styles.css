@@ -320,9 +320,9 @@ html[data-theme="light"] .settings-screen {
   text-align: center;
 }
 
-/* Budget Bar */
+/* Budget Bar (fixed slot height keeps Donut identical size across months) */
 .budget-bar {
-  padding: 3px 16px 5px;
+  padding: 2px 16px 3px;
   background-color: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -332,7 +332,7 @@ html[data-theme="light"] .settings-screen {
   justify-content: space-between;
   font-size: 12px;
   color: var(--text-secondary);
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 #budget-bar-label.over {
@@ -387,11 +387,19 @@ html[data-theme="light"] .settings-screen {
 }
 
 .budget-safe-line {
-  margin-top: 3px;
+  height: 15px;
+  margin-top: 2px;
   font-size: 11px;
-  line-height: 1.2;
+  line-height: 15px;
   text-align: right;
   color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.budget-safe-line.is-empty {
+  visibility: hidden;
 }
 
 .budget-safe-line.safe {
@@ -744,20 +752,7 @@ html[data-theme="light"] .cal-legend .cal-high {
 .tx-row-wrap .tx-item {
   flex: 1 1 0;
   min-width: 0;
-  padding-right: 4px;
-}
-
-.tx-dup-btn {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  margin-right: 8px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  opacity: 0.65;
+  padding-right: 18px;
 }
 
 /* v25: Quick Date Strip & Long-Press Drag Ghost */
@@ -901,10 +896,8 @@ html[data-theme="light"] .tx-drag-ghost {
 .tx-drag-ghost-amt.income { color: var(--green); }
 .tx-drag-ghost-amt.transfer { color: #60A5FA; }
 
-.tx-dup-btn:active {
-  background-color: rgba(255, 255, 255, 0.12);
-  color: var(--green);
-  opacity: 1;
+.tx-row-wrap .tx-item:active {
+  background-color: var(--bg-surface);
 }
 
 .entry-auto-cat-hint {
@@ -1004,8 +997,22 @@ html[data-theme="light"] .tx-drag-ghost {
   text-align: left;
 }
 
+.date-group-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px 8px 18px;
+  text-align: left;
+  transition: background-color 0.22s ease, color 0.22s ease;
+}
+
 .date-group-header:active {
-  background-color: var(--bg-surface);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] .date-group-header:active {
+  background-color: rgba(15, 23, 42, 0.07);
 }
 
 .date-header-left {
@@ -1019,7 +1026,7 @@ html[data-theme="light"] .tx-drag-ghost {
   width: 14px;
   height: 14px;
   color: var(--text-secondary);
-  transition: transform 0.2s ease;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.22s ease;
 }
 
 .date-group.collapsed .chevron {
@@ -1030,10 +1037,25 @@ html[data-theme="light"] .tx-drag-ghost {
   font-size: 20px;
   font-weight: 400;
   color: #E2E2E2;
+  transition: color 0.22s ease;
+}
+
+.date-group:not(.collapsed) > .date-group-header .date-title,
+.date-group:not(.collapsed) > .date-group-header .chevron,
+.date-group-header:active .date-title,
+.date-group-header:active .chevron {
+  color: #FFFFFF;
 }
 
 html[data-theme="light"] .date-title {
   color: #1F2937;
+}
+
+html[data-theme="light"] .date-group:not(.collapsed) > .date-group-header .date-title,
+html[data-theme="light"] .date-group:not(.collapsed) > .date-group-header .chevron,
+html[data-theme="light"] .date-group-header:active .date-title,
+html[data-theme="light"] .date-group-header:active .chevron {
+  color: #111827;
 }
 
 .date-group-header .count-badge {
@@ -1078,13 +1100,25 @@ html[data-theme="light"] .date-title {
   color: var(--green);
 }
 
+/* Smooth CSS Grid Accordion (Date-wise & Category-wise) */
 .date-group-items {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+}
+
+.date-group-items-inner {
+  overflow: hidden;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .date-group.collapsed .date-group-items {
-  display: none;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .tx-item {
@@ -1526,16 +1560,16 @@ html[data-theme="light"] .settings-info-card {
 }
 
 .settings-info-title {
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 700;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 
 .settings-info-text {
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 14.5px;
+  line-height: 1.48;
   margin: 0;
-  opacity: 0.94;
+  opacity: 0.95;
 }
 
 .settings-card {
@@ -1569,10 +1603,10 @@ html[data-theme="light"] .settings-card-header {
 }
 
 .settings-card-title {
-  font-size: 15.5px;
-  font-weight: 600;
+  font-size: 17.5px;
+  font-weight: 700;
   color: var(--green);
-  letter-spacing: 0.2px;
+  letter-spacing: 0.15px;
 }
 
 html[data-theme="light"] .settings-card-title {
@@ -1612,7 +1646,7 @@ html[data-theme="light"] .settings-card.card-recycle .settings-card-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 13px 16px;
+  padding: 15px 16px;
   gap: 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   text-align: left;
@@ -1662,17 +1696,29 @@ html[data-theme="light"] .settings-row {
 }
 
 .settings-row-title {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text-primary);
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .settings-row-desc {
-  font-size: 13.5px;
+  font-size: 14.5px;
   color: var(--text-secondary);
-  margin-top: 3px;
-  line-height: 1.35;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.settings-card .btn-secondary {
+  font-size: 15.5px;
+  font-weight: 600;
+  padding: 11px 14px;
+}
+
+.settings-card .btn-secondary.small {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 12px;
 }
 
 /* Circular ? Help Button */
@@ -1730,7 +1776,8 @@ html[data-theme="light"] .settings-row {
 }
 
 .settings-chevron {
-  font-size: 22px;
+  font-size: 24px;
+  line-height: 1;
   color: var(--text-muted);
 }
 
@@ -1977,7 +2024,10 @@ html[data-theme="light"] .cat-budget-mini-track {
 .sync-meta-line {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 13.5px;
+  line-height: 1.4;
   color: var(--text-muted);
 }
 
@@ -1985,13 +2035,14 @@ html[data-theme="light"] .cat-budget-mini-track {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
 .mini-checkbox input {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   accent-color: var(--green);
 }
 
@@ -1999,7 +2050,7 @@ html[data-theme="light"] .cat-budget-mini-track {
   flex: 0 0 auto;
   padding: 20px 18px;
   text-align: center;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-muted);
   line-height: 1.6;
 }
@@ -2870,10 +2921,15 @@ html[data-theme="light"] .pending-pill {
   background-color: var(--bg-main);
   text-align: left;
   gap: 10px;
+  transition: background-color 0.22s ease, color 0.22s ease;
 }
 
 .cat-group-header:active {
-  background-color: rgba(255, 255, 255, 0.06);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] .cat-group-header:active {
+  background-color: rgba(15, 23, 42, 0.07);
 }
 
 .cat-group-left {
@@ -2907,15 +2963,30 @@ html[data-theme="light"] .cat-group-header .chevron.cat-chevron {
 .cat-group-name {
   font-size: 20px;
   font-weight: 400;
-  color: #F4F4F4;
+  color: #E6E6E6;
   letter-spacing: 0.1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: color 0.22s ease;
+}
+
+.date-group:not(.collapsed) > .cat-group-header .cat-group-name,
+.date-group:not(.collapsed) > .cat-group-header .chevron.cat-chevron,
+.cat-group-header:active .cat-group-name,
+.cat-group-header:active .chevron.cat-chevron {
+  color: #FFFFFF;
 }
 
 html[data-theme="light"] .cat-group-name {
   color: var(--text-primary);
+}
+
+html[data-theme="light"] .date-group:not(.collapsed) > .cat-group-header .cat-group-name,
+html[data-theme="light"] .date-group:not(.collapsed) > .cat-group-header .chevron.cat-chevron,
+html[data-theme="light"] .cat-group-header:active .cat-group-name,
+html[data-theme="light"] .cat-group-header:active .chevron.cat-chevron {
+  color: #111827;
 }
 
 .cat-group-header .count-badge {

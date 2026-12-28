@@ -8,7 +8,8 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v27';
+  const APP_VERSION = 'v28';
+  const SYNC_TRANSIENT_WARN_MS = 48 * 60 * 60 * 1000;
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
   const STORE_TX = 'transactions';
@@ -492,7 +493,9 @@ function runMonthlyBackup() {
       lastSync: '',
       mirrorStatus: 'Unknown',
       pendingSync: false,
-      pendingSyncReason: ''
+      pendingSyncReason: '',
+      syncPendingSince: 0,
+      pendingSyncCritical: false
     },
     deviceId: getDeviceId(),
     account: 'all',
@@ -571,6 +574,16 @@ function runMonthlyBackup() {
 
   function getTodayISO() {
     return formatDateISO(new Date());
+  }
+
+  function getDaysOldFromToday(isoDate) {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate))) return Infinity;
+    const now = new Date();
+    const todayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const [y, m, d] = String(isoDate).split('-').map(Number);
+    const txLocal = new Date(y, m - 1, d);
+    if (Number.isNaN(txLocal.getTime())) return Infinity;
+    return Math.round((todayLocal.getTime() - txLocal.getTime()) / 86400000);
   }
 
   function parseISODate(str) {
@@ -1193,8 +1206,9 @@ function runMonthlyBackup() {
       const isCurrentMonth = state.anchorDate.getFullYear() === today.getFullYear() &&
         state.anchorDate.getMonth() === today.getMonth();
       if (!isCurrentMonth) {
-        safeLine.classList.add('hidden');
-        safeLine.textContent = '';
+        safeLine.classList.remove('hidden', 'safe', 'over');
+        safeLine.classList.add('is-empty');
+        safeLine.innerHTML = '&nbsp;';
       } else {
         const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
         const remainingDays = Math.max(1, daysInMonth - today.getDate() + 1);
@@ -1208,7 +1222,7 @@ function runMonthlyBackup() {
           safeLine.classList.add('over');
           safeLine.classList.remove('safe');
         }
-        safeLine.classList.remove('hidden');
+        safeLine.classList.remove('hidden', 'is-empty');
       }
     }
   }
@@ -1696,12 +1710,6 @@ function runMonthlyBackup() {
               <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
             </div>
           </button>
-          <button type="button" class="tx-dup-btn" data-dup-id="${tx.id}" title="Duplicate for today" aria-label="Duplicate entry">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="9" y="9" width="12" height="12" rx="2" />
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-            </svg>
-          </button>
         </div>
       `;
     }).join('');
@@ -1738,16 +1746,18 @@ function runMonthlyBackup() {
             <span class="cat-group-total ${coColor}">${formatINR(carryOver)}</span>
           </button>
           <div class="date-group-items">
-            <div class="tx-item-readonly">
-              <div class="tx-item-left">
-                <span class="tx-dot ${coColor}"></span>
-                <div class="tx-info">
-                  <div class="tx-cat">Carry over</div>
-                  <div class="tx-note">Previous period balance</div>
+            <div class="date-group-items-inner">
+              <div class="tx-item-readonly">
+                <div class="tx-item-left">
+                  <span class="tx-dot ${coColor}"></span>
+                  <div class="tx-info">
+                    <div class="tx-cat">Carry over</div>
+                    <div class="tx-note">Previous period balance</div>
+                  </div>
                 </div>
-              </div>
-              <div class="tx-amount-col">
-                <div class="tx-amount ${coColor}">${formatINR(carryOver)}</div>
+                <div class="tx-amount-col">
+                  <div class="tx-amount ${coColor}">${formatINR(carryOver)}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -1839,12 +1849,6 @@ function runMonthlyBackup() {
                 <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
               </div>
             </button>
-            <button type="button" class="tx-dup-btn" data-dup-id="${tx.id}" title="Duplicate for today" aria-label="Duplicate entry">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="9" y="9" width="12" height="12" rx="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-            </button>
           </div>
         `;
       }).join('');
@@ -1867,7 +1871,7 @@ function runMonthlyBackup() {
             <span class="cat-group-total ${g.type}">${formatINR(g.total)}</span>
           </button>
           ${miniBudgetHtml}
-          <div class="date-group-items">${rowsHtml}</div>
+          <div class="date-group-items"><div class="date-group-items-inner">${rowsHtml}</div></div>
         </div>
       `;
     }).join('');
@@ -1935,12 +1939,6 @@ function runMonthlyBackup() {
                 <div class="tx-amount ${tx.type}">${amtPrefix}${formatINR(tx.amount)}</div>
               </div>
             </button>
-            <button type="button" class="tx-dup-btn" data-dup-id="${tx.id}" title="Duplicate for today" aria-label="Duplicate entry">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="9" y="9" width="12" height="12" rx="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-            </button>
           </div>
         `;
       }).join('');
@@ -1957,33 +1955,10 @@ function runMonthlyBackup() {
             </div>
             <span class="date-total ${totalClass}">${dayNet > 0 ? '+' : ''}${displayTotal}</span>
           </button>
-          <div class="date-group-items">${rowsHtml}</div>
+          <div class="date-group-items"><div class="date-group-items-inner">${rowsHtml}</div></div>
         </div>
       `;
     }).join('');
-  }
-
-  async function duplicateTransaction(id) {
-    const orig = state.transactions.find((t) => t.id === id && !t.deletedAt);
-    if (!orig) return;
-    const copy = {
-      ...orig,
-      id: generateId(),
-      date: getTodayISO(),
-      createdAt: Date.now(),
-      deletedAt: null
-    };
-    await dbPut(STORE_TX, copy);
-    state.transactions.push(copy);
-    render();
-    showToast('Entry duplicated for today', 'UNDO', async () => {
-      await dbDelete(STORE_TX, copy.id);
-      state.transactions = state.transactions.filter((t) => t.id !== copy.id);
-      render();
-      showToast('Duplicate removed');
-      queueSync();
-    });
-    queueSync();
   }
 
   function renderSearchSummary(items) {
@@ -2387,14 +2362,6 @@ function runMonthlyBackup() {
       });
     });
 
-    container.querySelectorAll('.tx-dup-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        duplicateTransaction(btn.getAttribute('data-dup-id'));
-      });
-    });
-
     container.querySelectorAll('.tx-item').forEach((btn) => {
       let lpTimer = null;
       let startX = 0;
@@ -2413,7 +2380,6 @@ function runMonthlyBackup() {
         });
         btn.addEventListener('pointerdown', (e) => {
           if (e.button !== 0 && e.pointerType === 'mouse') return;
-          if (e.target.closest('.tx-dup-btn')) return;
           const tx = state.transactions.find((t) => t.id === btn.getAttribute('data-id') && !t.deletedAt);
           if (!tx) return;
           startX = e.clientX;
@@ -2445,18 +2411,23 @@ function runMonthlyBackup() {
         }
         const tx = state.transactions.find((t) => t.id === btn.getAttribute('data-id'));
         if (!tx) return;
-        requirePasscode(() => {
-          if (tx.type === 'transfer') {
+        // Upgrade 2: Smart PIN Guard
+        // - Delete (incl. transfer bin confirmation): ALWAYS require PIN
+        // - Edit: 30-day grace window (daysOld <= 30, incl. future) skips PIN; > 30 days requires PIN
+        if (tx.type === 'transfer') {
+          requirePasscode(() => {
             showConfirmModal(
               'Move Transfer to Recycle Bin?',
               `${formatINR(tx.amount)} (${ACCOUNT_LABELS[tx.fromAccount]} → ${ACCOUNT_LABELS[tx.toAccount]})`,
               'Move to Bin',
               () => softDeleteTransaction(tx.id)
             );
-          } else {
-            openEditTransactionModal(tx);
-          }
-        }, 'Enter PIN to edit or delete');
+          }, 'Enter PIN to delete transfer');
+        } else if (getDaysOldFromToday(tx.date) > 30) {
+          requirePasscode(() => openEditTransactionModal(tx), 'Enter PIN to edit (>30 days old)');
+        } else {
+          openEditTransactionModal(tx);
+        }
       });
     });
   }
@@ -2553,12 +2524,19 @@ function runMonthlyBackup() {
     $('sync-mirror-status').textContent = `Mirror: ${state.settings.mirrorStatus || 'Unknown'}`;
     $('recycle-count-badge').textContent = String(getDeletedTransactions().length);
 
-    // Pending sync banner & pill visibility
+    // Smart Pending Sync Banner (Upgrade 3: 48h delay for transient network/offline; immediate for critical)
     const pending = !!state.settings.pendingSync;
+    const isCritical = !!state.settings.pendingSyncCritical;
+    const since = Number(state.settings.syncPendingSince) || 0;
+    const elapsedMs = since > 0 ? Math.max(0, Date.now() - since) : 0;
+    const showHomeBanner = pending && (isCritical || elapsedMs >= SYNC_TRANSIENT_WARN_MS);
     $('pending-sync-pill').classList.toggle('hidden', !pending);
-    $('pending-sync-banner').classList.toggle('hidden', !pending);
-    if (pending) {
-      $('pending-sync-text').textContent = `Pending sync (${state.settings.pendingSyncReason || 'offline/blocked'}) — tap to retry`;
+    $('pending-sync-banner').classList.toggle('hidden', !showHomeBanner);
+    if (showHomeBanner) {
+      const hrs = Math.floor(elapsedMs / 3600000);
+      $('pending-sync-text').textContent = isCritical
+        ? `Sync blocked: ${state.settings.pendingSyncReason || 'Check Settings'} — tap to retry`
+        : `Unsynced for ${hrs}h (${state.settings.pendingSyncReason || 'offline'}) — tap to retry`;
     }
   }
 
@@ -3662,15 +3640,21 @@ function runMonthlyBackup() {
   }
 
   // -------------------- Single-Flight Google Sheets Sync Queue --------------------
-  async function markPendingSync(reason) {
+  async function markPendingSync(reason, isCritical = false) {
     await saveSetting('pendingSync', true);
     await saveSetting('pendingSyncReason', reason || 'Sync pending');
+    await saveSetting('pendingSyncCritical', !!isCritical);
+    if (!Number(state.settings.syncPendingSince)) {
+      await saveSetting('syncPendingSince', Date.now());
+    }
     syncSettingsUI();
   }
 
   async function clearPendingSync() {
     await saveSetting('pendingSync', false);
     await saveSetting('pendingSyncReason', '');
+    await saveSetting('pendingSyncCritical', false);
+    await saveSetting('syncPendingSince', 0);
     syncSettingsUI();
   }
 
@@ -3700,13 +3684,14 @@ function runMonthlyBackup() {
       return;
     }
     if (!navigator.onLine) {
-      await markPendingSync('Offline');
-      showToast('Saved locally — Pending sync (offline)');
+      await markPendingSync('Offline', false);
+      if (!silent) showToast('Saved locally — will retry automatically when online');
       return;
     }
 
     state.syncInFlight = true;
     if (!silent) $('sync-status-text').textContent = 'Syncing to Google Sheet...';
+    let responseReceived = false;
 
     try {
       const res = await fetch(url, {
@@ -3722,6 +3707,7 @@ function runMonthlyBackup() {
           categories: state.categories
         })
       });
+      responseReceived = true;
 
       const data = await res.json();
       if (data.status === 'OK' && data.meta) {
@@ -3731,24 +3717,29 @@ function runMonthlyBackup() {
         await clearPendingSync();
         if (!silent) showToast(`Synced v${data.meta.CloudVersion} to Sheet & Mirror`);
       } else if (data.status === 'CLOUD_NEWER') {
-        await markPendingSync('Another device is newer');
+        await markPendingSync('Another device is newer', true);
         showToast('Sync blocked: another device is newer');
         if (!silent) promptForceOverwrite('Another device synced a newer version to Google Sheet.');
       } else if (data.status === 'OVERWRITE_BLOCKED') {
-        await markPendingSync('>50% drop blocked');
+        await markPendingSync('>50% drop blocked', true);
         showToast('Sync blocked: >50% entry drop detected');
         if (!silent) promptForceOverwrite('Cloud blocked a sudden >50% drop in entries.');
       } else if (data.status === 'UNAUTHORIZED') {
-        await markPendingSync('Invalid SYNC_SECRET');
+        await markPendingSync('Invalid SYNC_SECRET', true);
         showToast('Sync failed: check SYNC_SECRET');
       } else {
-        await markPendingSync(data.message || 'Sync error');
-        showToast(`Sync failed: ${data.message || 'error'}`);
+        await markPendingSync(data.message || 'Invalid Apps Script response', true);
+        showToast(`Sync failed: ${data.message || 'invalid response'}`);
       }
     } catch (err) {
       console.warn('Sync error:', err);
-      await markPendingSync('Network/URL error');
-      showToast('Sync failed — Pending sync');
+      if (responseReceived) {
+        await markPendingSync('Invalid Apps Script response', true);
+        showToast('Sync failed: invalid Apps Script response');
+      } else {
+        await markPendingSync('Network/URL error', false);
+        if (!silent) showToast('Network error — will retry in background');
+      }
     } finally {
       state.syncInFlight = false;
       if (state.syncQueued) {
@@ -4443,6 +4434,20 @@ function runMonthlyBackup() {
       }
     }
   }
+  function openListMode(mode) {
+    if (state.showCalendar) {
+      state.showCalendar = false;
+      popUiState('calendar');
+    }
+    state.listMode = mode;
+    localStorage.setItem('mkh_list_mode', mode);
+    if (state.view !== 'list') {
+      state.view = 'list';
+      pushUiState('list');
+    }
+    render();
+  }
+
   function toggleView() {
     state.view = state.view === 'chart' ? 'list' : 'chart';
     if (state.view === 'list') pushUiState('list');
@@ -4521,8 +4526,8 @@ function runMonthlyBackup() {
     $('btn-next-period').addEventListener('click', () => shiftPeriod(1));
     $('btn-balance').addEventListener('click', toggleView);
     $('btn-balance-top').addEventListener('click', toggleView);
-    $('btn-side-list-left').addEventListener('click', toggleView);
-    $('btn-side-list-right').addEventListener('click', toggleView);
+    $('btn-side-list-left').addEventListener('click', () => openListMode('category'));
+    $('btn-side-list-right').addEventListener('click', () => openListMode('date'));
     $('btn-toggle-from-list').addEventListener('click', toggleView);
     $('btn-calendar-toggle').addEventListener('click', () => {
       state.showCalendar = !state.showCalendar;
@@ -4622,8 +4627,11 @@ function runMonthlyBackup() {
     $('btn-entry-delete').addEventListener('click', () => {
       if (!state.editingTxId) return;
       const id = state.editingTxId;
-      closeTxModal();
-      softDeleteTransaction(id);
+      // Upgrade 2: ALWAYS require PIN for deleting any entry regardless of date
+      requirePasscode(() => {
+        closeTxModal();
+        softDeleteTransaction(id);
+      }, 'Enter PIN to delete entry');
     });
     $('btn-entry-switch-type').addEventListener('click', () => {
       state.entryType = state.entryType === 'expense' ? 'income' : 'expense';

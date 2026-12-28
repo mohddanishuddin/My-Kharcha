@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first personal expense tracker (v27) with Monefy Pro compact Left Drawer, Year/All amount-DESC category sorting, 100% connected non-crossing cyclic DP donut lines, Carry over row, yearly budget bars, quick entry templates, Top Spends sort, Trends & MoM insights, card-based Settings, drag & drop, ±30% calendar heatmap, 30-day Recycle Bin, and Google Sheets Mirror Backup.",
-  "version": "27",
+  "description": "Offline-first personal expense tracker (v28) with smart 30-day PIN grace window (PIN always required for delete), 48h smart sync warning banner, uniform Settings backup UI & larger readable fonts, consistent full-size donut chart across months, split Category/Date list shortcuts, smooth CSS Grid accordions, Monefy Pro Left Drawer, 100% connected non-crossing cyclic DP donut lines, and Google Sheets Mirror Backup.",
+  "version": "28",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

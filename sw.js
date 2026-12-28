@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-kharcha-v27';
+const CACHE_NAME = 'my-kharcha-v28';
 const ASSETS = [
   './',
   './index.html',

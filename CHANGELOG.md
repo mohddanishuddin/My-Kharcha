@@ -3,6 +3,17 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v28 — 2026-12-28
+- **Removed Duplicate Entry Button:** Removed `.tx-dup-btn`, `duplicateTransaction()`, event listeners, and CSS across Date-wise, Category-wise, and Top Spends/Search rows to prevent accidental duplicates and keep row alignment crisp on `360px`–`390px`.
+- **Smart PIN Guard (30-Day Edit Grace, Always PIN for Delete):** Added local calendar-day `getDaysOldFromToday()` check (`Math.round` DST-safe). Editing transactions within the last 30 days (including today and future entries) skips PIN; editing entries older than 30 days requires PIN. Deleting ANY transaction (including transfers and entry-screen delete) ALWAYS requires PIN.
+- **Smart 48h Pending Sync Warning:** Persisted `syncPendingSince` and `pendingSyncCritical` in `STORE_SETTINGS`. Transient offline/network errors retry silently in the background and show the Home yellow warning banner only after `>= 48 hours` without a successful sync. Critical errors (`CLOUD_NEWER`, `OVERWRITE_BLOCKED`, `UNAUTHORIZED`, invalid Apps Script response) display the Home banner immediately.
+- **Uniform `5. Backup & Import` Row UI:** Replaced the standalone `Import` button on `Import Monefy Pro CSV (;)` with a full-row tap and matching `>` chevron to match Export CSV, Export JSON, and Import JSON rows identically.
+- **Larger Readable Settings Typography:** Enlarged Settings card headers (`17.5px` bold), row titles & action buttons (`16px` / `15.5px` semibold), descriptions (`14.5px`), meta/status lines (`13.5px`), and padding across Dark & Light themes.
+- **Consistent Big Donut Size Across Months:** Reserved a fixed `15px` height slot for `#budget-safe-line` using `visibility: hidden` on past months so current (`DEC 26`) and past (`NOV 26`) months render the exact same large donut diameter.
+- **Split Balance Row `≡` Shortcuts:** Wired the left `≡` button directly to Category-wise list and the right `≡` button directly to Date-wise list with clear `aria-label` attributes; center `Balance` pill keeps toggle behavior.
+- **Smooth CSS Grid Accordions & White Active Highlight:** Upgraded Date-wise and Category-wise expand/collapse using CSS Grid `grid-template-rows: 0fr -> 1fr` + opacity fade (`300ms`), single rotating chevron (`0deg <-> 180deg`, `280ms`), and crisp white active/expanded highlight in Dark theme (high-contrast `#111827` in Light theme) while preserving Date-wise Drag & Drop.
+- **Version & Cache:** Bumped `manifest.json` (`"version": "28"`), `APP_VERSION` (`v28`), and `sw.js` cache (`my-kharcha-v28`).
+
 ## v27 — 2026-12-28
 - **Exact Monefy Pro Left Drawer Redesign:** Positioned `#filter-drawer` and backdrop below `#top-bar` (`top: var(--topbar-height)`), removed the duplicate drawer header, swapped `#btn-filter-drawer` between hamburger and `24×24` white left-arrow (`←`) on open/close (including backdrop tap and Android Back), compacted drawer width (`clamp(206px, 55vw, 240px)`), `#404040` dark / `#FFFFFF` light surface, `66px` account box with `30×30` yellow tag SVG & dropdown caret, and `58px` tall period + `Trends & Insights` buttons (`20px` regular font).
 - **Year & All Category-Wise Amount DESC Sort:** Updated `buildCategoryWiseListMarkup()` so expanded entries inside each category sort by highest amount first (`b.amount - a.amount`, tie-break latest date) in `Year` and `All` views while preserving latest-date order in `Day`/`Week`/`Month`/`Interval`/`Date`.
