@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first pure Expense Tracker PWA (v35) with bigger bold Midnight UI, 16-slot perimeter Donut (6L+6R+2T+2B) with larger center totals, thicker Budget card, chunkier 5-slot Bottom Nav with 64px + FAB, and silky 650ms ease-out-quart rolling counters.",
-  "version": "35",
+  "description": "Offline-first pure Expense Tracker PWA (v36) with clean straight 12-slot symmetrical Donut grid (Top 11 + Others, 0 crossings), bigger bold Midnight UI, thicker Budget card, 64px + FAB, 650ms rolling counters, and MyKharchaMeta Google Sheets sync.",
+  "version": "36",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

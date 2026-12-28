@@ -3,6 +3,12 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v36 — 2026-12-28
+- **Clean 12-Slot Straight Symmetrical Donut Grid (`viewBox 400×500`):** Replaced v35's staggered 16-slot layout with a strictly straight rectangular **12-slot grid** — Top row: 4 slots at exact `y=50` (`x=46, 149, 251, 354`), Bottom row: 4 slots at exact `y=442`, Left column: 2 slots at exact `x=42` (`y=192, 308`), Right column: 2 slots at exact `x=358` (`y=192, 308`).
+- **Top 11 + `Others` Cap & Balanced Symmetry (`<12` categories):** Caps displayed slices at **12** (top 11 by spend + single `...` `Others` slot when `>12` active categories) to eliminate tiny `1%`/`<1%` spider-web clutter. Added `SYMMETRIC_SLOTS_12` balanced subset mapping so months with `<12` categories stay balanced left vs right (`|L-R| <= 1`, e.g. `9` cats = `4L/5R`, `10` cats = `5L/5R`) while cyclic DP guarantees **0 crossing** connector lines.
+- **Locked `220.9px` Bold Donut (`rOuter=118`, `rInner=79`):** Shorter, cleaner connector lines with locked identical diameter (`diff = 0.0px`) across `OCT 26`, `NOV 26`, and `DEC 26` on `390×800`, and `0` overlaps / `0` horizontal overflow on `360×640`.
+- **Version & Cache:** Bumped `APP_VERSION` (`v36`), `manifest.json` (`"version": "36"`), `index.html` (`?v=36`), and `sw.js` (`my-kharcha-v36`, deleting only `'kharcha'` caches). `DB_NAME` (`my_kharcha_db`), `DB_VERSION` (`2`), and `SYNC_SCHEMA_VERSION` (`30`) remain untouched.
+
 ## v35 — 2026-12-28
 - **Bigger Bold Header, Month Strip & Budget Card (Zero Dead Space):** Scaled top header to `60px` (`35px` mint wallet badge, `23px` title, `44px` tap targets), enlarged `< NOV 26 DEC 26 >` strip (`44px` height, `27px` arrows, `17–19px` active label), reduced wasted margin above the donut, enlarged Budget Card text (`14.5px` top row, `13.5px` sub-row), and thickened Budget bar track to `9px` (`15px` Today/Limit markers).
 - **16-Slot Perimeter Grid & `222.8px` Bigger Donut (`viewBox 400×560`):** Upgraded from 14 to **16 slots** (**6 Left + 6 Right + 2 Top + 2 Bottom**; top 15 + `...` Others when `>16` active categories) with **16/16 non-crossing** connector lines (`0` crossings verified!). Enlarged donut to **`222.8px` diameter** on `390×800` (`rOuter=120, rInner=81`, `diff = 0.00px` across `NOV 26` & `DEC 26`), enlarged center totals (`29px` bold Expense, `15.5px` semi-bold Left/Over/Avg), scaled up flipped snapshot & long-press preview cleanly, and made `%` labels `15.5px` semi-bold.
