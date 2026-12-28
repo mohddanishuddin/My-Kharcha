@@ -3,6 +3,12 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v37 — 2026-12-29
+- **Restored Clean `v34` 14-Slot Donut Layout (`viewBox 400×520`):** Restored the owner-preferred **14-slot** perimeter layout (**Top 4** straight at `y=34`, **Bottom 4** straight at `y=472`, **Left 3** at `x=40`, **Right 3** at `x=360`) displaying top **13** active categories + single `...` (`Others`) slot when `>14` active categories exist. Cyclic order-preserving DP guarantees **14/14 connected, `0` crossing** connector lines.
+- **Tighter Vertical Spacing & Locked `209.7px` Donut (`rOuter=112`, `rInner=74`):** Reduced `.budget-bar.budget-card` top margin (`2px`) and tuned `viewBox 400×520` top/bottom icon rows to eliminate the dead void below the Budget card (`34.3px` top gap on `390×800`, `12.5px` on `360×640`). Kept donut diameter strictly locked (`diff = 0.0px`) across `OCT 26`, `NOV 26`, and `DEC 26`.
+- **All `v35` Polish Upgrades Kept Intact:** Bigger `60px` header, bigger `< NOV 26 DEC 26 >` strip, bigger Budget card (`9px` track, Today Marker, Ghost Fill), `70px` frosted Bottom Nav with **`64px` raised mint `+` FAB**, **`650ms` ease-out quart** rolling counters, and bigger Trends typography.
+- **Version & Cache:** Bumped `APP_VERSION` (`v37`), `manifest.json` (`"version": "37"`), `index.html` (`?v=37`), and `sw.js` (`my-kharcha-v37`, deleting only `'kharcha'` caches). `DB_NAME` (`my_kharcha_db`), `DB_VERSION` (`2`), and `SYNC_SCHEMA_VERSION` (`30`) remain untouched.
+
 ## v36 — 2026-12-28
 - **Clean 12-Slot Straight Symmetrical Donut Grid (`viewBox 400×500`):** Replaced v35's staggered 16-slot layout with a strictly straight rectangular **12-slot grid** — Top row: 4 slots at exact `y=50` (`x=46, 149, 251, 354`), Bottom row: 4 slots at exact `y=442`, Left column: 2 slots at exact `x=42` (`y=192, 308`), Right column: 2 slots at exact `x=358` (`y=192, 308`).
 - **Top 11 + `Others` Cap & Balanced Symmetry (`<12` categories):** Caps displayed slices at **12** (top 11 by spend + single `...` `Others` slot when `>12` active categories) to eliminate tiny `1%`/`<1%` spider-web clutter. Added `SYMMETRIC_SLOTS_12` balanced subset mapping so months with `<12` categories stay balanced left vs right (`|L-R| <= 1`, e.g. `9` cats = `4L/5R`, `10` cats = `5L/5R`) while cyclic DP guarantees **0 crossing** connector lines.

@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v36';
+  const APP_VERSION = 'v37';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
   const SYNC_TRANSIENT_WARN_MS = 48 * 60 * 60 * 1000;
@@ -204,42 +204,28 @@
     { id: 'other-income', name: 'Other Income', type: 'income', color: '#86EFAC', svg: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>' }
   ];
 
-  // v36: STRICT straight 12-slot rectangular perimeter grid inside viewBox="0 0 400 500"
-  // Top: 4 (exact y=50) | Right: 2 (exact x=358) | Bottom: 4 (exact y=442) | Left: 2 (exact x=42)
+  // v37: Restored clean v34 14-slot Monefy Pro perimeter grid inside viewBox="0 0 400 520"
+  // Top: 4 (y=34) | Right: 3 (x=360) | Bottom: 4 (y=472) | Left: 3 (x=40)
   const PERIMETER_SLOTS = [
-    // Top row (4, exact y=50, left -> right)
-    { slotId: 0,  x: 46,  y: 50,  side: 'top' },
-    { slotId: 1,  x: 149, y: 50,  side: 'top' },
-    { slotId: 2,  x: 251, y: 50,  side: 'top' },
-    { slotId: 3,  x: 354, y: 50,  side: 'top' },
-    // Right column (2, exact x=358, vertically centered beside cy=250)
-    { slotId: 4,  x: 358, y: 192, side: 'right' },
-    { slotId: 5,  x: 358, y: 308, side: 'right' },
-    // Bottom row (4, exact y=442, right -> left)
-    { slotId: 6,  x: 354, y: 442, side: 'bottom' },
-    { slotId: 7,  x: 251, y: 442, side: 'bottom' },
-    { slotId: 8,  x: 149, y: 442, side: 'bottom' },
-    { slotId: 9,  x: 46,  y: 442, side: 'bottom' },
-    // Left column (2, exact x=42, vertically centered beside cy=250)
-    { slotId: 10, x: 42,  y: 308, side: 'left' },
-    { slotId: 11, x: 42,  y: 192, side: 'left' }
+    // Top row (4, left -> right)
+    { x: 44,  y: 34,  side: 'top' },
+    { x: 148, y: 34,  side: 'top' },
+    { x: 252, y: 34,  side: 'top' },
+    { x: 356, y: 34,  side: 'top' },
+    // Right side middle (3, top -> bottom)
+    { x: 360, y: 148, side: 'right' },
+    { x: 360, y: 256, side: 'right' },
+    { x: 360, y: 364, side: 'right' },
+    // Bottom row (4, right -> left)
+    { x: 356, y: 472, side: 'bottom' },
+    { x: 252, y: 472, side: 'bottom' },
+    { x: 148, y: 472, side: 'bottom' },
+    { x: 44,  y: 472, side: 'bottom' },
+    // Left side middle (3, bottom -> top)
+    { x: 40,  y: 364, side: 'left' },
+    { x: 40,  y: 256, side: 'left' },
+    { x: 40,  y: 148, side: 'left' }
   ];
-
-  // Symmetrical balanced subsets when fewer than 12 active categories exist
-  const SYMMETRIC_SLOTS_12 = {
-    1:  [1],
-    2:  [11, 4],
-    3:  [1, 4, 8],
-    4:  [1, 2, 7, 8],
-    5:  [1, 2, 4, 7, 11],
-    6:  [1, 2, 4, 7, 8, 11],
-    7:  [1, 2, 4, 5, 7, 8, 11],
-    8:  [1, 2, 4, 5, 7, 8, 10, 11],
-    9:  [0, 1, 2, 3, 4, 6, 7, 8, 11],
-    10: [0, 1, 2, 3, 4, 6, 7, 8, 9, 11],
-    11: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11],
-    12: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-  };
 
   const MONTH_NAMES = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -1649,13 +1635,13 @@ function runMonthlyBackup() {
     if (withSpend.length === 0) {
       chosen = [];
       if (saveOthers) state.othersCatIds = [];
-    } else if (withSpend.length > 12) {
-      // v36: Display top 11 categories + group ALL remaining smaller categories into ONE '...' Others slot (12 total)
-      const top11 = withSpend.slice(0, 11);
-      const rest = withSpend.slice(11);
+    } else if (withSpend.length > 14) {
+      // v37: Display top 13 categories + group ALL remaining smaller categories into ONE '...' Others slot (14 total)
+      const top13 = withSpend.slice(0, 13);
+      const rest = withSpend.slice(13);
       const restSum = rest.reduce((sum, c) => sum + (categoryTotals[c.id] || 0), 0);
-      chosen = [...top11, othersTemplate];
-      top11.forEach((c) => { adjustedTotals[c.id] = categoryTotals[c.id] || 0; });
+      chosen = [...top13, othersTemplate];
+      top13.forEach((c) => { adjustedTotals[c.id] = categoryTotals[c.id] || 0; });
       adjustedTotals[othersTemplate.id] = restSum;
       if (saveOthers) state.othersCatIds = rest.map((c) => c.id);
     } else {
@@ -1669,20 +1655,17 @@ function runMonthlyBackup() {
 
   function buildDonutMarkup(data, isInteractive = true) {
     const cx = 200;
-    const cy = 250;
-    const rOuter = 118;
-    const rInner = 79;
+    const cy = 256;
+    const rOuter = 112;
+    const rInner = 74;
     const totalExp = data.periodExpense;
     const { chosen, adjustedTotals } = pickDisplayCategories(data.categoryTotals, isInteractive);
 
-    const activeSlotSet = new Set(SYMMETRIC_SLOTS_12[Math.min(12, Math.max(0, chosen.length))] || []);
-    const slotWithAngle = PERIMETER_SLOTS
-      .filter((s) => activeSlotSet.has(s.slotId))
-      .map((s, idx) => {
-        let ang = (Math.atan2(s.y - cy, s.x - cx) * 180 / Math.PI) + 90;
-        if (ang < 0) ang += 360;
-        return { ...s, idx, ang };
-      }).sort((a, b) => a.ang - b.ang);
+    const slotWithAngle = PERIMETER_SLOTS.map((s, idx) => {
+      let ang = (Math.atan2(s.y - cy, s.x - cx) * 180 / Math.PI) + 90;
+      if (ang < 0) ang += 360;
+      return { ...s, idx, ang };
+    }).sort((a, b) => a.ang - b.ang);
 
     const parts = [];
     const sliceInfo = {};
@@ -1850,22 +1833,23 @@ function runMonthlyBackup() {
     const previewCatId = isInteractive ? state.selectedCategory : null;
     const previewCat = previewCatId ? activeOrdered.find((c) => c.id === previewCatId) : null;
 
+    // Preview circle sized smoothly to rInner=74
     if (previewCat) {
       const pVal = adjustedTotals[previewCat.id] || 0;
       const rawName = String(previewCat.name || '');
       const displayName = rawName.length > 17 ? rawName.slice(0, 17) + '…' : rawName;
-      const nameSize = rawName.length <= 12 ? 16 : (rawName.length <= 17 ? 13.5 : 12.5);
+      const nameSize = rawName.length <= 12 ? 15.5 : (rawName.length <= 17 ? 13 : 12);
       const inrText = formatINR(pVal);
-      const inrSize = inrText.length > 9 ? 16.5 : 19;
+      const inrSize = inrText.length > 9 ? 16 : 18.5;
       parts.push(`
         <g class="donut-center-preview" data-preview-cat="${previewCat.id}">
-          <circle cx="${cx}" cy="${cy}" r="74" fill="#10B981" stroke="var(--bg-main)" stroke-width="2" shape-rendering="geometricPrecision" />
-          <circle cx="${cx}" cy="${cy}" r="69" fill="none" stroke="rgba(0,0,0,0.38)" stroke-width="1.4" shape-rendering="geometricPrecision" />
-          <g transform="translate(${cx - 20}, ${cy - 48}) scale(1.66)" fill="none" stroke="#FFFFFF" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+          <circle cx="${cx}" cy="${cy}" r="71" fill="#10B981" stroke="var(--bg-main)" stroke-width="2" shape-rendering="geometricPrecision" />
+          <circle cx="${cx}" cy="${cy}" r="66" fill="none" stroke="rgba(0,0,0,0.38)" stroke-width="1.4" shape-rendering="geometricPrecision" />
+          <g transform="translate(${cx - 19}, ${cy - 46}) scale(1.58)" fill="none" stroke="#FFFFFF" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
             ${previewCat.svg}
           </g>
-          <text x="${cx}" y="${cy + 13}" text-anchor="middle" fill="#FFFFFF" font-size="${nameSize}" font-weight="500">${escapeHTML(displayName)}</text>
-          <text x="${cx}" y="${cy + 37}" text-anchor="middle" fill="#FFFFFF" font-size="${inrSize}" font-weight="600">${inrText}</text>
+          <text x="${cx}" y="${cy + 12}" text-anchor="middle" fill="#FFFFFF" font-size="${nameSize}" font-weight="500">${escapeHTML(displayName)}</text>
+          <text x="${cx}" y="${cy + 35}" text-anchor="middle" fill="#FFFFFF" font-size="${inrSize}" font-weight="600">${inrText}</text>
         </g>
       `);
     } else if (isInteractive && state.donutCenterFlipped) {
@@ -2005,7 +1989,7 @@ function runMonthlyBackup() {
 
   function renderDonutChart(data) {
     const svg = $('donut-svg');
-    svg.setAttribute('viewBox', '0 0 400 500');
+    svg.setAttribute('viewBox', '0 0 400 520');
     svg.innerHTML = buildDonutMarkup(data, true);
 
     if (state.donutCrossfadeNext && !prefersReducedMotion()) {
@@ -2040,9 +2024,9 @@ function runMonthlyBackup() {
     const prevSlide = $('donut-slide-prev');
     const nextSlide = $('donut-slide-next');
     if (canSwipe && prevSlide && nextSlide) {
-      prevSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(-1), false)}</svg>`;
+      prevSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(-1), false)}</svg>`;
       nextSlide.innerHTML = allowNext
-        ? `<svg class="donut-svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(1), false)}</svg>`
+        ? `<svg class="donut-svg" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(1), false)}</svg>`
         : '';
     } else if (prevSlide && nextSlide) {
       prevSlide.innerHTML = '';

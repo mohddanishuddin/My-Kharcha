@@ -385,7 +385,7 @@ html[data-theme="light"] .brand-wallet-icon {
 }
 
 .budget-bar.budget-card {
-  margin: 4px 12px 0;
+  margin: 2px 12px 0;
   padding: 9px 13px 8px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.08);
