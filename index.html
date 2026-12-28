@@ -207,7 +207,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v28</span>
+        <span class="version-badge-top">v29</span>
       </header>
 
       <div class="settings-body">
@@ -231,7 +231,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v28</span>
+            <span class="version-pill">v29</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -495,7 +495,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v28</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v29</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -906,7 +906,7 @@
       </div>
     </div>
 
-    <!-- ==================== FULL-SCREEN TRENDS & INSIGHTS PAGE (v26) ==================== -->
+    <!-- ==================== FULL-SCREEN TRENDS & INSIGHTS PAGE (v29) ==================== -->
     <section id="trends-screen" class="screen trends-screen" aria-hidden="true">
       <header class="topbar">
         <button id="btn-trends-back" class="icon-btn" aria-label="Back">
@@ -927,15 +927,21 @@
             <button type="button" id="btn-trends-6m" class="trends-seg-btn active" data-range="6">6M</button>
             <button type="button" id="btn-trends-12m" class="trends-seg-btn" data-range="12">12M</button>
           </div>
-          <select id="trends-series-select" class="trends-series-select" aria-label="Select trend series">
-            <option value="all">Income vs Expense</option>
-          </select>
+          <span id="trends-all-yrs-pill" class="trends-all-yrs-pill hidden">All Yrs</span>
+          <div id="trends-chart-tabs" class="trends-chart-tabs" role="tablist" aria-label="Chart type">
+            <button type="button" class="trends-tab-btn active" data-chart="expense" role="tab" aria-selected="true">Expense</button>
+            <button type="button" class="trends-tab-btn" data-chart="savings" role="tab" aria-selected="false">Savings</button>
+            <button type="button" class="trends-tab-btn" data-chart="categories" role="tab" aria-selected="false">Top Cats</button>
+            <button type="button" class="trends-tab-btn" data-chart="yearly" role="tab" aria-selected="false">Yearly</button>
+          </div>
         </div>
 
         <div class="trends-card">
-          <div id="trends-selected-banner" class="trends-selected-banner">Tap any bar to view month details</div>
+          <div id="trends-selected-banner" class="trends-selected-banner">Tap any bar to view details</div>
           <div class="trends-chart-wrap">
-            <svg id="trends-chart-svg" class="trends-chart-svg" viewBox="0 0 360 210" preserveAspectRatio="xMidYMid meet"></svg>
+            <svg id="trends-chart-svg" class="trends-chart-svg" viewBox="0 0 360 226" preserveAspectRatio="xMidYMid meet"></svg>
+            <div id="trends-cats-panel" class="trends-cats-panel hidden"></div>
+            <div id="trends-empty-state" class="trends-empty-state hidden"></div>
           </div>
           <div id="trends-chart-legend" class="trends-chart-legend"></div>
         </div>

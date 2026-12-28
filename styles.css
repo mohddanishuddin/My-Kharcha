@@ -2624,7 +2624,7 @@ html[data-theme="light"] .trends-screen {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .trends-range-toggle {
@@ -2635,9 +2635,31 @@ html[data-theme="light"] .trends-screen {
   flex-shrink: 0;
 }
 
+.trends-range-toggle.hidden {
+  display: none;
+}
+
+.trends-all-yrs-pill {
+  flex-shrink: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background-color: rgba(105, 201, 136, 0.16);
+  border: 1px solid rgba(105, 201, 136, 0.45);
+  color: var(--green);
+  white-space: nowrap;
+}
+
+html[data-theme="light"] .trends-all-yrs-pill {
+  background-color: #ECFDF5;
+  border-color: #86EFAC;
+  color: #15803D;
+}
+
 .trends-seg-btn {
-  padding: 7px 14px;
-  font-size: 13.5px;
+  padding: 6px 9px;
+  font-size: 12.5px;
   font-weight: 600;
   background-color: var(--bg-surface);
   color: var(--text-secondary);
@@ -2648,17 +2670,39 @@ html[data-theme="light"] .trends-screen {
   color: #102A19;
 }
 
-.trends-series-select {
+.trends-chart-tabs {
   flex: 1 1 0;
   min-width: 0;
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 1px;
+}
+
+.trends-chart-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.trends-tab-btn {
+  flex: 0 0 auto;
+  padding: 6px 8px;
   border-radius: 8px;
   border: 1px solid var(--border-strong);
   background-color: var(--bg-surface);
-  color: var(--text-primary);
-  font-size: 13.5px;
-  font-weight: 500;
-  outline: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.trends-tab-btn.active {
+  background-color: var(--green);
+  border-color: var(--green);
+  color: #102A19;
 }
 
 .trends-card {
@@ -2701,12 +2745,100 @@ html[data-theme="light"] .trends-card-header {
 
 .trends-chart-wrap {
   width: 100%;
+  min-width: 0;
 }
 
 .trends-chart-svg {
   width: 100%;
   height: auto;
   display: block;
+}
+
+.trends-empty-state {
+  padding: 36px 14px;
+  text-align: center;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.trends-cats-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.trends-cat-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background-color: rgba(255, 255, 255, 0.02);
+  text-align: left;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+html[data-theme="light"] .trends-cat-row {
+  background-color: #F8FAFC;
+}
+
+.trends-cat-row.active {
+  background-color: rgba(105, 201, 136, 0.12);
+  border-color: rgba(105, 201, 136, 0.38);
+}
+
+.trends-cat-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.trends-cat-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.trends-cat-row-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trends-cat-row-val {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.trends-cat-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 99px;
+  background-color: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+html[data-theme="light"] .trends-cat-bar-track {
+  background-color: #E2E8F0;
+}
+
+.trends-cat-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.25s ease;
 }
 
 .trends-bar-hit {
@@ -2839,6 +2971,11 @@ html[data-theme="light"] .trends-mom-row {
 .trends-mom-pill.down {
   background-color: rgba(105, 201, 136, 0.22);
   color: var(--green);
+}
+
+.trends-mom-pill.flat {
+  background-color: rgba(148, 163, 184, 0.18);
+  color: var(--text-secondary);
 }
 
 .trends-mom-pill.new {

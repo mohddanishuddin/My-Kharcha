@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v28';
+  const APP_VERSION = 'v29';
   const SYNC_TRANSIENT_WARN_MS = 48 * 60 * 60 * 1000;
   const DB_NAME = 'my_kharcha_db';
   const DB_VERSION = 2;
@@ -548,11 +548,12 @@ function runMonthlyBackup() {
     // Date-wise long-press drag & drop state (v25)
     draggingTx: null,
     lastDragAt: 0,
-    // Trends & MoM insights state (v26)
+    // Trends & MoM insights state (v29)
     trendsRange: 6,
-    trendsSeries: 'all',
+    trendsChartMode: 'expense',
     trendsSelectedIdx: null,
-    trendsMomShowAll: false
+    trendsMomShowAll: false,
+    trendsCatsShowAll: false
   };
 
   // -------------------- Helpers --------------------
@@ -4197,32 +4198,49 @@ function runMonthlyBackup() {
     return keys;
   }
 
+  function formatCompactINR(num) {
+    const val = Number(num) || 0;
+    const abs = Math.abs(val);
+    const sign = val < 0 ? '-' : '';
+    const trimZero = (s) => s.replace(/\.0$/, '');
+    if (abs >= 10000000) return `${sign}₹${trimZero((abs / 10000000).toFixed(1))}Cr`;
+    if (abs >= 100000) return `${sign}₹${trimZero((abs / 100000).toFixed(1))}L`;
+    if (abs >= 1000) return `${sign}₹${trimZero((abs / 1000).toFixed(1))}k`;
+    return `${sign}₹${Math.round(abs)}`;
+  }
+
   function renderTrendsScreen() {
     const acc = state.account;
     $('trends-account-subtitle').textContent = ACCOUNT_LABELS[acc] || 'All accounts';
 
+    const mode = ['expense', 'savings', 'categories', 'yearly'].includes(state.trendsChartMode)
+      ? state.trendsChartMode
+      : 'expense';
+    state.trendsChartMode = mode;
+
     const btn6 = $('btn-trends-6m');
     const btn12 = $('btn-trends-12m');
+    const rangeWrap = btn6 ? btn6.parentElement : null;
+    const allYrsPill = $('trends-all-yrs-pill');
     if (btn6) btn6.classList.toggle('active', state.trendsRange === 6);
     if (btn12) btn12.classList.toggle('active', state.trendsRange === 12);
+    if (rangeWrap) rangeWrap.classList.toggle('hidden', mode === 'yearly');
+    if (allYrsPill) allYrsPill.classList.toggle('hidden', mode !== 'yearly');
 
-    // Populate series dropdown (preserve selection)
-    const sel = $('trends-series-select');
-    if (sel) {
-      const curVal = state.trendsSeries || 'all';
-      const expCats = getExpenseCategories();
-      sel.innerHTML = `<option value="all">Income vs Expense</option>` +
-        expCats.map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join('');
-      if (curVal !== 'all' && !expCats.some((c) => c.id === curVal)) {
-        state.trendsSeries = 'all';
-      }
-      sel.value = state.trendsSeries;
-    }
+    document.querySelectorAll('#trends-chart-tabs .trends-tab-btn').forEach((tb) => {
+      const active = tb.getAttribute('data-chart') === mode;
+      tb.classList.toggle('active', active);
+      tb.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
 
+    const allowFuture = !!state.settings.futureRecords;
     const months = getTrendMonthKeys(state.trendsRange);
     const monthSet = new Set(months.map((m) => m.ym));
     const buckets = {};
-    months.forEach((m) => { buckets[m.ym] = { income: 0, expense: 0, cat: 0 }; });
+    months.forEach((m) => { buckets[m.ym] = { income: 0, expense: 0 }; });
+
+    const catWindowTotals = {};
+    const yearMap = {};
 
     const todayISO = getTodayISO();
     const curYM = todayISO.slice(0, 7);
@@ -4237,16 +4255,20 @@ function runMonthlyBackup() {
     for (const tx of getActiveTransactions()) {
       if (tx.type === 'transfer') continue;
       if (acc !== 'all' && tx.account !== acc) continue;
-      if (!tx.date || tx.date > todayISO) continue;
+      if (!tx.date || (!allowFuture && tx.date > todayISO)) continue;
       const ym = tx.date.slice(0, 7);
+      const yr = tx.date.slice(0, 4);
       const amt = Number(tx.amount) || 0;
+      if (/^\d{4}$/.test(yr)) {
+        if (!yearMap[yr]) yearMap[yr] = { year: yr, income: 0, expense: 0 };
+        if (tx.type === 'income') yearMap[yr].income += amt;
+        else if (tx.type === 'expense') yearMap[yr].expense += amt;
+      }
       if (monthSet.has(ym)) {
         if (tx.type === 'income') buckets[ym].income += amt;
         else if (tx.type === 'expense') {
           buckets[ym].expense += amt;
-          if (state.trendsSeries !== 'all' && tx.category === state.trendsSeries) {
-            buckets[ym].cat += amt;
-          }
+          catWindowTotals[tx.category] = (catWindowTotals[tx.category] || 0) + amt;
         }
       }
       if (tx.type === 'expense') {
@@ -4255,21 +4277,29 @@ function runMonthlyBackup() {
       }
     }
 
-    // Summary metrics
-    const totalIncome = months.reduce((s, m) => s + buckets[m.ym].income, 0);
-    const totalExpense = months.reduce((s, m) => s + buckets[m.ym].expense, 0);
-    const avgIncome = Math.round(totalIncome / months.length);
-    const avgExpense = Math.round(totalExpense / months.length);
-    const totalNet = totalIncome - totalExpense;
+    const years = Object.values(yearMap).sort((a, b) => a.year.localeCompare(b.year));
+
+    // Summary KPI cards (exact totals for active window or all years in Yearly mode)
+    const sumIncome = mode === 'yearly'
+      ? years.reduce((s, y) => s + y.income, 0)
+      : months.reduce((s, m) => s + buckets[m.ym].income, 0);
+    const sumExpense = mode === 'yearly'
+      ? years.reduce((s, y) => s + y.expense, 0)
+      : months.reduce((s, m) => s + buckets[m.ym].expense, 0);
+    const divisor = mode === 'yearly' ? Math.max(1, years.length) : Math.max(1, months.length);
+    const avgIncome = Math.round(sumIncome / divisor);
+    const avgExpense = Math.round(sumExpense / divisor);
+    const totalNet = sumIncome - sumExpense;
     const sumGrid = $('trends-summary-grid');
     if (sumGrid) {
+      const avgLabelSuffix = mode === 'yearly' ? '/yr' : '';
       sumGrid.innerHTML = `
         <div class="trends-sum-box">
-          <span class="trends-sum-label">Avg Expense</span>
+          <span class="trends-sum-label">Avg Expense${avgLabelSuffix}</span>
           <span class="trends-sum-val expense">${formatINR(avgExpense)}</span>
         </div>
         <div class="trends-sum-box">
-          <span class="trends-sum-label">Avg Income</span>
+          <span class="trends-sum-label">Avg Income${avgLabelSuffix}</span>
           <span class="trends-sum-val income">${formatINR(avgIncome)}</span>
         </div>
         <div class="trends-sum-box">
@@ -4279,100 +4309,309 @@ function runMonthlyBackup() {
       `;
     }
 
-    // Pure-SVG Bar Chart
     const svg = $('trends-chart-svg');
+    const catsPanel = $('trends-cats-panel');
+    const emptyEl = $('trends-empty-state');
     const legend = $('trends-chart-legend');
     const banner = $('trends-selected-banner');
-    if (state.trendsSelectedIdx === null || state.trendsSelectedIdx >= months.length) {
-      state.trendsSelectedIdx = months.length - 1;
-    }
-    const isCatMode = state.trendsSeries !== 'all';
-    const selCatObj = isCatMode ? getCategory('expense', state.trendsSeries) : null;
-    const W = 360, H = 210, padL = 8, padR = 8, padT = 18, padB = 30;
-    const chartW = W - padL - padR;
-    const chartH = H - padT - padB;
-    const slotW = chartW / months.length;
 
-    let maxVal = 0;
-    months.forEach((m) => {
-      const b = buckets[m.ym];
-      if (isCatMode) maxVal = Math.max(maxVal, b.cat);
-      else maxVal = Math.max(maxVal, b.income, b.expense);
-    });
-    if (maxVal <= 0) maxVal = 1000;
+    const isDark = !!state.settings.darkTheme;
+    const axisText = isDark ? '#9CA3AF' : '#64748B';
+    const gridColor = isDark ? 'rgba(148,163,184,0.18)' : 'rgba(100,116,139,0.22)';
+    const zeroLineColor = isDark ? 'rgba(226,232,240,0.48)' : 'rgba(51,65,85,0.45)';
+    const avgStroke = isDark ? '#FBBF24' : '#D97706';
+    const cardBg = isDark ? '#2D2D2D' : '#FFFFFF';
+    const labelMain = isDark ? '#E5E7EB' : '#1E293B';
+    const greenBar = '#69C988';
+    const redBar = '#E87D84';
 
-    const avgCat = isCatMode
-      ? months.reduce((s, m) => s + buckets[m.ym].cat, 0) / months.length
-      : 0;
+    const showEmpty = (msg) => {
+      if (svg) { svg.classList.add('hidden'); svg.innerHTML = ''; }
+      if (catsPanel) { catsPanel.classList.add('hidden'); catsPanel.innerHTML = ''; }
+      if (emptyEl) { emptyEl.classList.remove('hidden'); emptyEl.textContent = msg; }
+      if (banner) banner.textContent = 'No data in this view yet';
+      if (legend) legend.innerHTML = '';
+    };
 
-    const barsSvg = [];
-    // Baseline
-    barsSvg.push(`<line x1="${padL}" y1="${padT + chartH}" x2="${W - padR}" y2="${padT + chartH}" stroke="rgba(148,163,184,0.35)" stroke-width="1" />`);
+    const windowHasAny = sumIncome > 0 || sumExpense > 0;
 
-    if (isCatMode && avgCat > 0) {
-      const avgY = padT + chartH - (avgCat / maxVal) * chartH;
-      barsSvg.push(`<line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="${selCatObj.color}" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.85" />`);
-    }
-
-    months.forEach((m, idx) => {
-      const b = buckets[m.ym];
-      const isSelected = idx === state.trendsSelectedIdx;
-      const x0 = padL + idx * slotW;
-      const cx = x0 + slotW / 2;
-
-      if (isSelected) {
-        barsSvg.push(`<rect x="${(x0 + 1).toFixed(1)}" y="${padT - 4}" width="${(slotW - 2).toFixed(1)}" height="${chartH + 6}" rx="4" fill="rgba(105,201,136,0.12)" />`);
-      }
-
-      if (isCatMode) {
-        const bw = Math.min(28, slotW * 0.62);
-        const bh = b.cat > 0 ? Math.max(3, (b.cat / maxVal) * chartH) : 0;
-        const by = padT + chartH - bh;
-        barsSvg.push(`<rect x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${selCatObj.color}" opacity="${isSelected ? '1' : '0.78'}" />`);
+    if (mode === 'categories') {
+      const catList = Object.entries(catWindowTotals)
+        .filter(([, amt]) => amt > 0)
+        .map(([catId, amt]) => ({ catId, amt, cat: getCategory('expense', catId) }))
+        .sort((a, b) => b.amt - a.amt);
+      if (catList.length === 0) {
+        showEmpty('No expenses found in this window yet. Add an entry to see top categories.');
       } else {
-        const pairW = Math.min(30, slotW * 0.78);
-        const bw = Math.max(4, (pairW - 3) / 2);
-        const ih = b.income > 0 ? Math.max(3, (b.income / maxVal) * chartH) : 0;
-        const eh = b.expense > 0 ? Math.max(3, (b.expense / maxVal) * chartH) : 0;
-        barsSvg.push(`<rect x="${(cx - bw - 1.5).toFixed(1)}" y="${(padT + chartH - ih).toFixed(1)}" width="${bw.toFixed(1)}" height="${ih.toFixed(1)}" rx="2" fill="#69C988" opacity="${isSelected ? '1' : '0.8'}" />`);
-        barsSvg.push(`<rect x="${(cx + 1.5).toFixed(1)}" y="${(padT + chartH - eh).toFixed(1)}" width="${bw.toFixed(1)}" height="${eh.toFixed(1)}" rx="2" fill="#E87D84" opacity="${isSelected ? '1' : '0.8'}" />`);
+        if (svg) svg.classList.add('hidden');
+        if (emptyEl) emptyEl.classList.add('hidden');
+        if (catsPanel) catsPanel.classList.remove('hidden');
+
+        const grandTotal = catList.reduce((s, c) => s + c.amt, 0) || 1;
+        const maxCatAmt = catList[0].amt || 1;
+        const hasOverflow = catList.length > 8;
+        const displayRows = (state.trendsCatsShowAll || !hasOverflow)
+          ? catList
+          : [
+              ...catList.slice(0, 8),
+              {
+                catId: '__others_rem__',
+                amt: catList.slice(8).reduce((s, c) => s + c.amt, 0),
+                cat: { name: `Others (${catList.length - 8} more)`, color: '#94A3B8', svg: SMART_ICON_MAP['others'] },
+                isRemainder: true
+              }
+            ];
+
+        if (state.trendsSelectedIdx === null || state.trendsSelectedIdx >= displayRows.length) {
+          state.trendsSelectedIdx = 0;
+        }
+        const selRow = displayRows[state.trendsSelectedIdx];
+        if (banner) {
+          const pct = Math.round((selRow.amt / grandTotal) * 100);
+          const monthlyAvg = Math.round(selRow.amt / months.length);
+          banner.textContent = `${selRow.cat.name} • ${formatINR(selRow.amt)} (${pct}%) • Avg ${formatINR(monthlyAvg)}/mo`;
+        }
+        if (catsPanel) {
+          catsPanel.innerHTML = displayRows.map((row, idx) => {
+            const pct = Math.round((row.amt / grandTotal) * 100);
+            const pctLbl = pct === 0 ? '<1%' : `${pct}%`;
+            const barW = Math.max(3, Math.round((row.amt / maxCatAmt) * 100));
+            const smartSvg = SMART_ICON_MAP[(row.cat.name || '').trim().toLowerCase()] || row.cat.svg;
+            return `
+              <button type="button" class="trends-cat-row${idx === state.trendsSelectedIdx ? ' active' : ''}" data-trend-cat-idx="${idx}">
+                <div class="trends-cat-row-top">
+                  <div class="trends-cat-row-left">
+                    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="${row.cat.color}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">${smartSvg}</svg>
+                    <span class="trends-cat-row-name">${escapeHTML(row.cat.name)}</span>
+                  </div>
+                  <span class="trends-cat-row-val">${formatINR(row.amt)} • ${pctLbl}</span>
+                </div>
+                <div class="trends-cat-bar-track">
+                  <div class="trends-cat-bar-fill" style="width:${barW}%;background-color:${row.cat.color};"></div>
+                </div>
+              </button>
+            `;
+          }).join('') + (hasOverflow
+            ? `<button type="button" id="btn-trends-cats-more" class="trends-more-btn">${state.trendsCatsShowAll ? 'Show top 8' : `Show all (${catList.length})`}</button>`
+            : '');
+
+          catsPanel.querySelectorAll('.trends-cat-row').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.trendsSelectedIdx = Number(btn.getAttribute('data-trend-cat-idx'));
+              renderTrendsScreen();
+            });
+          });
+          const moreCatsBtn = $('btn-trends-cats-more');
+          if (moreCatsBtn) {
+            moreCatsBtn.addEventListener('click', () => {
+              state.trendsCatsShowAll = !state.trendsCatsShowAll;
+              state.trendsSelectedIdx = 0;
+              renderTrendsScreen();
+            });
+          }
+        }
+        if (legend) {
+          legend.innerHTML = `<span>Total ${state.trendsRange}M Expense: ${formatINR(grandTotal)}</span>`;
+        }
       }
+    } else if (!windowHasAny) {
+      showEmpty(mode === 'yearly'
+        ? 'No transactions found yet. Add entries to compare years.'
+        : 'No income or expenses in this window yet.');
+    } else {
+      if (svg) svg.classList.remove('hidden');
+      if (catsPanel) catsPanel.classList.add('hidden');
+      if (emptyEl) emptyEl.classList.add('hidden');
 
-      const labelColor = isSelected ? '#69C988' : (state.settings.darkTheme ? '#A8A8A8' : '#64748B');
-      const shortLbl = state.trendsRange === 12 ? m.shortMonth.slice(0, 1) : m.shortMonth;
-      barsSvg.push(`<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="${state.trendsRange === 12 ? '9.5' : '11'}" font-weight="${isSelected ? '700' : '500'}" fill="${labelColor}">${shortLbl}</text>`);
-      barsSvg.push(`<rect class="trends-bar-hit" data-trend-idx="${idx}" x="${x0.toFixed(1)}" y="0" width="${slotW.toFixed(1)}" height="${H}" fill="transparent" />`);
-    });
+      const W = 360, H = 226;
+      const padL = 44, padR = 10, padT = 30, padB = 32;
+      const chartW = W - padL - padR;
+      const chartH = H - padT - padB;
+      const parts = [];
 
-    if (svg) {
-      svg.innerHTML = barsSvg.join('');
-      svg.querySelectorAll('.trends-bar-hit').forEach((hit) => {
-        hit.addEventListener('click', () => {
-          state.trendsSelectedIdx = Number(hit.getAttribute('data-trend-idx'));
-          renderTrendsScreen();
+      if (mode === 'expense') {
+        const count = months.length;
+        if (state.trendsSelectedIdx === null || state.trendsSelectedIdx >= count) {
+          state.trendsSelectedIdx = count - 1;
+        }
+        const slotW = chartW / count;
+        const maxExp = Math.max(...months.map((m) => buckets[m.ym].expense), avgExpense, 100);
+        const yMax = Math.ceil((maxExp * 1.15) / 100) * 100 || 100;
+
+        // Y-axis gridlines (0, mid, max)
+        [0, 0.5, 1].forEach((frac) => {
+          const y = padT + chartH - frac * chartH;
+          const val = yMax * frac;
+          parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${frac === 0 ? zeroLineColor : gridColor}" stroke-width="${frac === 0 ? '1.1' : '0.8'}" />`);
+          parts.push(`<text x="${padL - 5}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9" fill="${axisText}">${formatCompactINR(val)}</text>`);
         });
-      });
-    }
 
-    const selMonth = months[state.trendsSelectedIdx];
-    const selB = buckets[selMonth.ym];
-    if (banner) {
-      if (isCatMode) {
-        const diffAvg = Math.round(selB.cat - avgCat);
-        const sign = diffAvg > 0 ? '+' : '';
-        banner.textContent = `${selMonth.label} • ${selCatObj.name} ${formatINR(selB.cat)} (${sign}\u2060${formatINR(diffAvg)} vs avg)`;
-      } else {
-        const net = selB.income - selB.expense;
-        banner.textContent = `${selMonth.label} • Income ${formatINR(selB.income)} • Expense ${formatINR(selB.expense)} • Net ${net > 0 ? '+\u2060' : ''}${formatINR(net)}`;
+        // Dotted Average Expense line (drawn BEFORE bar labels so labels always read crisply on top!)
+        const avgLineSvg = [];
+        if (avgExpense > 0) {
+          const avgY = padT + chartH - (avgExpense / yMax) * chartH;
+          avgLineSvg.push(`<line x1="${padL}" y1="${avgY.toFixed(1)}" x2="${W - padR}" y2="${avgY.toFixed(1)}" stroke="${avgStroke}" stroke-width="1.25" stroke-dasharray="4 3" stroke-opacity="0.82" />`);
+          const pillText = `Avg ${formatCompactINR(avgExpense)}`;
+          const pillW = Math.max(54, pillText.length * 5.8 + 10);
+          const pillY = Math.max(4, Math.min(padT + chartH - 18, avgY - 16));
+          avgLineSvg.push(`<rect x="${(W - padR - pillW).toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="14" rx="7" fill="${isDark ? '#3A3220' : '#FEF3C7'}" stroke="${avgStroke}" stroke-width="0.9" />`);
+          avgLineSvg.push(`<text x="${(W - padR - pillW / 2).toFixed(1)}" y="${(pillY + 10).toFixed(1)}" text-anchor="middle" font-size="8.2" font-weight="700" fill="${avgStroke}">${pillText}</text>`);
+        }
+
+        const barLabelsSvg = [];
+        months.forEach((m, idx) => {
+          const exp = buckets[m.ym].expense;
+          const isSel = idx === state.trendsSelectedIdx;
+          const x0 = padL + idx * slotW;
+          const cx = x0 + slotW / 2;
+          const bw = Math.min(28, slotW * 0.62);
+          const bh = exp > 0 ? Math.max(3, (exp / yMax) * chartH) : 0;
+          const by = padT + chartH - bh;
+          if (isSel) {
+            parts.push(`<rect x="${(x0 + 1).toFixed(1)}" y="${padT - 8}" width="${(slotW - 2).toFixed(1)}" height="${chartH + 10}" rx="4" fill="rgba(105,201,136,0.12)" />`);
+          }
+          parts.push(`<rect x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${redBar}" opacity="${isSel ? '1' : '0.82'}" />`);
+
+          // Compact ₹ label above every bar with subtle card-color halo (staggered in 12M mode so zero overlap on 360px)
+          const valFont = count === 12 ? '7.2' : '9.5';
+          const dy = count === 12 ? (idx % 2 === 0 ? -4 : -13) : -5;
+          barLabelsSvg.push(`<text class="trends-bar-val" x="${cx.toFixed(1)}" y="${Math.max(9, by + dy).toFixed(1)}" text-anchor="middle" font-size="${valFont}" font-weight="${isSel ? '700' : '500'}" fill="${isSel ? '#69C988' : labelMain}" style="paint-order:stroke;stroke:${cardBg};stroke-width:3px;stroke-linejoin:round;">${formatCompactINR(exp)}</text>`);
+
+          const xLbl = count === 12 ? m.shortMonth.slice(0, 1) : m.shortMonth;
+          barLabelsSvg.push(`<text x="${cx.toFixed(1)}" y="${H - 11}" text-anchor="middle" font-size="${count === 12 ? '9.2' : '11'}" font-weight="${isSel ? '700' : '500'}" fill="${isSel ? '#69C988' : axisText}">${xLbl}</text>`);
+          barLabelsSvg.push(`<rect class="trends-bar-hit" data-trend-idx="${idx}" x="${x0.toFixed(1)}" y="0" width="${slotW.toFixed(1)}" height="${H}" fill="transparent" />`);
+        });
+        parts.push(...avgLineSvg, ...barLabelsSvg);
+
+        const sm = months[state.trendsSelectedIdx];
+        const sb = buckets[sm.ym];
+        const net = sb.income - sb.expense;
+        if (banner) banner.textContent = `${sm.label} • Income ${formatINR(sb.income)} • Expense ${formatINR(sb.expense)} • Net ${net > 0 ? '+\u2060' : ''}${formatINR(net)}`;
+        if (legend) legend.innerHTML = `<span><i style="background:${redBar}"></i>Monthly Expense</span><span><i style="background:${avgStroke}"></i>Avg ${formatCompactINR(avgExpense)}/mo</span>`;
+      } else if (mode === 'savings') {
+        const count = months.length;
+        if (state.trendsSelectedIdx === null || state.trendsSelectedIdx >= count) {
+          state.trendsSelectedIdx = count - 1;
+        }
+        const slotW = chartW / count;
+        const nets = months.map((m) => buckets[m.ym].income - buckets[m.ym].expense);
+        const maxAbs = Math.max(...nets.map((n) => Math.abs(n)), 100);
+        const yMax = Math.ceil((maxAbs * 1.18) / 100) * 100 || 100;
+        const halfH = chartH / 2;
+        const zeroY = padT + halfH;
+
+        // Symmetric Y-axis guides (+max, 0, -max)
+        [1, 0, -1].forEach((frac) => {
+          const y = zeroY - frac * halfH;
+          const val = frac * yMax;
+          const lbl = frac === 0 ? '₹0' : `${frac > 0 ? '+' : ''}${formatCompactINR(val)}`;
+          parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${frac === 0 ? zeroLineColor : gridColor}" stroke-width="${frac === 0 ? '1.2' : '0.8'}" />`);
+          parts.push(`<text x="${padL - 5}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="8.6" fill="${axisText}">${lbl}</text>`);
+        });
+
+        months.forEach((m, idx) => {
+          const net = nets[idx];
+          const isSel = idx === state.trendsSelectedIdx;
+          const x0 = padL + idx * slotW;
+          const cx = x0 + slotW / 2;
+          const bw = Math.min(28, slotW * 0.6);
+          const bh = net !== 0 ? Math.max(3, (Math.abs(net) / yMax) * halfH) : 1.5;
+          const by = net >= 0 ? zeroY - bh : zeroY;
+          const color = net >= 0 ? greenBar : redBar;
+          if (isSel) {
+            parts.push(`<rect x="${(x0 + 1).toFixed(1)}" y="${padT - 8}" width="${(slotW - 2).toFixed(1)}" height="${chartH + 10}" rx="4" fill="rgba(105,201,136,0.12)" />`);
+          }
+          parts.push(`<rect x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2.5" fill="${color}" opacity="${isSel ? '1' : '0.84'}" />`);
+
+          const lblTxt = net > 0 ? `+${formatCompactINR(net)}` : formatCompactINR(net);
+          const valFont = count === 12 ? '7.0' : '9.2';
+          const stagger = count === 12 && idx % 2 === 1 ? 8.5 : 0;
+          const ly = net >= 0 ? Math.max(9, by - 4 - stagger) : Math.min(H - 22, by + bh + 10 + stagger);
+          parts.push(`<text class="trends-bar-val" x="${cx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="${valFont}" font-weight="${isSel ? '700' : '500'}" fill="${net >= 0 ? greenBar : redBar}">${lblTxt}</text>`);
+
+          const xLbl = count === 12 ? m.shortMonth.slice(0, 1) : m.shortMonth;
+          parts.push(`<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="${count === 12 ? '9.2' : '11'}" font-weight="${isSel ? '700' : '500'}" fill="${isSel ? '#69C988' : axisText}">${xLbl}</text>`);
+          parts.push(`<rect class="trends-bar-hit" data-trend-idx="${idx}" x="${x0.toFixed(1)}" y="0" width="${slotW.toFixed(1)}" height="${H}" fill="transparent" />`);
+        });
+
+        const sm = months[state.trendsSelectedIdx];
+        const sb = buckets[sm.ym];
+        const net = sb.income - sb.expense;
+        if (banner) banner.textContent = `${sm.label} • Income ${formatINR(sb.income)} • Expense ${formatINR(sb.expense)} • Net ${net > 0 ? '+\u2060' : ''}${formatINR(net)}`;
+        if (legend) legend.innerHTML = `<span><i style="background:${greenBar}"></i>Savings (Up)</span><span><i style="background:${redBar}"></i>Deficit (Down)</span>`;
+      } else if (mode === 'yearly') {
+        const count = years.length;
+        if (state.trendsSelectedIdx === null || state.trendsSelectedIdx >= count) {
+          state.trendsSelectedIdx = count - 1;
+        }
+        const slotW = chartW / count;
+        const yrNets = years.map((y) => y.income - y.expense);
+        const hasNegNet = yrNets.some((n) => n < 0);
+        const maxPos = Math.max(...years.map((y) => y.expense), ...yrNets.map((n) => Math.max(0, n)), 100);
+        const maxNeg = hasNegNet ? Math.max(...yrNets.map((n) => Math.abs(Math.min(0, n))), 0) : 0;
+        const yTopMax = Math.ceil((maxPos * 1.18) / 100) * 100 || 100;
+        const yBotMax = hasNegNet ? Math.ceil((maxNeg * 1.25) / 100) * 100 : 0;
+        const span = yTopMax + yBotMax || 1;
+        const zeroY = padT + (yTopMax / span) * chartH;
+
+        const yTicks = hasNegNet ? [yTopMax, 0, -yBotMax] : [yTopMax, yTopMax / 2, 0];
+        yTicks.forEach((val) => {
+          const y = zeroY - (val / span) * chartH;
+          parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${val === 0 ? zeroLineColor : gridColor}" stroke-width="${val === 0 ? '1.15' : '0.8'}" />`);
+          parts.push(`<text x="${padL - 5}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="8.6" fill="${axisText}">${formatCompactINR(val)}</text>`);
+        });
+
+        years.forEach((yr, idx) => {
+          const net = yrNets[idx];
+          const isSel = idx === state.trendsSelectedIdx;
+          const x0 = padL + idx * slotW;
+          const cx = x0 + slotW / 2;
+          const pairW = Math.min(44, slotW * 0.78);
+          const bw = Math.max(6, (pairW - 4) / 2);
+
+          if (isSel) {
+            parts.push(`<rect x="${(x0 + 1).toFixed(1)}" y="${padT - 8}" width="${(slotW - 2).toFixed(1)}" height="${chartH + 10}" rx="4" fill="rgba(105,201,136,0.12)" />`);
+          }
+
+          // Expense bar (always >= 0, goes up)
+          const eh = yr.expense > 0 ? Math.max(3, (yr.expense / span) * chartH) : 0;
+          const ey = zeroY - eh;
+          parts.push(`<rect x="${(cx - bw - 2).toFixed(1)}" y="${ey.toFixed(1)}" width="${bw.toFixed(1)}" height="${eh.toFixed(1)}" rx="2.5" fill="${redBar}" opacity="${isSel ? '1' : '0.82'}" />`);
+
+          // Net Savings bar (green up if >= 0, muted coral down if < 0)
+          const nh = net !== 0 ? Math.max(3, (Math.abs(net) / span) * chartH) : 0;
+          const ny = net >= 0 ? zeroY - nh : zeroY;
+          const nColor = net >= 0 ? greenBar : '#DC6B72';
+          parts.push(`<rect x="${(cx + 2).toFixed(1)}" y="${ny.toFixed(1)}" width="${bw.toFixed(1)}" height="${nh.toFixed(1)}" rx="2.5" fill="${nColor}" opacity="${isSel ? '1' : '0.82'}" />`);
+
+          const lblSize = count > 5 ? '7.2' : '8.2';
+          parts.push(`<text class="trends-bar-val" x="${(cx - bw / 2 - 2).toFixed(1)}" y="${Math.max(10, ey - 4).toFixed(1)}" text-anchor="middle" font-size="${lblSize}" font-weight="${isSel ? '700' : '500'}" fill="${labelMain}">${formatCompactINR(yr.expense)}</text>`);
+          const netLbl = net > 0 ? `+${formatCompactINR(net)}` : formatCompactINR(net);
+          const nly = net >= 0 ? Math.max(19, ny - 4) : Math.min(H - 22, ny + nh + 10);
+          parts.push(`<text class="trends-bar-val" x="${(cx + bw / 2 + 2).toFixed(1)}" y="${nly.toFixed(1)}" text-anchor="middle" font-size="${lblSize}" font-weight="${isSel ? '700' : '500'}" fill="${nColor}" style="paint-order:stroke;stroke:${cardBg};stroke-width:2.5px;stroke-linejoin:round;">${netLbl}</text>`);
+
+          parts.push(`<text x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="${count > 5 ? '9.5' : '11'}" font-weight="${isSel ? '700' : '600'}" fill="${isSel ? '#69C988' : axisText}">${yr.year}</text>`);
+          parts.push(`<rect class="trends-bar-hit" data-trend-idx="${idx}" x="${x0.toFixed(1)}" y="0" width="${slotW.toFixed(1)}" height="${H}" fill="transparent" />`);
+        });
+
+        const sy = years[state.trendsSelectedIdx];
+        const sNet = sy.income - sy.expense;
+        if (banner) banner.textContent = `${sy.year} • Income ${formatINR(sy.income)} • Expense ${formatINR(sy.expense)} • Net ${sNet > 0 ? '+\u2060' : ''}${formatINR(sNet)}`;
+        if (legend) legend.innerHTML = `<span><i style="background:${redBar}"></i>Expense</span><span><i style="background:${greenBar}"></i>Net Savings</span>`;
+      }
+
+      if (svg) {
+        svg.innerHTML = parts.join('');
+        svg.querySelectorAll('.trends-bar-hit').forEach((hit) => {
+          hit.addEventListener('click', () => {
+            state.trendsSelectedIdx = Number(hit.getAttribute('data-trend-idx'));
+            renderTrendsScreen();
+          });
+        });
       }
     }
-    if (legend) {
-      legend.innerHTML = isCatMode
-        ? `<span><i style="background:${selCatObj.color}"></i>${escapeHTML(selCatObj.name)}</span><span>Avg ${formatINR(Math.round(avgCat))}/mo (dashed)</span>`
-        : `<span><i style="background:#69C988"></i>Income</span><span><i style="background:#E87D84"></i>Expense</span>`;
-    }
 
-    // Month-over-Month (MoM) Category Insights
+    // Upgrade 2: Clean Rupee-Based MoM Insights (NO confusing extreme % badges!)
     const momTitle = $('trends-mom-title');
     if (momTitle) momTitle.textContent = `MoM Insights (${MONTH_SHORT[todayDate.getMonth()]} vs ${prevMonthShort})`;
 
@@ -4382,23 +4621,14 @@ function runMonthlyBackup() {
       const prevSpend = prevCatTotals[catId] || 0;
       const diff = curSpend - prevSpend;
       const cat = getCategory('expense', catId);
-      let badgeText = '0%';
-      let badgeCls = 'down';
-      if (prevSpend === 0 && curSpend > 0) {
-        badgeText = 'New spend';
-        badgeCls = 'new';
-      } else if (prevSpend > 0) {
-        const pct = Math.round((diff / prevSpend) * 100);
-        if (pct > 0) {
-          badgeText = `+${pct}% vs ${prevMonthShort}`;
-          badgeCls = 'up';
-        } else if (pct < 0) {
-          badgeText = `${pct}% vs ${prevMonthShort}`;
-          badgeCls = 'down';
-        } else {
-          badgeText = `0% vs ${prevMonthShort}`;
-          badgeCls = 'down';
-        }
+      let badgeText = formatINR(0);
+      let badgeCls = 'flat';
+      if (diff > 0) {
+        badgeText = `+\u2060${formatINR(diff)}`;
+        badgeCls = 'up';
+      } else if (diff < 0) {
+        badgeText = `-\u2060${formatINR(Math.abs(diff))}`;
+        badgeCls = 'down';
       }
       return { catId, cat, curSpend, prevSpend, diff, badgeText, badgeCls };
     }).filter((m) => m.curSpend > 0 || m.prevSpend > 0)
@@ -4408,7 +4638,7 @@ function runMonthlyBackup() {
     const moreBtn = $('btn-trends-mom-more');
     if (momList) {
       if (movers.length === 0) {
-        momList.innerHTML = `<div class="empty-state" style="padding:20px 10px;">Add expenses across two months to see category insights.</div>`;
+        momList.innerHTML = `<div class="empty-state" style="padding:20px 10px;">Add expenses across two months to see rupee insights.</div>`;
         if (moreBtn) moreBtn.classList.add('hidden');
       } else {
         const shown = state.trendsMomShowAll ? movers : movers.slice(0, 8);
@@ -4473,7 +4703,14 @@ function runMonthlyBackup() {
     $('btn-trends-back').addEventListener('click', () => closeTrendsScreen(false));
     $('btn-trends-6m').addEventListener('click', () => { state.trendsRange = 6; state.trendsSelectedIdx = null; renderTrendsScreen(); });
     $('btn-trends-12m').addEventListener('click', () => { state.trendsRange = 12; state.trendsSelectedIdx = null; renderTrendsScreen(); });
-    $('trends-series-select').addEventListener('change', (e) => { state.trendsSeries = e.target.value; renderTrendsScreen(); });
+    $('trends-chart-tabs').querySelectorAll('.trends-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.trendsChartMode = btn.getAttribute('data-chart');
+        state.trendsSelectedIdx = null;
+        state.trendsCatsShowAll = false;
+        renderTrendsScreen();
+      });
+    });
     $('btn-trends-mom-more').addEventListener('click', () => { state.trendsMomShowAll = !state.trendsMomShowAll; renderTrendsScreen(); });
 
     // Search

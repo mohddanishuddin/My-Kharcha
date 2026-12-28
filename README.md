@@ -4,7 +4,7 @@
 
 **Offline-First, Privacy-Focused Personal Expense Tracker PWA for India**
 
-[![Version](https://img.shields.io/badge/Version-v28-69C988?style=flat-square)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v29-69C988?style=flat-square)](./CHANGELOG.md)
 [![Offline-First PWA](https://img.shields.io/badge/PWA-Offline--First-2B2B2B?style=flat-square&logo=pwa&logoColor=69C988)](https://mohddanishuddin.github.io/My-Kharcha/)
 [![Vanilla JS](https://img.shields.io/badge/JavaScript-Vanilla%20ES6+-F7DF1E?style=flat-square&logo=javascript&logoColor=1E1E1E)](#tech-stack--architecture)
 [![IndexedDB](https://img.shields.io/badge/Storage-IndexedDB-4B5563?style=flat-square)](#tech-stack--architecture)
@@ -39,8 +39,8 @@ I wanted the speed, visual clarity, and everyday polish of classic expense track
 - **Smart Note Auto-Suggest & Auto-Category:** Upward Monefy Pro-style note dropdown (after `3+` characters, ranked by prefix/frequency/recency) that predicts and auto-selects the matching category without overwriting manual picks, and clears the auto-selection if you edit the note into something else.
 - **Full-Screen Calculator Entry Screen:** Inbuilt dark 4×4 arithmetic calculator (safe parser, zero `eval()`), PC physical keyboard support, and zero mobile keyboard overlap (auto-collapses numpad when typing notes).
 - **1-Tap Duplicate, Templates & Drag-to-Date:** Save frequent irregular entries as quick 1-tap templates right on the entry screen, clone any row for today with **UNDO**, or long-press (`380ms`) any Date-wise row to drag and drop it onto a Quick Date Strip pill (including empty dates) or any date header with instant **UNDO**.
-- **6 / 12-Month Trends & MoM Insights:** Dedicated full-screen pure-SVG bar chart comparing Income vs Expense (or any single category against its average) across `6M` or `12M`, paired with Month-over-Month category change pills (`+X%`, `-X%`, `New spend`).
-- **Offline-First IndexedDB + Google Sheets Mirror Sync:** All records stay locally in `my_kharcha_db` (v2) with service-worker offline support (`my-kharcha-v28`). Optional Google Apps Script sync adds single-flight queuing, `SYNC_SECRET` protection, a 2nd Mirror Sheet, `CLOUD_NEWER` / `>50%` anti-overwrite guards, 48h smart transient sync warnings (immediate banner for critical errors), and a Health Check comparison modal.
+- **4-Graph Trends & Rupee MoM Insights:** Full-screen offline Trends view featuring 4 scannable charts — **Expense Trend** (Y-axis + `₹` bar labels + dotted Avg line), **Savings Flow** (green UP / red DOWN from `₹0`), **Top Categories** (horizontal breakdown bars with `₹` & `%`), and **Yearly Comparison** (`2022–2026+`) — paired with clean rupee-delta MoM Insights (`+₹1,760` / `-₹4,444`) instead of extreme percentages.
+- **Offline-First IndexedDB + Google Sheets Mirror Sync:** All records stay locally in `my_kharcha_db` (v2) with service-worker offline support (`my-kharcha-v29`). Optional Google Apps Script sync adds single-flight queuing, `SYNC_SECRET` protection, a 2nd Mirror Sheet, `CLOUD_NEWER` / `>50%` anti-overwrite guards, 48h smart transient sync warnings (immediate banner for critical errors), and a Health Check comparison modal.
 - **30-Day Recycle Bin & 4-Digit Edit PIN:** Soft-deleted entries stay safe for 30 days with restore / **UNDO** support; sensitive actions (Edit/Delete, Restore, Import Replace, URL/Secret reveal, Permanent Delete) require your 4-digit PIN (5 wrong attempts lock for 1 minute).
 - **Monefy Pro CSV & Sanitized JSON Import/Export:** 1-tap `;` and `,` CSV import (handles `DD/MM/YYYY`, Indian thousands commas, European decimal commas like `12,50` / `12,5`, skipped-row report, auto-created categories, and preview modal). Exported JSON backups automatically strip your PIN, secret key, and Apps Script URL.
 - **Date-Wise, Category-Wise & Top Spends List Views:** Cycle cleanly between large Monefy Pro-style Date-wise rows, `40px`-icon Category-wise totals (with synthetic `Carry over` row and monthly/yearly `12×` budget bars), and Top Spends (highest-to-lowest amount). Combine Account + Period + Calendar Date + Category + Search filters effortlessly.
@@ -60,11 +60,11 @@ My-Kharcha/
 ├── index.html          # App shell, screens, cards & modals
 ├── styles.css          # Dark & light themes, responsive layout, animations
 ├── app.js              # IndexedDB, charts, calculator, drag & drop, sync engine
-├── sw.js               # Service worker (offline cache: my-kharcha-v28)
+├── sw.js               # Service worker (offline cache: my-kharcha-v29)
 ├── manifest.json       # PWA metadata & icons
 ├── icons/              # 192×192 & 512×512 app icons
 ├── docs/screenshots/   # Privacy-safe mobile screenshots for README
-├── CHANGELOG.md        # Complete version history (v1 – v28)
+├── CHANGELOG.md        # Complete version history (v1 – v29)
 └── AGENTS.md           # Safety & QA rules for AI-assisted changes
 ```
 
@@ -94,9 +94,9 @@ My-Kharcha/
 
 ## Version History
 
-See the full release log in **[CHANGELOG.md](./CHANGELOG.md)** (`v1` through `v28`).
+See the full release log in **[CHANGELOG.md](./CHANGELOG.md)** (`v1` through `v29`).
 
-**Latest — `v28`:** Removed Duplicate button, added smart 30-day PIN edit grace window (PIN always required for delete), 48h smart transient sync banner (immediate for critical errors), uniform Backup & Import rows, larger readable Settings fonts, consistent big donut size across months, split Category/Date `≡` shortcuts, and smooth CSS Grid accordions with white active highlight.
+**Latest — `v29`:** Complete **Trends & Insights** 4-graph overhaul (`Expense Trend` with Y-axis & dotted Avg line, `Savings Flow` green UP / red DOWN, `Top Categories` horizontal breakdown bars, and `Yearly Comparison`) plus clean rupee-delta MoM Insights (`+₹1,760` / `-₹4,444`) instead of extreme `%` badges.
 
 ---
 

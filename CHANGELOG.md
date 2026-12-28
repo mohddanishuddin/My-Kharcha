@@ -3,6 +3,15 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v29 — 2026-12-28
+- **Trends & Insights 4-Graph Overhaul:** Replaced the old dual-bar chart dropdown with a clean 4-pill switcher (`Expense`, `Savings`, `Top Cats`, `Yearly`) respecting active account filter and `Future recurring records`:
+  - **Expense Trend (`6M`/`12M`):** Left Y-axis scale gridlines (`₹0`, mid, max), compact `₹` labels above every bar (staggered in `12M` mode so zero overlap on `360px`), dotted Average Expense line with `Avg ₹...` pill, and tap-to-inspect detail pill.
+  - **Savings Flow (`6M`/`12M`):** Centered `₹0` baseline with green bars going UP (`+₹...`) for savings and coral-red bars going DOWN (`-₹...`) for deficits, plus tap-to-inspect detail pill.
+  - **Top Categories (`6M`/`12M`):** Ranked horizontal colored breakdown bars with hairline SVG icons, exact `₹` total and `%` share, expandable beyond top 8, and tappable detail banner.
+  - **Yearly Comparison (`2022–2026+`):** Automatically detects active calendar years (respecting `Future recurring records`), comparing Total Expense and Net Savings with compact `L`/`k` labels and tap-to-inspect detail pill.
+- **Rupee-Based MoM Insights:** Replaced extreme percentage pills (e.g. `+3200% vs Nov`) with clear rupee delta pills (`+₹1,760`, `-₹4,444`, `₹0`) sorted by largest absolute rupee shift descending, keeping `₹current vs ₹previous` underneath each category name.
+- **Version & Cache:** Bumped `manifest.json` (`"version": "29"`), `APP_VERSION` (`v29`), and `sw.js` cache (`my-kharcha-v29`).
+
 ## v28 — 2026-12-28
 - **Removed Duplicate Entry Button:** Removed `.tx-dup-btn`, `duplicateTransaction()`, event listeners, and CSS across Date-wise, Category-wise, and Top Spends/Search rows to prevent accidental duplicates and keep row alignment crisp on `360px`–`390px`.
 - **Smart PIN Guard (30-Day Edit Grace, Always PIN for Delete):** Added local calendar-day `getDaysOldFromToday()` check (`Math.round` DST-safe). Editing transactions within the last 30 days (including today and future entries) skips PIN; editing entries older than 30 days requires PIN. Deleting ANY transaction (including transfers and entry-screen delete) ALWAYS requires PIN.
