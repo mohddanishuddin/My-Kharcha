@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first pure Expense Tracker PWA (v39) with dedicated Cloud Sync & Backup sub-page, always-visible Live Sheet Status Card (Main, 7d, 30d, Local), clean Settings, v38 bigger Month strip & Budget card, 14-slot glowing Donut, 80px Bottom Nav with 68px + FAB, and MyKharchaMeta Google Sheets sync.",
-  "version": "39",
+  "description": "Offline-first pure Expense Tracker PWA (v40) with 7d/30d rolling Apps Script snapshots, 5-row Live Backup Snapshot Card, sticky decoupled Save bar & Enter save, swipe-up to Records, 3-column full-height Category Picker, smooth scrollable autocomplete, and 14-slot glowing Donut.",
+  "version": "40",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

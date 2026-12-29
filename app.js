@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v39';
+  const APP_VERSION = 'v40';
   const HEALTH_SNAPSHOT_STORAGE_KEY = 'my_kharcha_last_health_snapshot';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
@@ -250,6 +250,12 @@ const TAB_CATS = 'Categories';
 const TAB_META = '_SyncMeta';
 const TAB_APP_META = 'MyKharchaMeta';
 const TAB_PREV = 'PreviousBackup';
+const TAB_SNAP_7D = 'Backup_7d';
+const TAB_SNAP_30D = 'Backup_30d';
+const PROP_SNAP_7D = 'SNAP_7D_META';
+const PROP_SNAP_30D = 'SNAP_30D_META';
+const MS_7D = 7 * 24 * 60 * 60 * 1000;
+const MS_30D = 30 * 24 * 60 * 60 * 1000;
 
 const TX_HEADERS = ['id','type','category','amount','account','fromAccount','toAccount','date','note','createdAt','deletedAt','recurringRuleId','recurringDate'];
 
@@ -258,8 +264,12 @@ function jsonOut(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function formatIST(d) {
+  return Utilities.formatDate(d, 'Asia/Kolkata', 'dd/MM/yyyy HH:mm:ss') + ' IST';
+}
+
 function getISTString() {
-  return Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm:ss') + ' IST';
+  return formatIST(new Date());
 }
 
 function getTodayKey() {
@@ -414,6 +424,106 @@ function mirrorBackup(txList, cats, meta, appMeta) {
   }
 }
 
+function getSnapshotTargetSpreadsheet(mainSs) {
+  if (MIRROR_SHEET_ID) {
+    try { return SpreadsheetApp.openById(MIRROR_SHEET_ID); } catch (err) {}
+  }
+  return mainSs;
+}
+
+function getTxStats(txList) {
+  const active = (txList || []).filter(t => t && !t.deletedAt);
+  return {
+    entries: active.length,
+    income: active.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0),
+    expense: active.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0)
+  };
+}
+
+function readSnapMeta(propKey) {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(propKey);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return (obj && typeof obj === 'object') ? obj : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function writeSnapMeta(propKey, obj) {
+  try {
+    PropertiesService.getScriptProperties().setProperty(propKey, JSON.stringify(obj));
+  } catch (err) {}
+}
+
+function maybeUpdateRollingSnapshot(targetSs, txList, propKey, tabName, maxAgeMs, nowMs) {
+  const stats = getTxStats(txList);
+  const prev = readSnapMeta(propKey);
+  const tabExists = !!targetSs.getSheetByName(tabName);
+  const hasPrev = !!(prev && Number(prev.updatedAtMs) > 0 && tabExists);
+
+  if (stats.entries === 0) {
+    if (hasPrev) {
+      return Object.assign({}, prev, { exists: true, sheetName: tabName, skippedReason: 'safety_guard_empty' });
+    }
+    return { exists: false, sheetName: tabName, skippedReason: 'empty_main' };
+  }
+
+  if (hasPrev) {
+    const ageMs = nowMs - Number(prev.updatedAtMs);
+    if (ageMs < maxAgeMs) {
+      return Object.assign({}, prev, { exists: true, sheetName: tabName });
+    }
+    if (Number(prev.entries) > 0 && stats.entries < Number(prev.entries) * 0.8) {
+      return Object.assign({}, prev, { exists: true, sheetName: tabName, skippedReason: 'safety_guard_drop' });
+    }
+  }
+
+  writeTxTab(ensureTab(targetSs, tabName), txList);
+  const nowDate = new Date(nowMs);
+  const next = {
+    exists: true,
+    updatedAt: nowDate.toISOString(),
+    updatedAtIST: formatIST(nowDate),
+    updatedAtMs: nowMs,
+    entries: stats.entries,
+    expense: stats.expense,
+    income: stats.income,
+    sheetName: tabName
+  };
+  writeSnapMeta(propKey, next);
+  return next;
+}
+
+function buildSnapshotPayload(targetSs, txList, allowCreateOrRotate) {
+  const nowMs = Date.now();
+  const prev7 = readSnapMeta(PROP_SNAP_7D);
+  const prev30 = readSnapMeta(PROP_SNAP_30D);
+  const has7 = !!(prev7 && Number(prev7.updatedAtMs) > 0 && targetSs.getSheetByName(TAB_SNAP_7D));
+  const has30 = !!(prev30 && Number(prev30.updatedAtMs) > 0 && targetSs.getSheetByName(TAB_SNAP_30D));
+
+  let snap7d;
+  let snap30d;
+  if (allowCreateOrRotate) {
+    snap7d = maybeUpdateRollingSnapshot(targetSs, txList, PROP_SNAP_7D, TAB_SNAP_7D, MS_7D, nowMs);
+    snap30d = maybeUpdateRollingSnapshot(targetSs, txList, PROP_SNAP_30D, TAB_SNAP_30D, MS_30D, nowMs);
+  } else {
+    snap7d = has7
+      ? Object.assign({}, prev7, { exists: true, sheetName: TAB_SNAP_7D })
+      : maybeUpdateRollingSnapshot(targetSs, txList, PROP_SNAP_7D, TAB_SNAP_7D, MS_7D, nowMs);
+    snap30d = has30
+      ? Object.assign({}, prev30, { exists: true, sheetName: TAB_SNAP_30D })
+      : maybeUpdateRollingSnapshot(targetSs, txList, PROP_SNAP_30D, TAB_SNAP_30D, MS_30D, nowMs);
+  }
+  return {
+    snapshotSupport: true,
+    snap7d: snap7d,
+    snap30d: snap30d,
+    snapshots: { d7: snap7d, d30: snap30d }
+  };
+}
+
 function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -426,22 +536,33 @@ function doPost(e) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const meta = readMeta(ss);
     const action = payload.action || 'sync';
+    const snapTarget = getSnapshotTargetSpreadsheet(ss);
+
+    if (action === 'snapshotNow') {
+      const txList = readAllTx(ss);
+      const snapInfo = buildSnapshotPayload(snapTarget, txList, true);
+      return jsonOut(Object.assign({ status: 'OK', schemaVersion: SCHEMA_VERSION, meta: meta }, snapInfo));
+    }
 
     if (action === 'health' || action === 'restore') {
       const txList = readAllTx(ss);
       const cats = readAllCats(ss);
       const appMeta = readAppMeta(ss);
-      return jsonOut({
+      const stats = getTxStats(txList);
+      const snapInfo = action === 'health'
+        ? buildSnapshotPayload(snapTarget, txList, false)
+        : { snapshotSupport: true };
+      return jsonOut(Object.assign({
         status: 'OK',
         schemaVersion: SCHEMA_VERSION,
         meta: meta,
         appMeta: action === 'restore' ? appMeta : undefined,
         transactions: action === 'restore' ? txList : undefined,
         categories: action === 'restore' ? cats : undefined,
-        activeCount: txList.filter(t => !t.deletedAt).length,
-        totalIncome: txList.filter(t => !t.deletedAt && t.type === 'income').reduce((s, t) => s + t.amount, 0),
-        totalExpense: txList.filter(t => !t.deletedAt && t.type === 'expense').reduce((s, t) => s + t.amount, 0)
-      });
+        activeCount: stats.entries,
+        totalIncome: stats.income,
+        totalExpense: stats.expense
+      }, snapInfo));
     }
 
     // ---- SYNC ACTION ----
@@ -492,7 +613,10 @@ function doPost(e) {
     nextMeta.MirrorStatus = mirrorBackup(incoming, incomingCats, nextMeta, incomingAppMeta);
     writeMeta(ss, nextMeta);
 
-    return jsonOut({ status: 'OK', schemaVersion: SCHEMA_VERSION, meta: nextMeta });
+    // Day-1 & rolling 7d / 30d snapshots (with anti-wipe >20% drop guard)
+    const snapInfo = buildSnapshotPayload(snapTarget, incoming, true);
+
+    return jsonOut(Object.assign({ status: 'OK', schemaVersion: SCHEMA_VERSION, meta: nextMeta }, snapInfo));
   } catch (err) {
     return jsonOut({ status: 'ERROR', message: err.message });
   } finally {
@@ -3914,18 +4038,69 @@ function runMonthlyBackup() {
     ).join('');
 
     box.querySelectorAll('.note-suggestion-item').forEach((btn) => {
-      const pick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
+      let sx = 0;
+      let sy = 0;
+      let moved = false;
+      let startScroll = 0;
+      let handledTouchAt = 0;
+
+      const selectItem = () => {
         const pickedNote = btn.getAttribute('data-note') || '';
         noteInp.value = pickedNote;
+        state.noteSuggestInteracting = false;
         hideNoteSuggestions();
         maybeAutoSuggestCategory(pickedNote);
       };
-      btn.addEventListener('pointerdown', pick);
-      btn.addEventListener('mousedown', pick);
-      btn.addEventListener('click', pick);
+
+      // Do NOT prevent default on touchstart so native smooth vertical scrolling works!
+      btn.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        startScroll = box.scrollTop;
+        moved = false;
+        state.noteSuggestInteracting = true;
+      }, { passive: true });
+
+      btn.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) return;
+        const dx = Math.abs(e.touches[0].clientX - sx);
+        const dy = Math.abs(e.touches[0].clientY - sy);
+        if (dx >= 10 || dy >= 10 || Math.abs(box.scrollTop - startScroll) > 3) {
+          moved = true;
+        }
+      }, { passive: true });
+
+      btn.addEventListener('touchend', (e) => {
+        const scrolled = Math.abs(box.scrollTop - startScroll) > 3;
+        if (!moved && !scrolled) {
+          e.preventDefault();
+          handledTouchAt = Date.now();
+          selectItem();
+        } else {
+          setTimeout(() => { state.noteSuggestInteracting = false; }, 120);
+        }
+      });
+
+      // Prevent desktop mouse click from blurring input before click fires, without selecting on mousedown
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+      });
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (Date.now() - handledTouchAt < 500) return;
+        if (Date.now() - (Number(box.dataset.lastScrollAt) || 0) < 220) return;
+        selectItem();
+      });
     });
+
+    if (!box.dataset.scrollBound) {
+      box.dataset.scrollBound = '1';
+      box.addEventListener('scroll', () => {
+        box.dataset.lastScrollAt = String(Date.now());
+      }, { passive: true });
+    }
 
     const topContent = document.querySelector('#entry-screen .entry-top-content');
     if (topContent) topContent.classList.add('suggestions-open');
@@ -3958,7 +4133,7 @@ function runMonthlyBackup() {
 
     grid.innerHTML = list.map((c) => `
       <button type="button" class="cat-pick-btn ${c.id === state.entryCategory ? 'selected' : ''}" data-cat-id="${c.id}">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="${c.color}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="${c.color}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
           ${c.svg}
         </svg>
         <span>${escapeHTML(c.name)}</span>
@@ -4786,6 +4961,7 @@ function runMonthlyBackup() {
           activeCount: Number(data.meta.ActiveCount) || activeLocal.length,
           totalExpense: localExpSum,
           mirrorStatus: data.meta.MirrorStatus || existingSnap.mirrorStatus || 'Not configured',
+          snapshotSupport: data.snapshotSupport === true ? true : !!existingSnap.snapshotSupport,
           snap7d: data.snap7d || (data.snapshots && data.snapshots.d7) || existingSnap.snap7d || null,
           snap30d: data.snap30d || (data.snapshots && data.snapshots.d30) || existingSnap.snap30d || null,
           checkedAt: Date.now()
@@ -4869,6 +5045,7 @@ function runMonthlyBackup() {
         totalIncome: Number(cloud.totalIncome) || 0,
         totalExpense: Number(cloud.totalExpense) || 0,
         mirrorStatus: (cloud.meta && cloud.meta.MirrorStatus) || 'Not configured',
+        snapshotSupport: cloud.snapshotSupport === true,
         snap7d: cloud.snap7d || (cloud.snapshots && cloud.snapshots.d7) || null,
         snap30d: cloud.snap30d || (cloud.snapshots && cloud.snapshots.d30) || null,
         checkedAt: Date.now()
@@ -4882,6 +5059,18 @@ function runMonthlyBackup() {
       const cloudExpense = Number(cloud.totalExpense) || 0;
       const cloudNet = cloudIncome - cloudExpense;
       const mirrorStatus = (cloud.meta && cloud.meta.MirrorStatus) || 'Not configured';
+      const hasSnapSupport = cloud.snapshotSupport === true;
+      const formatHealthSnapText = (entry) => {
+        const parsed = formatSnapEntry(entry);
+        if (parsed.exists) {
+          const parts = [];
+          if (parsed.date) parts.push(parsed.date);
+          if (parsed.count !== null) parts.push(`${parsed.count.toLocaleString('en-IN')} entries`);
+          if (parsed.expense !== null) parts.push(formatINR(parsed.expense));
+          return parts.join(' • ') || 'Saved';
+        }
+        return hasSnapSupport ? 'Pending next sync' : 'Redeploy Apps Script to enable';
+      };
 
       $('health-body').innerHTML = `
         <table class="health-table">
@@ -4895,6 +5084,8 @@ function runMonthlyBackup() {
             <tr><td>Net Balance</td><td>${formatINR(phoneNet)}</td><td>${formatINR(cloudNet)}</td></tr>
             <tr><td>Sync Version</td><td>v${localVer}</td><td>v${cloudVer}</td></tr>
             <tr><td>2nd Mirror Sheet</td><td colspan="2">${escapeHTML(mirrorStatus)}</td></tr>
+            <tr><td>7-Day Snapshot (7d)</td><td colspan="2">${escapeHTML(formatHealthSnapText(cloud.snap7d || (cloud.snapshots && cloud.snapshots.d7)))}</td></tr>
+            <tr><td>30-Day Snapshot (30d)</td><td colspan="2">${escapeHTML(formatHealthSnapText(cloud.snap30d || (cloud.snapshots && cloud.snapshots.d30)))}</td></tr>
           </tbody>
         </table>
       `;
@@ -5310,14 +5501,19 @@ function runMonthlyBackup() {
 
   function formatSnapEntry(entry) {
     if (!entry || typeof entry !== 'object') {
-      return { date: '', count: null };
+      return { exists: false, date: '', count: null, expense: null };
     }
-    const date = String(entry.date || entry.lastSyncedIST || entry.dateIST || '').trim();
-    const rawCount = entry.activeCount !== undefined ? entry.activeCount : entry.count;
+    const date = String(entry.updatedAtIST || entry.date || entry.lastSyncedIST || entry.dateIST || entry.updatedAt || '').trim();
+    const rawCount = entry.entries !== undefined ? entry.entries : (entry.activeCount !== undefined ? entry.activeCount : entry.count);
     const count = rawCount !== undefined && rawCount !== null && Number.isFinite(Number(rawCount))
       ? Number(rawCount)
       : null;
-    return { date, count };
+    const rawExp = entry.expense !== undefined ? entry.expense : entry.totalExpense;
+    const expense = rawExp !== undefined && rawExp !== null && Number.isFinite(Number(rawExp))
+      ? Number(rawExp)
+      : null;
+    const exists = entry.exists === true || (entry.exists === undefined && !!(date || count !== null));
+    return { exists, date, count, expense };
   }
 
   function renderLiveSheetStatusCard(isUpdating = false) {
@@ -5338,6 +5534,9 @@ function runMonthlyBackup() {
     const mainExpense = hasMain && Number.isFinite(Number(snap.totalExpense)) ? Number(snap.totalExpense) : 0;
     const mainDate = hasMain ? String(snap.lastSyncedIST || state.settings.lastSync || 'Date unknown') : 'Not synced yet';
     const isSyncedMatch = hasMain && !state.settings.pendingSync && mainCount === localCount && Math.round(mainExpense) === Math.round(localExpense);
+    const mirrorRaw = String((snap && snap.mirrorStatus) || state.settings.mirrorStatus || 'Not configured').trim();
+    const mirrorOk = /^ok/i.test(mirrorRaw) || /synced/i.test(mirrorRaw);
+    const hasSnapSupport = !!(snap && snap.snapshotSupport === true);
 
     if (isUpdating) {
       badgeEl.className = 'snap-status-pill updating';
@@ -5359,34 +5558,57 @@ function runMonthlyBackup() {
     const mainRight = hasMain
       ? `<div class="snap-row-val expense">${formatINR(mainExpense)}</div><div class="snap-row-meta">${mainCount.toLocaleString('en-IN')} entries</div>`
       : `<div class="snap-row-val muted-val">No backup yet</div>`;
-    const s7Right = (s7.date || s7.count !== null)
-      ? `<div class="snap-row-val">${s7.count !== null ? `${s7.count.toLocaleString('en-IN')} entries` : 'Saved'}</div><div class="snap-row-meta">${escapeHTML(s7.date || 'Date pending')}</div>`
-      : `<div class="snap-row-val muted-val">Pending / Not created yet</div>`;
-    const s30Right = (s30.date || s30.count !== null)
-      ? `<div class="snap-row-val">${s30.count !== null ? `${s30.count.toLocaleString('en-IN')} entries` : 'Saved'}</div><div class="snap-row-meta">${escapeHTML(s30.date || 'Date pending')}</div>`
-      : `<div class="snap-row-val muted-val">Pending / Not created yet</div>`;
+
+    const mirrorRight = mirrorOk
+      ? `<div class="snap-row-val" style="color:var(--green)">OK</div><div class="snap-row-meta">${escapeHTML(mirrorRaw.replace(/^OK\s*\(?|\)?$/g, '').trim() || 'Synced')}</div>`
+      : `<div class="snap-row-val muted-val">${escapeHTML(mirrorRaw || 'Pending')}</div>`;
+
+    const buildRollingLeftSub = (parsed, fallbackText) => {
+      if (parsed.exists && parsed.date) return escapeHTML(parsed.date.replace(/:\d{2}(\s*IST)?$/i, '$1'));
+      return escapeHTML(fallbackText);
+    };
+
+    const buildRollingRight = (parsed) => {
+      if (parsed.exists) {
+        if (parsed.expense !== null) {
+          return `<div class="snap-row-val expense">${formatINR(parsed.expense)}</div><div class="snap-row-meta">${parsed.count !== null ? `${parsed.count.toLocaleString('en-IN')} entries` : 'Saved'}</div>`;
+        }
+        return `<div class="snap-row-val">${parsed.count !== null ? `${parsed.count.toLocaleString('en-IN')} entries` : 'Saved'}</div>`;
+      }
+      if (hasSnapSupport) {
+        return `<div class="snap-row-val muted-val">Pending next sync</div>`;
+      }
+      return `<div class="snap-row-val muted-val">Redeploy Apps Script to enable</div>`;
+    };
 
     rowsEl.innerHTML = `
       <div class="snap-row">
         <div class="snap-row-left">
           <div class="snap-row-title">Main Sheet</div>
-          <div class="snap-row-sub">${escapeHTML(mainDate)}</div>
+          <div class="snap-row-sub">${escapeHTML(mainDate.replace(/:\d{2}(\s*IST)?$/i, '$1'))}</div>
         </div>
         <div class="snap-row-right">${mainRight}</div>
       </div>
       <div class="snap-row">
         <div class="snap-row-left">
-          <div class="snap-row-title">7-Day Snapshot (7d)</div>
-          <div class="snap-row-sub">Rolling weekly restore point</div>
+          <div class="snap-row-title">2nd Mirror Sheet</div>
+          <div class="snap-row-sub">Secondary Google Sheet copy</div>
         </div>
-        <div class="snap-row-right">${s7Right}</div>
+        <div class="snap-row-right">${mirrorRight}</div>
+      </div>
+      <div class="snap-row">
+        <div class="snap-row-left">
+          <div class="snap-row-title">7-Day Snapshot (7d)</div>
+          <div class="snap-row-sub">${buildRollingLeftSub(s7, 'Rolling weekly restore point')}</div>
+        </div>
+        <div class="snap-row-right">${buildRollingRight(s7)}</div>
       </div>
       <div class="snap-row">
         <div class="snap-row-left">
           <div class="snap-row-title">30-Day Snapshot (30d)</div>
-          <div class="snap-row-sub">Monthly restore point</div>
+          <div class="snap-row-sub">${buildRollingLeftSub(s30, 'Monthly restore point')}</div>
         </div>
-        <div class="snap-row-right">${s30Right}</div>
+        <div class="snap-row-right">${buildRollingRight(s30)}</div>
       </div>
       <div class="snap-row">
         <div class="snap-row-left">
@@ -5431,6 +5653,7 @@ function runMonthlyBackup() {
           totalIncome: Number(cloud.totalIncome) || 0,
           totalExpense: Number(cloud.totalExpense) || 0,
           mirrorStatus: (cloud.meta && cloud.meta.MirrorStatus) || 'Not configured',
+          snapshotSupport: cloud.snapshotSupport === true,
           snap7d: cloud.snap7d || (cloud.snapshots && cloud.snapshots.d7) || null,
           snap30d: cloud.snap30d || (cloud.snapshots && cloud.snapshots.d30) || null,
           checkedAt: Date.now()
@@ -6630,15 +6853,45 @@ function runMonthlyBackup() {
       updateEntryUI();
     });
     noteInp.addEventListener('blur', () => {
-      hideNoteSuggestions();
-      setTimeout(showEntryNumpad, 80);
+      // Do not close suggestions while actively scrolling/tapping inside the dropdown
+      setTimeout(() => {
+        if (state.noteSuggestInteracting) return;
+        const box = $('entry-note-suggestions');
+        if (box && Date.now() - (Number(box.dataset.lastScrollAt) || 0) < 250) return;
+        hideNoteSuggestions();
+      }, 90);
+      setTimeout(() => {
+        if (document.activeElement === noteInp) return;
+        if (state.noteSuggestInteracting) return;
+        if (!$('cat-picker-backdrop').classList.contains('hidden')) return;
+        if ($('entry-screen').classList.contains('active')) showEntryNumpad();
+      }, 110);
     });
     noteInp.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         hideNoteSuggestions();
         noteInp.blur();
-        showEntryNumpad();
+        const amt = safeEvaluateExpression(state.entryExpr);
+        state.entryExpr = amt > 0 ? String(amt) : state.entryExpr;
+        if (amt > 0) {
+          if (!state.entryCategory && state.entryAutoCatHint && state.entryAutoCatHint.catId) {
+            state.entryType = state.entryAutoCatHint.type;
+            state.entryCategory = state.entryAutoCatHint.catId;
+            state.entryCategoryAuto = true;
+            state.entryCategoryManual = false;
+            state.entryAutoCatHint = { ...state.entryAutoCatHint, applied: true };
+            updateEntryUI();
+          }
+          if (state.entryCategory) {
+            saveCurrentEntry();
+          } else {
+            showEntryNumpad();
+            openCategoryPickerSheet(true);
+          }
+        } else {
+          showEntryNumpad();
+        }
       } else if (e.key === 'Escape') {
         hideNoteSuggestions();
       }
@@ -7016,8 +7269,49 @@ function runMonthlyBackup() {
   }
 
   function bindSwipeCarousel() {
-    // 1. Swipe on Donut Chart View
+    // 1. Swipe on Donut Chart View (horizontal = prev/next period)
     attachSwipeCarousel($('donut-stage'), $('donut-track'));
+    // 1b. v40: Home Screen vertical swipe-up -> open current period's Records list
+    const chartView = $('chart-view');
+    if (chartView) {
+      let vsx = 0;
+      let vsy = 0;
+      let vdx = 0;
+      let vdy = 0;
+      let vTracking = false;
+      chartView.addEventListener('touchstart', (e) => {
+        if (state.view !== 'chart' || e.touches.length !== 1) return;
+        if (e.target && e.target.closest && e.target.closest('#bottom-nav')) return;
+        if ($('filter-drawer')?.classList.contains('open')) return;
+        if ($('settings-screen')?.classList.contains('active')) return;
+        if ($('cloud-backup-screen')?.classList.contains('active')) return;
+        if ($('trends-screen')?.classList.contains('active')) return;
+        if ($('entry-screen')?.classList.contains('active')) return;
+        const anyModal = Array.from(document.querySelectorAll('.modal-backdrop')).some((el) => !el.classList.contains('hidden'));
+        if (anyModal) return;
+        vsx = e.touches[0].clientX;
+        vsy = e.touches[0].clientY;
+        vdx = 0;
+        vdy = 0;
+        vTracking = true;
+      }, { passive: true });
+      chartView.addEventListener('touchmove', (e) => {
+        if (!vTracking || e.touches.length !== 1) return;
+        vdx = e.touches[0].clientX - vsx;
+        vdy = e.touches[0].clientY - vsy;
+      }, { passive: true });
+      chartView.addEventListener('touchend', () => {
+        if (!vTracking) return;
+        vTracking = false;
+        if (vdy <= -65 && Math.abs(vdy) > Math.abs(vdx) * 1.5 && state.view === 'chart') {
+          state.selectedCategory = null;
+          state.view = 'list';
+          pushUiState('list');
+          render();
+          syncBottomNav();
+        }
+      }, { passive: true });
+    }
     // 2. Swipe on Transaction List View (January / February / etc.)
     attachSwipeCarousel($('list-swipe-stage'), $('list-track'));
     // 2b. Smooth Horizontal Swipe directly on Calendar View (hard-cap at current month)

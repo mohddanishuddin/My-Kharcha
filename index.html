@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=39" />
+  <link rel="stylesheet" href="./styles.css?v=40" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -188,7 +188,7 @@
           <h1 class="page-title">Settings</h1>
           <span class="brand-subtitle">My Kharcha preferences &amp; backup</span>
         </div>
-        <span class="version-badge-top">v39</span>
+        <span class="version-badge-top">v40</span>
       </header>
 
       <div class="settings-body">
@@ -212,7 +212,7 @@
               <span class="settings-row-desc">Offline-first PWA &bull; IndexedDB protected</span>
             </div>
             <button type="button" class="help-q-btn" data-help="app-version" aria-label="Help">?</button>
-            <span class="version-pill">v39</span>
+            <span class="version-pill">v40</span>
           </div>
           <div class="settings-row action-row" id="row-check-update">
             <button type="button" id="btn-check-update" class="settings-row-btn">
@@ -385,7 +385,7 @@
         </div>
 
         <div class="settings-footer-note">
-          <div>My Kharcha <strong>v39</strong> &bull; Offline-first PWA</div>
+          <div>My Kharcha <strong>v40</strong> &bull; Offline-first PWA</div>
           <div>All data is stored locally in IndexedDB with 30-day Recycle Bin protection.</div>
         </div>
       </div>
@@ -404,7 +404,7 @@
           <h1 class="page-title">Cloud Sync &amp; Backup</h1>
           <span class="brand-subtitle">Google Sheets, snapshots &amp; local files</span>
         </div>
-        <span class="version-badge-top">v39</span>
+        <span class="version-badge-top">v40</span>
       </header>
 
       <div class="settings-body cloud-backup-body">
@@ -472,7 +472,7 @@
             </div>
 
             <div id="old-script-warning" class="warning-callout hidden">
-              Older Apps Script detected — recurring rules, templates &amp; budgets cannot back up to <code>MyKharchaMeta</code> yet. Copy &amp; redeploy the <strong>v30 Apps Script</strong> from <em>URL &amp; Script</em> (keep your same Web App URL).
+              Older Apps Script detected — recurring rules, templates, budgets &amp; 7d/30d rolling snapshots need the updated <strong>v40 Apps Script</strong> from <em>URL &amp; Script</em> (Manage deployments &rarr; Edit &rarr; New version &rarr; Deploy).
             </div>
           </div>
         </div>
@@ -698,16 +698,19 @@
           <button type="button" data-calc=".">.</button>
           <button type="button" data-calc="0">0</button>
           <button type="button" data-calc="=" class="calc-eq">=</button>
-          <button type="button" data-calc="/" class="calc-op">&divide;</button>
+        <button type="button" data-calc="/" class="calc-op">&divide;</button>
         </div>
+      </div>
 
+      <!-- Decoupled Sticky Bottom Primary Action (ALWAYS visible even while keyboard/numpad toggles) -->
+      <div class="entry-save-bar">
         <button type="button" id="btn-entry-primary-action" class="entry-primary-btn">CHOOSE CATEGORY</button>
       </div>
     </section>
 
-    <!-- ==================== DARK CATEGORY PICKER SHEET ==================== -->
+    <!-- ==================== DARK CATEGORY PICKER SHEET (v40 Full-Height 3-Col) ==================== -->
     <div id="cat-picker-backdrop" class="modal-backdrop hidden">
-      <div class="modal-sheet tall-modal" role="dialog" aria-modal="true">
+      <div class="modal-sheet tall-modal cat-picker-sheet" role="dialog" aria-modal="true">
         <div class="modal-header">
           <h2 id="cat-picker-title">Choose Category</h2>
           <button id="btn-close-cat-picker" class="icon-btn small" aria-label="Close">&times;</button>
@@ -842,12 +845,13 @@
     <div id="script-modal-backdrop" class="modal-backdrop hidden">
       <div class="modal-sheet tall-modal" role="dialog" aria-modal="true">
         <div class="modal-header">
-          <h2>Google Apps Script (v30)</h2>
+          <h2>Google Apps Script (v40)</h2>
           <button id="btn-close-script" class="icon-btn small" aria-label="Close">&times;</button>
         </div>
         <div class="modal-body">
           <p class="modal-note">
-            Paste into <strong>Extensions &rarr; Apps Script</strong> of your Google Sheet. Set <code>SYNC_SECRET</code> and <code>MIRROR_SHEET_ID</code> (2nd backup Google Sheet), then deploy as Web App (<em>Anyone</em>).
+            Paste into <strong>Extensions &rarr; Apps Script</strong> of your Google Sheet. Set <code>SYNC_SECRET</code> and <code>MIRROR_SHEET_ID</code> (2nd backup Google Sheet).<br />
+            <strong>Updating an existing deployment (keeps same URL):</strong> <em>Apps Script &rarr; Deploy &rarr; Manage deployments &rarr; Edit (pencil) &rarr; Version: New version &rarr; Deploy</em>.
           </p>
           <pre id="apps-script-code" class="script-code-box"></pre>
           <div class="modal-actions">
@@ -1134,6 +1138,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=39"></script>
+  <script src="./app.js?v=40"></script>
 </body>
 </html>
