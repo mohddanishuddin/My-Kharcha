@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v40';
+  const APP_VERSION = 'v41';
   const HEALTH_SNAPSHOT_STORAGE_KEY = 'my_kharcha_last_health_snapshot';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
@@ -52,14 +52,14 @@
     'gifts': '<rect x="3.5" y="8.8" width="17" height="3.2" rx=".7"/><path d="M5 12v7.8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V12"/><line x1="10.8" y1="8.8" x2="10.8" y2="20.8"/><line x1="13.2" y1="8.8" x2="13.2" y2="20.8"/><path d="M12 8.8C9.6 4.4 6.2 4.6 6.8 7.1c.3 1.1 2.2 1.7 5.2 1.7z"/><path d="M12 8.8c2.4-4.4 5.8-4.2 5.2-1.7-.3 1.1-2.2 1.7-5.2 1.7z"/>',
     'groceries': '<rect x="2.5" y="10.8" width="19" height="2.4" rx="1"/><path d="M4 13.2l1.4 6.5a1.5 1.5 0 0 0 1.5 1.2h10.2a1.5 1.5 0 0 0 1.5-1.2L20 13.2"/><line x1="7.5" y1="15.2" x2="7.9" y2="18.8"/><line x1="10.5" y1="15.2" x2="10.6" y2="18.8"/><line x1="13.5" y1="15.2" x2="13.4" y2="18.8"/><line x1="16.5" y1="15.2" x2="16.1" y2="18.8"/><path d="M12.8 10.8V8.4l1.2-2.2V4.4h3v1.8l1.2 2.2v2.4"/><line x1="13.5" y1="4.4" x2="17.5" y2="4.4"/><path d="M4.8 10.8c.2-2.4 2-3.8 4.4-3.8 1.5 0 2.7.6 3.5 1.6"/>',
     'health': '<path d="M19.2 4.8a2.3 2.3 0 0 0-3.2 0L6.8 14a3.2 3.2 0 1 0 3.2 3.2l9.2-9.2a2.3 2.3 0 0 0 0-3.2z"/><circle cx="7.4" cy="16.6" r="1" fill="currentColor"/><line x1="9" y1="15" x2="15.2" y2="8.8"/><line x1="11" y1="10.2" x2="12.2" y2="11.4"/><line x1="13.2" y1="8" x2="14.4" y2="9.2"/>',
-    'maid': '<path d="M7.2 11.2c-1.5-.4-2.3-1.8-1.9-3.2.4-1.3 1.7-2 3.1-1.6A3.7 3.7 0 0 1 12 4a3.7 3.7 0 0 1 3.6 2.4c1.4-.4 2.7.3 3.1 1.6.4 1.4-.4 2.8-1.9 3.2H7.2z"/><path d="M7.8 11.2v2.3M16.2 11.2v2.3M7.2 13.5h9.6"/><path d="M8.2 13.5v1.6a3.8 3.8 0 0 0 7.6 0v-1.6"/><circle cx="10.4" cy="15.2" r=".55" fill="currentColor"/><circle cx="13.6" cy="15.2" r=".55" fill="currentColor"/><path d="M10.8 17.2a1.8 1.8 0 0 0 2.4 0"/>',
+    'maid': '<path d="M17.5 3.5l-7.2 7.2"/><path d="M7.5 11.5l5 5-3.2 4.1c-1.8-.4-3.7-1.4-5.1-2.8-1-1-1.6-2-2-3.1l5.3-3.2z"/><path d="M7.2 15.2l2.1 2.1"/><path d="M19.5 10l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"/><path d="M12.5 3.5l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z"/>',
     'food': '<path d="M7.2 11.2c-1.5-.4-2.3-1.8-1.9-3.2.4-1.3 1.7-2 3.1-1.6A3.7 3.7 0 0 1 12 4a3.7 3.7 0 0 1 3.6 2.4c1.4-.4 2.7.3 3.1 1.6.4 1.4-.4 2.8-1.9 3.2H7.2z"/><path d="M7.8 11.2v2.3M16.2 11.2v2.3M7.2 13.5h9.6"/><path d="M8.2 13.5v1.6a3.8 3.8 0 0 0 7.6 0v-1.6"/><circle cx="10.4" cy="15.2" r=".55" fill="currentColor"/><circle cx="13.6" cy="15.2" r=".55" fill="currentColor"/><path d="M10.8 17.2a1.8 1.8 0 0 0 2.4 0"/>',
     'maintenance and repair': '<path d="M3 9.2L7.25 4.8 11.5 9.2V20H3V9.2z"/><path d="M12.5 9.2L16.75 4.8 21 9.2V20h-8.5V9.2z"/><rect x="4.6" y="10.4" width="1.7" height="1.8"/><rect x="8.1" y="10.4" width="1.7" height="1.8"/><rect x="4.6" y="13.6" width="1.7" height="1.8"/><rect x="8.1" y="13.6" width="1.7" height="1.8"/><rect x="4.6" y="16.8" width="1.7" height="1.8"/><rect x="8.1" y="16.8" width="1.7" height="1.8"/><rect x="14.1" y="10.4" width="1.7" height="1.8"/><rect x="17.6" y="10.4" width="1.7" height="1.8"/><rect x="14.1" y="13.6" width="1.7" height="1.8"/><rect x="17.6" y="13.6" width="1.7" height="1.8"/><rect x="14.1" y="16.8" width="1.7" height="1.8"/><rect x="17.6" y="16.8" width="1.7" height="1.8"/>',
     'home/rent': '<path d="M3 9.2L7.25 4.8 11.5 9.2V20H3V9.2z"/><path d="M12.5 9.2L16.75 4.8 21 9.2V20h-8.5V9.2z"/><rect x="4.6" y="10.4" width="1.7" height="1.8"/><rect x="8.1" y="10.4" width="1.7" height="1.8"/><rect x="4.6" y="13.6" width="1.7" height="1.8"/><rect x="8.1" y="13.6" width="1.7" height="1.8"/><rect x="4.6" y="16.8" width="1.7" height="1.8"/><rect x="8.1" y="16.8" width="1.7" height="1.8"/><rect x="14.1" y="10.4" width="1.7" height="1.8"/><rect x="17.6" y="10.4" width="1.7" height="1.8"/><rect x="14.1" y="13.6" width="1.7" height="1.8"/><rect x="17.6" y="13.6" width="1.7" height="1.8"/><rect x="14.1" y="16.8" width="1.7" height="1.8"/><rect x="17.6" y="16.8" width="1.7" height="1.8"/>',
     'meat and fish': '<path d="M21 12c-2.6-3.8-6.6-5.2-10.2-4.2-2 .5-3.6 1.8-4.7 3.1L3 8.6c.8 1.8.8 5 0 6.8l3.1-2.3c1.1 1.3 2.7 2.6 4.7 3.1 3.6 1 7.6-.4 10.2-4.2z"/><path d="M10.2 7.8c.8-1.4 2.2-2 3.6-1.6-.6 1-.8 1.6-.8 1.6"/><path d="M11 16.2c.6 1.2 1.6 1.8 2.8 1.6"/><path d="M15.4 9.2c-.8 1.8-.8 3.8 0 5.6"/><circle cx="17.6" cy="11.2" r=".7" fill="currentColor"/>',
     'meat & fish': '<path d="M21 12c-2.6-3.8-6.6-5.2-10.2-4.2-2 .5-3.6 1.8-4.7 3.1L3 8.6c.8 1.8.8 5 0 6.8l3.1-2.3c1.1 1.3 2.7 2.6 4.7 3.1 3.6 1 7.6-.4 10.2-4.2z"/><path d="M10.2 7.8c.8-1.4 2.2-2 3.6-1.6-.6 1-.8 1.6-.8 1.6"/><path d="M11 16.2c.6 1.2 1.6 1.8 2.8 1.6"/><path d="M15.4 9.2c-.8 1.8-.8 3.8 0 5.6"/><circle cx="17.6" cy="11.2" r=".7" fill="currentColor"/>',
-    'milk and dairy': '<circle cx="12" cy="13.2" r="6.6"/><path d="M5.4 12a1.6 1.6 0 0 0 0 3M18.6 12a1.6 1.6 0 0 1 0 3"/><path d="M11.6 6.6c-.4-1.8 1.2-3 2.4-2 .8.7.2 2-1 2"/><circle cx="9.6" cy="12.6" r=".65" fill="currentColor"/><circle cx="14.4" cy="12.6" r=".65" fill="currentColor"/><path d="M9.6 15.6a3.1 3.1 0 0 0 4.8 0"/>',
-    'milk & dairy': '<circle cx="12" cy="13.2" r="6.6"/><path d="M5.4 12a1.6 1.6 0 0 0 0 3M18.6 12a1.6 1.6 0 0 1 0 3"/><path d="M11.6 6.6c-.4-1.8 1.2-3 2.4-2 .8.7.2 2-1 2"/><circle cx="9.6" cy="12.6" r=".65" fill="currentColor"/><circle cx="14.4" cy="12.6" r=".65" fill="currentColor"/><path d="M9.6 15.6a3.1 3.1 0 0 0 4.8 0"/>',
+    'milk and dairy': '<path d="M9 3h6v2.6l2.5 3.6V19a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V9.2L9 5.6V3z"/><line x1="8.4" y1="3" x2="15.6" y2="3"/><line x1="6.5" y1="12.2" x2="17.5" y2="12.2"/><path d="M9.8 16.2h4.4"/>',
+    'milk & dairy': '<path d="M9 3h6v2.6l2.5 3.6V19a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V9.2L9 5.6V3z"/><line x1="8.4" y1="3" x2="15.6" y2="3"/><line x1="6.5" y1="12.2" x2="17.5" y2="12.2"/><path d="M9.8 16.2h4.4"/>',
     'kids': '<circle cx="12" cy="13.2" r="6.6"/><path d="M5.4 12a1.6 1.6 0 0 0 0 3M18.6 12a1.6 1.6 0 0 1 0 3"/><path d="M11.6 6.6c-.4-1.8 1.2-3 2.4-2 .8.7.2 2-1 2"/><circle cx="9.6" cy="12.6" r=".65" fill="currentColor"/><circle cx="14.4" cy="12.6" r=".65" fill="currentColor"/><path d="M9.6 15.6a3.1 3.1 0 0 0 4.8 0"/>',
     'pets': '<path d="M7 20v-5.5c0-2 1.4-3.4 3.3-3.4h4.2l.8-4.2 1.7 1.6 1.8-1.6.7 4.4V20"/><path d="M9.8 20v-4.2M13.8 20v-4.2M16.8 20v-4.2"/><path d="M7 13.2c-2.5-.2-3.8-1.8-3.4-3.8.3-1.4 1.6-2.1 2.6-1.4"/><circle cx="16.2" cy="10.8" r=".45" fill="currentColor"/><circle cx="18.2" cy="10.8" r=".45" fill="currentColor"/>',
     'renovation': '<path d="M14.6 3.5l5.9 5.9-6.6 6.6a1.5 1.5 0 0 1-2.1 0l-3.8-3.8a1.5 1.5 0 0 1 0-2.1l6.6-6.6z"/><path d="M10.2 12.2l-5.6 5.6a1.6 1.6 0 0 0 2.2 2.2l5.6-5.6"/><line x1="12.5" y1="6.8" x2="17.2" y2="11.5"/>',
@@ -71,7 +71,7 @@
     'gowdown rent': '<path d="M4 10v10h16V10"/><path d="M3 10l1.8-5.5h14.4L21 10a2.5 2.5 0 0 1-4.5 1.2A2.5 2.5 0 0 1 12 11.2a2.5 2.5 0 0 1-4.5 0A2.5 2.5 0 0 1 3 10z"/><rect x="9.5" y="14.5" width="5" height="5.5"/>',
     'qurbani & religious': '<path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/><polygon points="16.8 5.2 17.5 7 19.4 7.1 17.9 8.3 18.4 10.1 16.8 9.1 15.2 10.1 15.7 8.3 14.2 7.1 16.1 7"/>',
     'godown & property': '<path d="M3 9.5L12 4l9 5.5V20H3V9.5z"/><rect x="7" y="12.5" width="10" height="7.5"/><line x1="7" y1="15" x2="17" y2="15"/><line x1="7" y1="17.5" x2="17" y2="17.5"/><line x1="9.5" y1="9.5" x2="14.5" y2="9.5"/>',
-    'zainab': '<path d="M12 11.4c-.2-.3-3.6-2.8-3.6-5A2.1 2.1 0 0 1 12 5a2.1 2.1 0 0 1 3.6 1.4c0 2.2-3.4 4.7-3.6 5z"/><path d="M3 16.8h4.8l3.5 1.7h5.6a1.8 1.8 0 0 0 1.8-1.8c0-.9-.7-1.6-1.6-1.6h-4.4"/><path d="M3 14.2h4.2l2.6 1.2h3.1"/>',
+    'zainab': '<path d="M12 20.4l-1.45-1.32C5.4 14.36 2 11.28 2 7.5A4.5 4.5 0 0 1 6.5 3c1.74 0 3.41.81 4.5 2.09A5.99 5.99 0 0 1 15.5 3 4.5 4.5 0 0 1 20 7.5c0 3.78-3.4 6.86-8.55 11.54L12 20.4z"/>',
     'electronics & gadgets': '<rect x="6.2" y="2.8" width="11.6" height="18.4" rx="2.2"/><line x1="10" y1="5.6" x2="14" y2="5.6"/><circle cx="12" cy="18.3" r=".9" fill="currentColor"/><rect x="8.8" y="8.2" width="6.4" height="7.4" rx=".8"/>',
     'net income': '<path d="M3 17.5h5.5l4.2 1.8h5.2c1.2 0 2.1-.9 2.1-2s-.9-1.8-2.1-1.8H13l-2.5-1.4H6.5"/><circle cx="14.5" cy="7.5" r="2.6"/><circle cx="10.2" cy="10.4" r="2"/>',
     'others': '<circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/>'
@@ -177,13 +177,13 @@
     { id: 'gifts', name: 'Gifts', type: 'expense', color: '#C8B6BC', svg: '<rect x="3" y="8" width="18" height="4" rx="1"/><rect x="5" y="12" width="14" height="9" rx="1"/><path d="M12 8v13"/><path d="M12 8C10 4 6 4.5 6 7c0 1 2 1 6 1z"/><path d="M12 8c2-4 6-3.5 6-1 0 1-2 1-6 1z"/>' },
     { id: 'home-rent', name: 'Home/Rent', type: 'expense', color: '#5D7CE8', svg: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><rect x="10" y="14" width="4" height="6"/>' },
     { id: 'groceries', name: 'Groceries', type: 'expense', color: '#A5B4FC', svg: '<path d="M4 10h16l-1.5 10h-13L4 10z"/><path d="M8 10l4-6 4 6"/><path d="M9 14v3M12 14v3M15 14v3"/>' },
-    { id: 'milk-dairy', name: 'Milk & dairy', type: 'expense', color: '#F06CA5', svg: '<path d="M8 4h8l-1 4 2 3v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9l2-3-1-4z"/><path d="M7 13h10"/>' },
+    { id: 'milk-dairy', name: 'Milk & dairy', type: 'expense', color: '#F06CA5', svg: '<path d="M9 3h6v2.6l2.5 3.6V19a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V9.2L9 5.6V3z"/><line x1="8.4" y1="3" x2="15.6" y2="3"/><line x1="6.5" y1="12.2" x2="17.5" y2="12.2"/><path d="M9.8 16.2h4.4"/>' },
     { id: 'fruits', name: 'Fruits', type: 'expense', color: '#B557D5', svg: '<circle cx="9.5" cy="11" r="2.2"/><circle cx="14.5" cy="11" r="2.2"/><circle cx="12" cy="15.2" r="2.2"/><circle cx="12" cy="7.5" r="1.8"/><path d="M12 5.7c.5-2 2-2.7 3.5-2.7"/>' },
     { id: 'vegetables', name: 'Vegetables', type: 'expense', color: '#78C657', svg: '<path d="M14 5c2.5 0 5 2.5 5 5 0 4-6 10-9 10s-4-2-4-4c0-3 5.5-11 8-11z"/><path d="M14 5c0-2 1-3 2.5-3"/><path d="M10 12l2 2M12.5 9.5l2 2"/>' },
     { id: 'meat-fish', name: 'Meat & Fish', type: 'expense', color: '#2ED3B7', svg: '<path d="M3 12c2.5-4.5 7-6 11-5 2 .5 3.5 1.8 4.5 3l2.5-2v8l-2.5-2c-1 1.2-2.5 2.5-4.5 3-4 1-8.5-.5-11-5z"/><circle cx="8" cy="11" r=".8" fill="currentColor"/>' },
     { id: 'qurbani-and-religious', name: 'Qurbani & Religious', type: 'expense', color: '#18A979', svg: '<path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/><polygon points="16.8 5.2 17.5 7 19.4 7.1 17.9 8.3 18.4 10.1 16.8 9.1 15.2 10.1 15.7 8.3 14.2 7.1 16.1 7"/>' },
     { id: 'godown-and-property', name: 'Godown & Property', type: 'expense', color: '#8FA3B8', svg: '<path d="M3 9.5L12 4l9 5.5V20H3V9.5z"/><rect x="7" y="12.5" width="10" height="7.5"/><line x1="7" y1="15" x2="17" y2="15"/><line x1="7" y1="17.5" x2="17" y2="17.5"/><line x1="9.5" y1="9.5" x2="14.5" y2="9.5"/>' },
-    { id: 'zainab', name: 'Zainab', type: 'expense', color: '#FF5C8D', svg: '<path d="M12 11.4c-.2-.3-3.6-2.8-3.6-5A2.1 2.1 0 0 1 12 5a2.1 2.1 0 0 1 3.6 1.4c0 2.2-3.4 4.7-3.6 5z"/><path d="M3 16.8h4.8l3.5 1.7h5.6a1.8 1.8 0 0 0 1.8-1.8c0-.9-.7-1.6-1.6-1.6h-4.4"/><path d="M3 14.2h4.2l2.6 1.2h3.1"/>' },
+    { id: 'zainab', name: 'Zainab', type: 'expense', color: '#FF5C8D', svg: '<path d="M12 20.4l-1.45-1.32C5.4 14.36 2 11.28 2 7.5A4.5 4.5 0 0 1 6.5 3c1.74 0 3.41.81 4.5 2.09A5.99 5.99 0 0 1 15.5 3 4.5 4.5 0 0 1 20 7.5c0 3.78-3.4 6.86-8.55 11.54L12 20.4z"/>' },
     { id: 'electronics-and-gadgets', name: 'Electronics & Gadgets', type: 'expense', color: '#06B6D4', svg: '<rect x="6.2" y="2.8" width="11.6" height="18.4" rx="2.2"/><line x1="10" y1="5.6" x2="14" y2="5.6"/><circle cx="12" cy="18.3" r=".9" fill="currentColor"/><rect x="8.8" y="8.2" width="6.4" height="7.4" rx=".8"/>' }
   ];
 
@@ -933,9 +933,59 @@ function runMonthlyBackup() {
     popUiState('confirm-modal', onAfterPop);
   }
 
-  // -------------------- Category Lookups --------------------
+  // -------------------- Category Lookups & Canonical Dedup (v41: 'and' <-> '&', zero data loss) --------------------
+  function canonicalCatKey(name) {
+    return String(name || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+and\s+/g, ' & ')
+      .replace(/\s*&\s*/g, ' & ')
+      .replace(/\s+/g, ' ');
+  }
+
+  function normalizeCatDisplayName(name) {
+    return String(name || '')
+      .trim()
+      .replace(/\s+and\s+/gi, ' & ')
+      .replace(/\s*&\s*/g, ' & ')
+      .replace(/\s+/g, ' ');
+  }
+
+  function pickCanonicalCategory(cats, type, id) {
+    const raw = cats.find((c) => c.id === id);
+    if (!raw) return null;
+    const key = canonicalCatKey(raw.name);
+    const sameKey = cats.filter((c) => c.type === type && canonicalCatKey(c.name) === key);
+    if (sameKey.length <= 1) return raw;
+    // Prefer canonical '&' entry (e.g., 'Meat & Fish' over 'Meat and Fish', default ID over slug duplicate)
+    const defIds = new Set(DEFAULT_EXPENSE_CATEGORIES.map((c) => c.id));
+    return sameKey.find((c) => defIds.has(c.id))
+      || sameKey.find((c) => c.name.includes('&'))
+      || sameKey[0];
+  }
+
+  function getCanonicalCategoryId(type, id) {
+    const canon = pickCanonicalCategory(state.categories, type, id);
+    return canon ? canon.id : id;
+  }
+
   function getExpenseCategories() {
-    return state.categories.filter((c) => c.type === 'expense');
+    const raw = state.categories.filter((c) => c.type === 'expense');
+    const seen = new Map();
+    const defIds = new Set(DEFAULT_EXPENSE_CATEGORIES.map((c) => c.id));
+    for (const c of raw) {
+      const key = canonicalCatKey(c.name);
+      const normName = normalizeCatDisplayName(c.name);
+      const candidate = normName !== c.name ? { ...c, name: normName } : c;
+      if (!seen.has(key)) {
+        seen.set(key, candidate);
+      } else {
+        const prev = seen.get(key);
+        const candBetter = (defIds.has(c.id) && !defIds.has(prev.id)) || (c.name.includes('&') && !prev.name.includes('&'));
+        if (candBetter) seen.set(key, candidate);
+      }
+    }
+    return Array.from(seen.values());
   }
 
   function getIncomeCategories() {
@@ -951,20 +1001,25 @@ function runMonthlyBackup() {
         svg: '<polyline points="17 2 21 6 17 10"/><line x1="3" y1="6" x2="21" y2="6"/><polyline points="7 22 3 18 7 14"/><line x1="21" y1="18" x2="3" y2="18"/>'
       };
     }
-    const found = state.categories.find((c) => c.id === id);
+    const found = type === 'expense'
+      ? pickCanonicalCategory(state.categories, 'expense', id)
+      : state.categories.find((c) => c.id === id);
     if (found) {
+      const normName = type === 'expense' ? normalizeCatDisplayName(found.name) : found.name;
       // Upgrade icon rendering cleanly via SMART_ICON_MAP without modifying IndexedDB
-      const smartSvg = SMART_ICON_MAP[found.name.trim().toLowerCase()];
-      return smartSvg ? { ...found, svg: smartSvg } : found;
+      const smartSvg = SMART_ICON_MAP[canonicalCatKey(normName)] || SMART_ICON_MAP[normName.trim().toLowerCase()];
+      return { ...found, name: normName, svg: smartSvg || found.svg };
     }
     if (type === 'income') return DEFAULT_INCOME_CATEGORIES[DEFAULT_INCOME_CATEGORIES.length - 1];
     return DEFAULT_EXPENSE_CATEGORIES.find((c) => c.id === 'others') || DEFAULT_EXPENSE_CATEGORIES[0];
   }
 
   function findOrCreateCategoryObject(rawName, type, existingList) {
-    const cleanName = String(rawName || 'Others').trim();
-    const lower = cleanName.toLowerCase();
-    const byName = existingList.find((c) => c.type === type && c.name.trim().toLowerCase() === lower);
+    const cleanName = type === 'expense'
+      ? normalizeCatDisplayName(rawName || 'Others')
+      : String(rawName || 'Others').trim();
+    const key = canonicalCatKey(cleanName);
+    const byName = existingList.find((c) => c.type === type && canonicalCatKey(c.name) === key);
     if (byName) return { cat: byName, created: false };
 
     const slug = slugifyCategory(cleanName);
@@ -1216,8 +1271,62 @@ function runMonthlyBackup() {
     return false;
   }
 
+  function getCurrentMonthKey() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function dateToMonthKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function parseMonthKey(ym) {
+    const [y, m] = String(ym).split('-').map(Number);
+    return new Date(y, (m || 1) - 1, 1);
+  }
+
+  // v41: Non-empty past months + ALWAYS include current calendar month (skips ₹0 past months!)
+  function getNavigableMonthKeys() {
+    const currKey = getCurrentMonthKey();
+    const set = new Set([currKey]);
+    for (const tx of getExpenseTransactions()) {
+      if (tx && typeof tx.date === 'string' && tx.date.length >= 7) {
+        const ym = tx.date.slice(0, 7);
+        if (/^\d{4}-\d{2}$/.test(ym) && ym <= currKey) {
+          set.add(ym);
+        }
+      }
+    }
+    return Array.from(set).sort();
+  }
+
+  function getAdjacentMonthKey(dir, anchorDate = state.anchorDate) {
+    const keys = getNavigableMonthKeys();
+    const currKey = dateToMonthKey(anchorDate);
+    if (dir < 0) {
+      for (let i = keys.length - 1; i >= 0; i--) {
+        if (keys[i] < currKey) return keys[i];
+      }
+      return null;
+    }
+    if (dir > 0) {
+      for (let i = 0; i < keys.length; i++) {
+        if (keys[i] > currKey) return keys[i];
+      }
+      return null;
+    }
+    return currKey;
+  }
+
+  function canShiftBackward() {
+    if (!['day', 'week', 'month', 'year', 'date'].includes(state.periodType)) return false;
+    if (state.periodType === 'month') return getAdjacentMonthKey(-1) !== null;
+    return true;
+  }
+
   function canShiftForward() {
     if (!['day', 'week', 'month', 'year', 'date'].includes(state.periodType)) return false;
+    if (state.periodType === 'month') return getAdjacentMonthKey(1) !== null;
     // PERMANENT HARD CAP: never allow navigating past today's period (even if Future toggle is ON)
     return !isAtOrAfterCurrentPeriod(state.anchorDate);
   }
@@ -1230,13 +1339,16 @@ function runMonthlyBackup() {
 
   function shiftPeriod(dir) {
     if (dir > 0 && !canShiftForward()) return;
+    if (dir < 0 && !canShiftBackward()) return;
     const a = state.anchorDate;
     if (state.periodType === 'day' || state.periodType === 'date') {
       state.anchorDate = new Date(a.getFullYear(), a.getMonth(), a.getDate() + dir);
     } else if (state.periodType === 'week') {
       state.anchorDate = new Date(a.getFullYear(), a.getMonth(), a.getDate() + dir * 7);
     } else if (state.periodType === 'month') {
-      state.anchorDate = new Date(a.getFullYear(), a.getMonth() + dir, 1);
+      const targetKey = getAdjacentMonthKey(dir, a);
+      if (!targetKey) return;
+      state.anchorDate = parseMonthKey(targetKey);
     } else if (state.periodType === 'year') {
       state.anchorDate = new Date(a.getFullYear() + dir, a.getMonth(), 1);
     } else {
@@ -1287,13 +1399,14 @@ function runMonthlyBackup() {
       if (start && tx.date < start) continue;
       if (end && tx.date > end) continue;
 
+      const canonCatId = getCanonicalCategoryId('expense', tx.category);
       periodExpense += amt;
-      categoryTotals[tx.category] = (categoryTotals[tx.category] || 0) + amt;
+      categoryTotals[canonCatId] = (categoryTotals[canonCatId] || 0) + amt;
 
       if (state.categoryFilter) {
         if (state.categoryFilter === '__others_grouped__') {
-          if (!state.othersCatIds.includes(tx.category)) continue;
-        } else if (tx.category !== state.categoryFilter) {
+          if (!state.othersCatIds.includes(canonCatId)) continue;
+        } else if (canonCatId !== getCanonicalCategoryId('expense', state.categoryFilter)) {
           continue;
         }
       }
@@ -1381,22 +1494,29 @@ function runMonthlyBackup() {
     const prevBtn = $('btn-prev-period');
     const nextBtn = $('btn-next-period');
     const canShift = ['day', 'week', 'month', 'year', 'date'].includes(state.periodType);
+    const allowPrev = canShiftBackward();
     const allowNext = canShiftForward();
     prevBtn.style.visibility = canShift ? 'visible' : 'hidden';
     nextBtn.style.visibility = canShift ? 'visible' : 'hidden';
+    prevBtn.disabled = !allowPrev;
+    prevBtn.classList.toggle('disabled', !allowPrev);
     nextBtn.disabled = !allowNext;
     nextBtn.classList.toggle('disabled', !allowNext);
 
     if (state.periodType === 'month') {
       const fmtShortMonth = (d) => `${MONTH_SHORT[d.getMonth()].toUpperCase()} ${String(d.getFullYear()).slice(-2)}`;
       const currDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth(), 1);
-      const prevDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth() - 1, 1);
-      const nextDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth() + 1, 1);
+      const prevKey = getAdjacentMonthKey(-1, currDate);
+      const nextKey = getAdjacentMonthKey(1, currDate);
+      const prevDate = prevKey ? parseMonthKey(prevKey) : null;
+      const nextDate = nextKey ? parseMonthKey(nextKey) : null;
       labels.classList.add('month-mode');
       labels.innerHTML = `
-        <span class="period-label-side period-label-prev" id="lbl-prev-month">${fmtShortMonth(prevDate)}</span>
+        ${prevDate
+          ? `<span class="period-label-side period-label-prev" id="lbl-prev-month">${fmtShortMonth(prevDate)}</span>`
+          : `<span class="period-label-side period-label-prev empty" aria-hidden="true"></span>`}
         <span class="period-label-current">${fmtShortMonth(currDate)}</span>
-        ${allowNext
+        ${nextDate
           ? `<span class="period-label-side period-label-next" id="lbl-next-month">${fmtShortMonth(nextDate)}</span>`
           : `<span class="period-label-side period-label-next empty" aria-hidden="true"></span>`}
       `;
@@ -2095,9 +2215,26 @@ function runMonthlyBackup() {
       const startX = slot.x + dx * t;
       const startY = slot.y + dy * t;
 
-      connectorLines.push(
-        `<line data-cat="${cat.id}" data-target-angle="${targetA.toFixed(2)}" x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1" opacity="0.82" stroke-linecap="round" shape-rendering="geometricPrecision" />`
-      );
+      // v41: Auto-hide obstructed or awkwardly stretched connector lines (e.g. 76% skewed months)
+      const distPointToSeg = (px, py, x1, y1, x2, y2) => {
+        const vx = x2 - x1;
+        const vy = y2 - y1;
+        const lenSq = vx * vx + vy * vy;
+        if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+        const proj = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / lenSq));
+        return Math.hypot(px - (x1 + proj * vx), py - (y1 + proj * vy));
+      };
+      const minCenterDist = distPointToSeg(cx, cy, startX, startY, target.x, target.y);
+      const radialDiff = angDist(slot.ang, targetA);
+      const nLen = Math.hypot(target.x - cx, target.y - cy) || 1;
+      const vLen = Math.hypot(startX - target.x, startY - target.y) || 1;
+      const outwardDot = ((target.x - cx) / nLen) * ((startX - target.x) / vLen) + ((target.y - cy) / nLen) * ((startY - target.y) / vLen);
+
+      if (minCenterDist >= rOuter - 2 && radialDiff <= 54 && outwardDot > 0.05) {
+        connectorLines.push(
+          `<line data-cat="${cat.id}" data-target-angle="${targetA.toFixed(2)}" x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${target.x.toFixed(1)}" y2="${target.y.toFixed(1)}" stroke="${cat.color}" stroke-width="1" opacity="0.82" stroke-linecap="round" shape-rendering="geometricPrecision" />`
+        );
+      }
     }
 
     return connectorLines.join('') + parts.join('') + iconNodes.join('');
@@ -2108,8 +2245,11 @@ function runMonthlyBackup() {
     const a = savedAnchor;
     if (state.periodType === 'day' || state.periodType === 'date') state.anchorDate = new Date(a.getFullYear(), a.getMonth(), a.getDate() + dir);
     else if (state.periodType === 'week') state.anchorDate = new Date(a.getFullYear(), a.getMonth(), a.getDate() + dir * 7);
-    else if (state.periodType === 'month') state.anchorDate = new Date(a.getFullYear(), a.getMonth() + dir, 1);
-    else if (state.periodType === 'year') state.anchorDate = new Date(a.getFullYear() + dir, a.getMonth(), 1);
+    else if (state.periodType === 'month') {
+      const targetKey = getAdjacentMonthKey(dir, a);
+      if (targetKey) state.anchorDate = parseMonthKey(targetKey);
+      else return getFilteredData();
+    } else if (state.periodType === 'year') state.anchorDate = new Date(a.getFullYear() + dir, a.getMonth(), 1);
     const out = getFilteredData();
     state.anchorDate = savedAnchor;
     return out;
@@ -2148,11 +2288,14 @@ function runMonthlyBackup() {
 
     // Pre-render adjacent prev & next period slides (block next when futureRecords is OFF at current period)
     const canSwipe = ['day', 'week', 'month', 'year', 'date'].includes(state.periodType);
+    const allowPrev = canShiftBackward();
     const allowNext = canShiftForward();
     const prevSlide = $('donut-slide-prev');
     const nextSlide = $('donut-slide-next');
     if (canSwipe && prevSlide && nextSlide) {
-      prevSlide.innerHTML = `<svg class="donut-svg" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(-1), false)}</svg>`;
+      prevSlide.innerHTML = allowPrev
+        ? `<svg class="donut-svg" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(-1), false)}</svg>`
+        : '';
       nextSlide.innerHTML = allowNext
         ? `<svg class="donut-svg" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">${buildDonutMarkup(getDataForOffset(1), false)}</svg>`
         : '';
@@ -4125,10 +4268,14 @@ function runMonthlyBackup() {
 
   function buildCategoryPickerSheet(onSelect) {
     const grid = $('entry-category-grid');
-    const list = (state.entryType === 'income' ? getIncomeCategories() : getExpenseCategories()).map((c) => {
-      const smartSvg = SMART_ICON_MAP[c.name.trim().toLowerCase()];
-      return smartSvg ? { ...c, svg: smartSvg } : c;
-    });
+    // v41: Deduplicated via getExpenseCategories(), hide 'Others' from selectable picker (overflow bucket only)
+    const rawList = state.entryType === 'income' ? getIncomeCategories() : getExpenseCategories();
+    const list = rawList
+      .filter((c) => !(state.entryType !== 'income' && (c.id === 'others' || canonicalCatKey(c.name) === 'others')))
+      .map((c) => {
+        const smartSvg = SMART_ICON_MAP[canonicalCatKey(c.name)] || SMART_ICON_MAP[c.name.trim().toLowerCase()];
+        return smartSvg ? { ...c, svg: smartSvg } : c;
+      });
     $('cat-picker-title').textContent = state.entryType === 'income' ? 'Choose Income Category' : 'Choose Expense Category';
 
     grid.innerHTML = list.map((c) => `
@@ -7237,9 +7384,10 @@ function runMonthlyBackup() {
       }
       if (lockedAxis !== 'x') return;
       dx = deltaX;
-      // Block forward drag beyond current period when Future recurring records is OFF
+      // Block forward drag beyond current period & backward drag before oldest non-empty month
       const width = stage.clientWidth || 360;
-      const effectiveDx = (dx < 0 && !canShiftForward()) ? Math.max(-24, dx * 0.14) : dx;
+      const blocked = (dx < 0 && !canShiftForward()) || (dx > 0 && !canShiftBackward());
+      const effectiveDx = blocked ? (dx < 0 ? Math.max(-24, dx * 0.14) : Math.min(24, dx * 0.14)) : dx;
       const pct = -33.3333 + (effectiveDx / width) * 33.3333;
       track.style.transform = `translate3d(${pct}%, 0, 0)`;
     }, { passive: true });
@@ -7251,7 +7399,7 @@ function runMonthlyBackup() {
       track.classList.add('animating');
       if (lockedAxis === 'x' && Math.abs(dx) > width * 0.2) {
         const dir = dx < 0 ? 1 : -1;
-        if (dir === 1 && !canShiftForward()) {
+        if ((dir === 1 && !canShiftForward()) || (dir === -1 && !canShiftBackward())) {
           track.style.transform = 'translate3d(-33.3333%, 0, 0)';
           return;
         }

@@ -368,6 +368,7 @@ html[data-theme="light"] .strip-nav {
   text-align: left;
 }
 
+.period-label-prev.empty,
 .period-label-next.empty {
   cursor: default;
   pointer-events: none;
