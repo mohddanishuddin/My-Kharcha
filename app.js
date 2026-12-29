@@ -8,7 +8,8 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v38';
+  const APP_VERSION = 'v39';
+  const HEALTH_SNAPSHOT_STORAGE_KEY = 'my_kharcha_last_health_snapshot';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
   const SYNC_TRANSIENT_WARN_MS = 48 * 60 * 60 * 1000;
@@ -1213,12 +1214,13 @@ function runMonthlyBackup() {
     if (!nav) return;
 
     const entryOpen = $('entry-screen')?.classList.contains('active');
+    const cloudOpen = $('cloud-backup-screen')?.classList.contains('active');
     const drawerOpen = $('filter-drawer')?.classList.contains('open');
     const searchOpen = $('search-bar') && !$('search-bar').classList.contains('hidden');
     const anyModalOpen = Array.from(document.querySelectorAll('.modal-backdrop')).some(
       (el) => !el.classList.contains('hidden')
     );
-    const shouldHide = !!(entryOpen || drawerOpen || searchOpen || anyModalOpen);
+    const shouldHide = !!(entryOpen || cloudOpen || drawerOpen || searchOpen || anyModalOpen);
     nav.classList.toggle('nav-hidden', shouldHide);
 
     const settingsOpen = $('settings-screen')?.classList.contains('active');
@@ -1239,6 +1241,7 @@ function runMonthlyBackup() {
     if (typeof MutationObserver === 'undefined') return;
     const targets = [
       $('entry-screen'),
+      $('cloud-backup-screen'),
       $('settings-screen'),
       $('trends-screen'),
       $('filter-drawer'),
@@ -2958,12 +2961,16 @@ function runMonthlyBackup() {
     $('setting-sheets-url').value = state.settings.sheetsUrl || '';
     $('setting-sync-secret').value = state.settings.syncSecret || '';
     $('setting-auto-sync').checked = !!state.settings.autoSync;
-    $('sync-status-text').textContent = state.settings.pendingSync
+    const syncLabelText = state.settings.pendingSync
       ? `Pending sync: ${state.settings.pendingSyncReason || 'Retry needed'}`
       : (state.settings.lastSync ? `Last synced: ${state.settings.lastSync}` : 'Not synced yet');
-    $('sync-version-pill').textContent = `v${state.settings.cloudVersion || 0}`;
+    $('sync-status-text').textContent = syncLabelText;
+    const cloudSub = $('settings-cloud-subtitle');
+    if (cloudSub) cloudSub.textContent = syncLabelText;
+    $('sync-version-pill').textContent = `Cloud v${state.settings.cloudVersion || 0}`;
     $('sync-device-id-label').textContent = `Device: ${state.deviceId}`;
     $('sync-mirror-status').textContent = `Mirror: ${state.settings.mirrorStatus || 'Unknown'}`;
+    renderLiveSheetStatusCard(false);
     $('recycle-count-badge').textContent = String(getDeletedTransactions().length);
 
     // v30: Recurring Records card summary
@@ -4769,6 +4776,21 @@ function runMonthlyBackup() {
         await saveSetting('lastSync', data.meta.LastSyncedIST || new Date().toLocaleString('en-IN'));
         await saveSetting('mirrorStatus', data.meta.MirrorStatus || 'Not configured');
         await clearPendingSync();
+        const activeLocal = getActiveTransactions();
+        const localExpSum = activeLocal.filter((t) => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const existingSnap = loadHealthSnapshot() || {};
+        saveHealthSnapshot({
+          ...existingSnap,
+          lastSyncedIST: data.meta.LastSyncedIST || state.settings.lastSync || '',
+          cloudVersion: Number(data.meta.CloudVersion) || 0,
+          activeCount: Number(data.meta.ActiveCount) || activeLocal.length,
+          totalExpense: localExpSum,
+          mirrorStatus: data.meta.MirrorStatus || existingSnap.mirrorStatus || 'Not configured',
+          snap7d: data.snap7d || (data.snapshots && data.snapshots.d7) || existingSnap.snap7d || null,
+          snap30d: data.snap30d || (data.snapshots && data.snapshots.d30) || existingSnap.snap30d || null,
+          checkedAt: Date.now()
+        });
+        renderLiveSheetStatusCard(false);
         if (!silent) {
           showToast(schemaVer < SYNC_SCHEMA_VERSION
             ? `Synced v${data.meta.CloudVersion} (redeploy v30 Apps Script to back up Recurring & Meta)`
@@ -4840,6 +4862,17 @@ function runMonthlyBackup() {
 
       const cloudSchemaVer = Number(cloud.schemaVersion || (cloud.meta && cloud.meta.SchemaVersion) || 0);
       await saveSetting('sheetSchemaVersion', cloudSchemaVer);
+      saveHealthSnapshot({
+        lastSyncedIST: (cloud.meta && cloud.meta.LastSyncedIST) || state.settings.lastSync || '',
+        cloudVersion: Number(cloud.meta && cloud.meta.CloudVersion) || 0,
+        activeCount: Number(cloud.activeCount) || 0,
+        totalIncome: Number(cloud.totalIncome) || 0,
+        totalExpense: Number(cloud.totalExpense) || 0,
+        mirrorStatus: (cloud.meta && cloud.meta.MirrorStatus) || 'Not configured',
+        snap7d: cloud.snap7d || (cloud.snapshots && cloud.snapshots.d7) || null,
+        snap30d: cloud.snap30d || (cloud.snapshots && cloud.snapshots.d30) || null,
+        checkedAt: Date.now()
+      });
       syncSettingsUI();
 
       const cloudVer = Number(cloud.meta && cloud.meta.CloudVersion) || 0;
@@ -5198,6 +5231,10 @@ function runMonthlyBackup() {
       closeTrendsScreen(true);
       return;
     }
+    if ($('cloud-backup-screen')?.classList.contains('active')) {
+      closeCloudBackupPage(true);
+      return;
+    }
     if ($('settings-screen').classList.contains('active')) {
       closeSettingsPage(true);
       return;
@@ -5253,6 +5290,182 @@ function runMonthlyBackup() {
     if (wasOpen && !fromPop) popUiState('drawer', onAfterPop);
     else if (onAfterPop) onAfterPop();
   }
+  // -------------------- v39: Live Sheet Status Card & Cloud Sync Sub-Page --------------------
+  function loadHealthSnapshot() {
+    try {
+      const raw = localStorage.getItem(HEALTH_SNAPSHOT_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveHealthSnapshot(snap) {
+    try {
+      localStorage.setItem(HEALTH_SNAPSHOT_STORAGE_KEY, JSON.stringify(snap));
+    } catch {}
+  }
+
+  function formatSnapEntry(entry) {
+    if (!entry || typeof entry !== 'object') {
+      return { date: '', count: null };
+    }
+    const date = String(entry.date || entry.lastSyncedIST || entry.dateIST || '').trim();
+    const rawCount = entry.activeCount !== undefined ? entry.activeCount : entry.count;
+    const count = rawCount !== undefined && rawCount !== null && Number.isFinite(Number(rawCount))
+      ? Number(rawCount)
+      : null;
+    return { date, count };
+  }
+
+  function renderLiveSheetStatusCard(isUpdating = false) {
+    const rowsEl = $('live-sheet-rows');
+    const badgeEl = $('live-sheet-badge');
+    const footerEl = $('live-sheet-footer');
+    if (!rowsEl || !badgeEl) return;
+
+    const snap = loadHealthSnapshot();
+    const activeLocal = getActiveTransactions();
+    const localCount = activeLocal.length;
+    const localExpense = activeLocal
+      .filter((t) => t.type === 'expense')
+      .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+    const hasMain = !!(snap && (snap.lastSyncedIST || snap.activeCount !== undefined));
+    const mainCount = hasMain && Number.isFinite(Number(snap.activeCount)) ? Number(snap.activeCount) : 0;
+    const mainExpense = hasMain && Number.isFinite(Number(snap.totalExpense)) ? Number(snap.totalExpense) : 0;
+    const mainDate = hasMain ? String(snap.lastSyncedIST || state.settings.lastSync || 'Date unknown') : 'Not synced yet';
+    const isSyncedMatch = hasMain && !state.settings.pendingSync && mainCount === localCount && Math.round(mainExpense) === Math.round(localExpense);
+
+    if (isUpdating) {
+      badgeEl.className = 'snap-status-pill updating';
+      badgeEl.textContent = 'Updating...';
+    } else if (!hasMain) {
+      badgeEl.className = 'snap-status-pill muted';
+      badgeEl.textContent = 'Not synced';
+    } else if (isSyncedMatch) {
+      badgeEl.className = 'snap-status-pill ok';
+      badgeEl.textContent = 'OK';
+    } else {
+      badgeEl.className = 'snap-status-pill warn';
+      badgeEl.textContent = 'Needs Sync';
+    }
+
+    const s7 = formatSnapEntry(snap && snap.snap7d);
+    const s30 = formatSnapEntry(snap && snap.snap30d);
+
+    const mainRight = hasMain
+      ? `<div class="snap-row-val expense">${formatINR(mainExpense)}</div><div class="snap-row-meta">${mainCount.toLocaleString('en-IN')} entries</div>`
+      : `<div class="snap-row-val muted-val">No backup yet</div>`;
+    const s7Right = (s7.date || s7.count !== null)
+      ? `<div class="snap-row-val">${s7.count !== null ? `${s7.count.toLocaleString('en-IN')} entries` : 'Saved'}</div><div class="snap-row-meta">${escapeHTML(s7.date || 'Date pending')}</div>`
+      : `<div class="snap-row-val muted-val">Pending / Not created yet</div>`;
+    const s30Right = (s30.date || s30.count !== null)
+      ? `<div class="snap-row-val">${s30.count !== null ? `${s30.count.toLocaleString('en-IN')} entries` : 'Saved'}</div><div class="snap-row-meta">${escapeHTML(s30.date || 'Date pending')}</div>`
+      : `<div class="snap-row-val muted-val">Pending / Not created yet</div>`;
+
+    rowsEl.innerHTML = `
+      <div class="snap-row">
+        <div class="snap-row-left">
+          <div class="snap-row-title">Main Sheet</div>
+          <div class="snap-row-sub">${escapeHTML(mainDate)}</div>
+        </div>
+        <div class="snap-row-right">${mainRight}</div>
+      </div>
+      <div class="snap-row">
+        <div class="snap-row-left">
+          <div class="snap-row-title">7-Day Snapshot (7d)</div>
+          <div class="snap-row-sub">Rolling weekly restore point</div>
+        </div>
+        <div class="snap-row-right">${s7Right}</div>
+      </div>
+      <div class="snap-row">
+        <div class="snap-row-left">
+          <div class="snap-row-title">30-Day Snapshot (30d)</div>
+          <div class="snap-row-sub">Monthly restore point</div>
+        </div>
+        <div class="snap-row-right">${s30Right}</div>
+      </div>
+      <div class="snap-row">
+        <div class="snap-row-left">
+          <div class="snap-row-title">This Device (Local)</div>
+          <div class="snap-row-sub">IndexedDB active records (all types)</div>
+        </div>
+        <div class="snap-row-right">
+          <div class="snap-row-val expense">${formatINR(localExpense)}</div>
+          <div class="snap-row-meta">${localCount.toLocaleString('en-IN')} entries</div>
+        </div>
+      </div>
+    `;
+
+    if (footerEl) {
+      if (snap && Number(snap.checkedAt) > 0) {
+        const dt = new Date(Number(snap.checkedAt));
+        footerEl.textContent = `Cached check: ${dt.toLocaleDateString('en-IN')} ${dt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} • Instant offline view`;
+      } else {
+        footerEl.textContent = 'Instant cache • Updates automatically on Sync or Health Check';
+      }
+    }
+  }
+
+  async function refreshHealthSnapshotSilent() {
+    const url = (state.settings.sheetsUrl || '').trim();
+    if (!url || !/^https?:\/\//i.test(url) || !navigator.onLine) return;
+    renderLiveSheetStatusCard(true);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'health', secret: state.settings.syncSecret || '' })
+      });
+      const cloud = await res.json();
+      if (cloud && cloud.status === 'OK') {
+        const cloudSchemaVer = Number(cloud.schemaVersion || (cloud.meta && cloud.meta.SchemaVersion) || 0);
+        if (cloudSchemaVer) await saveSetting('sheetSchemaVersion', cloudSchemaVer);
+        saveHealthSnapshot({
+          lastSyncedIST: (cloud.meta && cloud.meta.LastSyncedIST) || state.settings.lastSync || '',
+          cloudVersion: Number(cloud.meta && cloud.meta.CloudVersion) || 0,
+          activeCount: Number(cloud.activeCount) || 0,
+          totalIncome: Number(cloud.totalIncome) || 0,
+          totalExpense: Number(cloud.totalExpense) || 0,
+          mirrorStatus: (cloud.meta && cloud.meta.MirrorStatus) || 'Not configured',
+          snap7d: cloud.snap7d || (cloud.snapshots && cloud.snapshots.d7) || null,
+          snap30d: cloud.snap30d || (cloud.snapshots && cloud.snapshots.d30) || null,
+          checkedAt: Date.now()
+        });
+      }
+    } catch {
+      // Fail silently in background (offline / CORS / unreachable)
+    } finally {
+      renderLiveSheetStatusCard(false);
+    }
+  }
+
+  function openCloudBackupPage() {
+    const el = $('cloud-backup-screen');
+    if (!el) return;
+    el.classList.add('active');
+    el.setAttribute('aria-hidden', 'false');
+    syncSettingsUI();
+    renderLiveSheetStatusCard(false);
+    pushUiState('cloud-backup');
+    syncBottomNav();
+    refreshHealthSnapshotSilent();
+  }
+
+  function closeCloudBackupPage(fromPop = false) {
+    const el = $('cloud-backup-screen');
+    if (!el) return;
+    const wasActive = el.classList.contains('active');
+    el.classList.remove('active');
+    el.setAttribute('aria-hidden', 'true');
+    if (wasActive && !fromPop) popUiState('cloud-backup');
+    syncSettingsUI();
+    syncBottomNav();
+  }
+
   function openSettingsPage() {
     $('settings-screen').classList.add('active');
     syncSettingsUI();
@@ -5963,6 +6176,10 @@ function runMonthlyBackup() {
     const btnSettings = $('btn-settings');
     if (btnSettings) btnSettings.addEventListener('click', openSettingsPage);
     $('btn-settings-back').addEventListener('click', () => closeSettingsPage(false));
+    const btnOpenCloud = $('btn-open-cloud-backup');
+    if (btnOpenCloud) btnOpenCloud.addEventListener('click', openCloudBackupPage);
+    const btnCloudBack = $('btn-cloud-backup-back');
+    if (btnCloudBack) btnCloudBack.addEventListener('click', () => closeCloudBackupPage(false));
     const btnTrends = $('btn-trends');
     if (btnTrends) btnTrends.addEventListener('click', openTrendsScreen);
     $('btn-drawer-trends').addEventListener('click', () => {
@@ -5976,8 +6193,8 @@ function runMonthlyBackup() {
       hdrSyncBtn.addEventListener('click', async () => {
         hapticTap(10);
         if (!(state.settings.sheetsUrl || '').trim()) {
-          showToast('Add Google Sheet URL in Settings to sync');
-          openSettingsPage();
+          showToast('Add Google Sheet URL in Cloud Sync & Backup');
+          openCloudBackupPage();
           return;
         }
         hdrSyncBtn.classList.add('spinning');
@@ -5996,6 +6213,7 @@ function runMonthlyBackup() {
     const navTrends = $('nav-trends');
     const navSettings = $('nav-settings');
     const closeTopPages = () => {
+      if ($('cloud-backup-screen')?.classList.contains('active')) closeCloudBackupPage(false);
       if ($('settings-screen')?.classList.contains('active')) closeSettingsPage(false);
       if ($('trends-screen')?.classList.contains('active')) closeTrendsScreen(false);
     };

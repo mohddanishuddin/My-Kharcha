@@ -3450,6 +3450,224 @@ html[data-theme="light"] .bnav-fab {
   z-index: 45 !important;
 }
 
+/* ==================== v39: DEDICATED CLOUD SYNC & BACKUP SUB-PAGE ==================== */
+.cloud-backup-screen {
+  z-index: 25;
+}
+
+.cloud-backup-body {
+  padding-bottom: calc(36px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.cloud-entry-card {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  cursor: pointer;
+  color: var(--text-primary);
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.cloud-entry-card:active {
+  transform: scale(0.985);
+}
+
+.cloud-entry-icon {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #10B981;
+}
+
+html[data-theme="light"] .cloud-entry-icon {
+  background: rgba(5, 150, 105, 0.1);
+  border-color: rgba(5, 150, 105, 0.26);
+  color: #059669;
+}
+
+.cloud-entry-info {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.cloud-entry-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.cloud-entry-subtitle {
+  margin-top: 3px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cloud-entry-chevron {
+  font-size: 24px;
+  line-height: 1;
+  color: var(--text-secondary);
+  flex: 0 0 auto;
+}
+
+/* Live Backup & Sheet Status Card (v39) */
+.live-snapshot-card {
+  overflow: hidden;
+}
+
+.live-snapshot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.snap-status-pill {
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.snap-status-pill.ok {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #34D399;
+}
+
+.snap-status-pill.warn {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #FBBF24;
+}
+
+.snap-status-pill.updating {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #38BDF8;
+}
+
+.snap-status-pill.muted {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: var(--text-secondary);
+}
+
+html[data-theme="light"] .snap-status-pill.ok {
+  background: rgba(5, 150, 105, 0.1);
+  color: #059669;
+}
+
+html[data-theme="light"] .snap-status-pill.warn {
+  background: rgba(217, 119, 6, 0.1);
+  color: #B45309;
+}
+
+html[data-theme="light"] .snap-status-pill.updating {
+  background: rgba(2, 132, 199, 0.1);
+  color: #0284C7;
+}
+
+.live-snapshot-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.snap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="light"] .snap-row {
+  border-top-color: rgba(15, 23, 42, 0.07);
+}
+
+.snap-row-left {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.snap-row-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.snap-row-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.snap-row-right {
+  text-align: right;
+  flex: 0 0 auto;
+}
+
+.snap-row-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.snap-row-meta {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.snap-row-val.expense {
+  color: var(--red);
+}
+
+.snap-row-val.muted-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.live-snapshot-footer {
+  padding: 9px 16px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+html[data-theme="light"] .live-snapshot-footer {
+  border-top-color: rgba(15, 23, 42, 0.06);
+}
+
 /* Midnight polish on Settings cards & Trends summary boxes */
 .settings-card {
   background-color: rgba(19, 27, 46, 0.92);

@@ -3,6 +3,12 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v39 — 2026-12-29
+- **Dedicated `Cloud Sync & Backup` Sub-Page:** Replaced the inline `4. Google Sheets Cloud Sync` and `5. Backup & Import` blocks on main Settings with one sleek clickable **`4. Cloud Sync & Backup`** card (showing a mint cloud icon, live `Last synced: DD/MM/YYYY HH:MM IST` subtitle, and chevron `›`), and renumbered Recycle Bin to `5. Recycle Bin (30 Days Safe)`. Tapping opens `#cloud-backup-screen` (`←` Back returns cleanly to Settings, Bottom Nav hides cleanly, Android Back chain `Cloud → Settings → Home`).
+- **Always-Visible Live Backup Snapshot Card:** Added a 4-row glassmorphic status card (`Main Sheet` date/entries/expense + `OK`/`Needs Sync` pill, `7-Day Snapshot (7d)`, `30-Day Snapshot (30d)`, and `This Device (Local)`) backed by `localStorage` (`my_kharcha_last_health_snapshot`) for instant offline display, auto-updated on Sync & Health Check, with non-blocking silent background refresh (`Updating...` pill) when online with a configured URL. Zero Apps Script redeploy required.
+- **Clear `Cloud vN` Pill:** Relabeled `#sync-version-pill` to `Cloud v${cloudVersion}` (e.g., `Cloud v36`) so cloud backup revision is never confused with app version `v39`. Header Sync button opens `Cloud Sync & Backup` directly when no URL is configured.
+- **Version & Cache:** Bumped `APP_VERSION` (`v39`), `manifest.json` (`"version": "39"`), `index.html` (`?v=39`), and `sw.js` (`my-kharcha-v39`, deleting only `'kharcha'` caches). `DB_NAME` (`my_kharcha_db`), `DB_VERSION` (`2`), and `SYNC_SCHEMA_VERSION` (`30`) remain untouched.
+
 ## v38 — 2026-12-29
 - **Bigger Month Switcher Strip & Slate Chevron Pills:** Increased strip height to `52px`, enlarged active month label (`DEC 26`) to `20–22px` extra-bold and inactive adjacent labels (`NOV 26`) to `16.5–18px` semi-bold, and upgraded `<`/`>` controls to crisp `26px` SVG chevrons inside circular `44px × 44px` slate pill buttons (both Dark & Light themes).
 - **Taller, Bolder Glassmorphic Budget Card:** Increased card padding (`14px 16px 13px`, `18px` radius), enlarged top row to `16.5px` bold (`tabular-nums`), thickened progress track to **`11px`** (Today Marker & Limit Marker `18px × 3px`), and enlarged bottom row (`Avg/day` + `Left/Over`) to `14.5px` semi-bold — eliminating awkward vertical space (`topGap = 14.3px` on `390×800`).
