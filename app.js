@@ -8,7 +8,7 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v41';
+  const APP_VERSION = 'v42';
   const HEALTH_SNAPSHOT_STORAGE_KEY = 'my_kharcha_last_health_snapshot';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
@@ -3828,16 +3828,22 @@ function runMonthlyBackup() {
     }
 
     const catBtn = $('btn-entry-change-cat');
+    const catChangeLbl = $('entry-cat-change-label');
     const primaryBtn = $('btn-entry-primary-action');
+    catBtn.classList.remove('hidden');
     if (state.entryCategory) {
       const cat = getCategory(state.entryType, state.entryCategory);
       $('entry-selected-cat-icon').innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="${cat.color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">${cat.svg}</svg>`;
       $('entry-selected-cat-name').textContent = cat.name;
-      catBtn.classList.remove('hidden');
+      catBtn.classList.remove('is-empty');
+      if (catChangeLbl) catChangeLbl.classList.remove('hidden');
       primaryBtn.textContent = 'SAVE';
       primaryBtn.classList.add('save-mode');
     } else {
-      catBtn.classList.add('hidden');
+      $('entry-selected-cat-icon').innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`;
+      $('entry-selected-cat-name').textContent = '+ Choose Category';
+      catBtn.classList.add('is-empty');
+      if (catChangeLbl) catChangeLbl.classList.add('hidden');
       primaryBtn.textContent = 'CHOOSE CATEGORY';
       primaryBtn.classList.remove('save-mode');
     }
@@ -7009,7 +7015,7 @@ function runMonthlyBackup() {
       }, 90);
       setTimeout(() => {
         if (document.activeElement === noteInp) return;
-        if (state.noteSuggestInteracting) return;
+        if (state.noteSuggestInteracting || state.openingCatPicker) return;
         if (!$('cat-picker-backdrop').classList.contains('hidden')) return;
         if ($('entry-screen').classList.contains('active')) showEntryNumpad();
       }, 110);
@@ -7033,7 +7039,6 @@ function runMonthlyBackup() {
           if (state.entryCategory) {
             saveCurrentEntry();
           } else {
-            showEntryNumpad();
             openCategoryPickerSheet(true);
           }
         } else {
@@ -7048,8 +7053,31 @@ function runMonthlyBackup() {
       showEntryNumpad();
     });
 
-    // Change Category chip & Primary Action (CHOOSE CATEGORY / SAVE)
-    $('btn-entry-change-cat').addEventListener('click', () => openCategoryPickerSheet(false));
+    // Always-visible Category Pill & 1-tap open without dismissing Android keyboard first (v42)
+    const entryCatBtn = $('btn-entry-change-cat');
+    let lastCatBtnOpenAt = 0;
+    const triggerCatPickerFromPill = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (Date.now() - lastCatBtnOpenAt < 350) return;
+      lastCatBtnOpenAt = Date.now();
+      state.openingCatPicker = true;
+      hideNoteSuggestions();
+      noteInp.blur();
+      openCategoryPickerSheet(false);
+      setTimeout(() => { state.openingCatPicker = false; }, 220);
+    };
+    entryCatBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      state.openingCatPicker = true;
+    });
+    entryCatBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      state.openingCatPicker = true;
+    });
+    entryCatBtn.addEventListener('click', triggerCatPickerFromPill);
     $('btn-entry-primary-action').addEventListener('click', () => {
       if (state.entryCategory) saveCurrentEntry();
       else {

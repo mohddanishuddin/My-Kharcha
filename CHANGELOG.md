@@ -3,6 +3,12 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v42 — 2026-12-31
+- **Always-Visible `+ Choose Category` Pill Below Description:** Kept `#btn-entry-change-cat` permanently visible right below the Description `<input>` on the Add/Edit Expense screen even when no category is selected yet. Unmatched notes (e.g., `Aadhar card PVC`) show a crisp mint-accented **`+ Choose Category`** pill with a grid icon; selected/auto-matched categories switch smoothly to `[Icon] Category Name  Change`.
+- **1-Tap Open Without Dismissing Keyboard First:** Added `pointerdown`/`mousedown` `preventDefault()` + duplicate-fire guard on `#btn-entry-change-cat` so tapping the pill while typing immediately blurs the input (hiding the Android keyboard) and opens the 3-column `94dvh` Category Picker in **1 single tap** with zero `blur` swallowing or numpad flash (`state.openingCatPicker`).
+- **Smart Keyboard `Enter` (`✓`) Fallback:** Pressing `Enter` with amount `> 0` and no category selected blurs the input and opens the Category Picker directly; with a category selected/auto-matched, it still saves in 1 tap.
+- **Version & Cache:** Bumped `APP_VERSION` (`v42`), `manifest.json` (`"version": "42"`), `index.html` (`?v=42`), and `sw.js` (`my-kharcha-v42`, deleting only `'kharcha'` caches). `DB_NAME` (`my_kharcha_db`), `DB_VERSION` (`2`), and `SYNC_SCHEMA_VERSION` (`30`) remain untouched.
+
 ## v41 — 2026-12-29
 - **Canonical Category Dedup (`and` ↔ `&`, Zero Data Loss):** Added `canonicalCatKey()`, `normalizeCatDisplayName()`, and `getCanonicalCategoryId()` so `Meat and Fish` / `Meat & Fish` and `Milk and dairy` / `Milk & dairy` automatically merge cleanly in both `Choose Expense Category` and Donut/List totals without deleting or mutating any historical IndexedDB records. Also prevents future CSV imports from creating `and`/`&` duplicates.
 - **Upgraded Category Icons (`Zainab`, `Maid`, `Milk & dairy`):** Updated `SMART_ICON_MAP` and `DEFAULT_EXPENSE_CATEGORIES` so **`Zainab`** uses a crisp **Heart** icon, **`Maid`** uses a clean **Broom + Sparkle** icon, and **`Milk & dairy`** uses a **Milk Bottle / Carton** icon (no longer duplicating `Kids`).
