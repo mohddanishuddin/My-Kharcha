@@ -1,9 +1,9 @@
-const CACHE_NAME = 'my-kharcha-v42';
+const CACHE_NAME = 'my-kharcha-v43';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=42',
-  './app.js?v=42',
+  './styles.css?v=43',
+  './app.js?v=43',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'

@@ -3,6 +3,12 @@
 All notable changes to **My Kharcha** are documented in this file.
 Versioning uses whole numbers only (`v1`, `v2`, `v3`, ...).
 
+## v43 — 2027-01-02
+- **Smart Budget Pace Projection + 5-Day Grace Period:** Added `computeSmartMonthProjection()` splitting current-month expenses into once-a-month **`fixedSpent`** (`maid`, `zainab`, `home/rent`, `bills`, `education`, `qurbani & religious`, `renovation`, plus recurring entries) and daily **`variableSpent`**. During **Days 1–5** of the current month, the striped Ghost Fill projection is hidden completely so fixed start-of-month bills never explode past 100%; from **Day 6 onward**, Ghost Fill (and Donut flip `Est:`) uses `fixedSpent + (variableSpent / dayOfMonth) * daysInMonth`.
+- **Category Icons Fix & Bigger `38px` Glowing Picker Grid:** Replaced **`Maid`** with a crisp straight **Broom**, **`Food`** with a clean **Food Bowl / Plate**, and **`Pets`** with a crisp **Paw Print** across `SMART_ICON_MAP` and defaults. Enlarged 3-column Category Picker icons to **`38×38`** with soft category-tinted glow and generous `106px` card height (`0` clipping, `0` overflow on `360×640`).
+- **Skip Empty (`0`-Entry) Past Years:** Added `getNavigableYears()` and `getAdjacentYear()` so Year mode (`<`/`>` arrows and horizontal swipe carousel) steps strictly through years with active expenses plus the current calendar year, disabling `<` cleanly at the oldest active year (e.g., `2022` — no empty `2021`/`2020`).
+- **Version & Cache:** Bumped `APP_VERSION` (`v43`), `manifest.json` (`"version": "43"`), `index.html` (`?v=43`), and `sw.js` (`my-kharcha-v43`, deleting only `'kharcha'` caches). `DB_NAME` (`my_kharcha_db`), `DB_VERSION` (`2`), and `SYNC_SCHEMA_VERSION` (`30`) remain untouched.
+
 ## v42 — 2026-12-31
 - **Always-Visible `+ Choose Category` Pill Below Description:** Kept `#btn-entry-change-cat` permanently visible right below the Description `<input>` on the Add/Edit Expense screen even when no category is selected yet. Unmatched notes (e.g., `Aadhar card PVC`) show a crisp mint-accented **`+ Choose Category`** pill with a grid icon; selected/auto-matched categories switch smoothly to `[Icon] Category Name  Change`.
 - **1-Tap Open Without Dismissing Keyboard First:** Added `pointerdown`/`mousedown` `preventDefault()` + duplicate-fire guard on `#btn-entry-change-cat` so tapping the pill while typing immediately blurs the input (hiding the Android keyboard) and opens the 3-column `94dvh` Category Picker in **1 single tap** with zero `blur` swallowing or numpad flash (`state.openingCatPicker`).

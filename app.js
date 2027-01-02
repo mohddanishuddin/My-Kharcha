@@ -8,7 +8,10 @@
   'use strict';
 
   // -------------------- Version & Storage Constants --------------------
-  const APP_VERSION = 'v42';
+  const APP_VERSION = 'v43';
+  const FIXED_EXPENSE_CAT_NAMES = new Set([
+    'maid', 'zainab', 'home/rent', 'bills', 'education', 'qurbani & religious', 'renovation'
+  ]);
   const HEALTH_SNAPSHOT_STORAGE_KEY = 'my_kharcha_last_health_snapshot';
   const SYNC_SCHEMA_VERSION = 30;
   const MAX_RECURRING_STEP = 500;
@@ -52,8 +55,8 @@
     'gifts': '<rect x="3.5" y="8.8" width="17" height="3.2" rx=".7"/><path d="M5 12v7.8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V12"/><line x1="10.8" y1="8.8" x2="10.8" y2="20.8"/><line x1="13.2" y1="8.8" x2="13.2" y2="20.8"/><path d="M12 8.8C9.6 4.4 6.2 4.6 6.8 7.1c.3 1.1 2.2 1.7 5.2 1.7z"/><path d="M12 8.8c2.4-4.4 5.8-4.2 5.2-1.7-.3 1.1-2.2 1.7-5.2 1.7z"/>',
     'groceries': '<rect x="2.5" y="10.8" width="19" height="2.4" rx="1"/><path d="M4 13.2l1.4 6.5a1.5 1.5 0 0 0 1.5 1.2h10.2a1.5 1.5 0 0 0 1.5-1.2L20 13.2"/><line x1="7.5" y1="15.2" x2="7.9" y2="18.8"/><line x1="10.5" y1="15.2" x2="10.6" y2="18.8"/><line x1="13.5" y1="15.2" x2="13.4" y2="18.8"/><line x1="16.5" y1="15.2" x2="16.1" y2="18.8"/><path d="M12.8 10.8V8.4l1.2-2.2V4.4h3v1.8l1.2 2.2v2.4"/><line x1="13.5" y1="4.4" x2="17.5" y2="4.4"/><path d="M4.8 10.8c.2-2.4 2-3.8 4.4-3.8 1.5 0 2.7.6 3.5 1.6"/>',
     'health': '<path d="M19.2 4.8a2.3 2.3 0 0 0-3.2 0L6.8 14a3.2 3.2 0 1 0 3.2 3.2l9.2-9.2a2.3 2.3 0 0 0 0-3.2z"/><circle cx="7.4" cy="16.6" r="1" fill="currentColor"/><line x1="9" y1="15" x2="15.2" y2="8.8"/><line x1="11" y1="10.2" x2="12.2" y2="11.4"/><line x1="13.2" y1="8" x2="14.4" y2="9.2"/>',
-    'maid': '<path d="M17.5 3.5l-7.2 7.2"/><path d="M7.5 11.5l5 5-3.2 4.1c-1.8-.4-3.7-1.4-5.1-2.8-1-1-1.6-2-2-3.1l5.3-3.2z"/><path d="M7.2 15.2l2.1 2.1"/><path d="M19.5 10l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"/><path d="M12.5 3.5l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z"/>',
-    'food': '<path d="M7.2 11.2c-1.5-.4-2.3-1.8-1.9-3.2.4-1.3 1.7-2 3.1-1.6A3.7 3.7 0 0 1 12 4a3.7 3.7 0 0 1 3.6 2.4c1.4-.4 2.7.3 3.1 1.6.4 1.4-.4 2.8-1.9 3.2H7.2z"/><path d="M7.8 11.2v2.3M16.2 11.2v2.3M7.2 13.5h9.6"/><path d="M8.2 13.5v1.6a3.8 3.8 0 0 0 7.6 0v-1.6"/><circle cx="10.4" cy="15.2" r=".55" fill="currentColor"/><circle cx="13.6" cy="15.2" r=".55" fill="currentColor"/><path d="M10.8 17.2a1.8 1.8 0 0 0 2.4 0"/>',
+    'maid': '<line x1="12" y1="2.5" x2="12" y2="11.5"/><rect x="8.5" y="11.5" width="7" height="2.6" rx="1"/><path d="M8.5 14.1L5.8 20.8h12.4l-2.7-6.7z"/><line x1="9.6" y1="16.4" x2="8.8" y2="20.6"/><line x1="12" y1="16.4" x2="12" y2="20.6"/><line x1="14.4" y1="16.4" x2="15.2" y2="20.6"/>',
+    'food': '<path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><line x1="7.5" y1="20" x2="16.5" y2="20"/><path d="M9 8.2c0-1 .8-1.4.8-2.4s-.8-1.3-.8-2.3"/><path d="M12.5 8.2c0-1 .8-1.4.8-2.4s-.8-1.3-.8-2.3"/><path d="M16 8.2c0-1 .8-1.4.8-2.4s-.8-1.3-.8-2.3"/>',
     'maintenance and repair': '<path d="M3 9.2L7.25 4.8 11.5 9.2V20H3V9.2z"/><path d="M12.5 9.2L16.75 4.8 21 9.2V20h-8.5V9.2z"/><rect x="4.6" y="10.4" width="1.7" height="1.8"/><rect x="8.1" y="10.4" width="1.7" height="1.8"/><rect x="4.6" y="13.6" width="1.7" height="1.8"/><rect x="8.1" y="13.6" width="1.7" height="1.8"/><rect x="4.6" y="16.8" width="1.7" height="1.8"/><rect x="8.1" y="16.8" width="1.7" height="1.8"/><rect x="14.1" y="10.4" width="1.7" height="1.8"/><rect x="17.6" y="10.4" width="1.7" height="1.8"/><rect x="14.1" y="13.6" width="1.7" height="1.8"/><rect x="17.6" y="13.6" width="1.7" height="1.8"/><rect x="14.1" y="16.8" width="1.7" height="1.8"/><rect x="17.6" y="16.8" width="1.7" height="1.8"/>',
     'home/rent': '<path d="M3 9.2L7.25 4.8 11.5 9.2V20H3V9.2z"/><path d="M12.5 9.2L16.75 4.8 21 9.2V20h-8.5V9.2z"/><rect x="4.6" y="10.4" width="1.7" height="1.8"/><rect x="8.1" y="10.4" width="1.7" height="1.8"/><rect x="4.6" y="13.6" width="1.7" height="1.8"/><rect x="8.1" y="13.6" width="1.7" height="1.8"/><rect x="4.6" y="16.8" width="1.7" height="1.8"/><rect x="8.1" y="16.8" width="1.7" height="1.8"/><rect x="14.1" y="10.4" width="1.7" height="1.8"/><rect x="17.6" y="10.4" width="1.7" height="1.8"/><rect x="14.1" y="13.6" width="1.7" height="1.8"/><rect x="17.6" y="13.6" width="1.7" height="1.8"/><rect x="14.1" y="16.8" width="1.7" height="1.8"/><rect x="17.6" y="16.8" width="1.7" height="1.8"/>',
     'meat and fish': '<path d="M21 12c-2.6-3.8-6.6-5.2-10.2-4.2-2 .5-3.6 1.8-4.7 3.1L3 8.6c.8 1.8.8 5 0 6.8l3.1-2.3c1.1 1.3 2.7 2.6 4.7 3.1 3.6 1 7.6-.4 10.2-4.2z"/><path d="M10.2 7.8c.8-1.4 2.2-2 3.6-1.6-.6 1-.8 1.6-.8 1.6"/><path d="M11 16.2c.6 1.2 1.6 1.8 2.8 1.6"/><path d="M15.4 9.2c-.8 1.8-.8 3.8 0 5.6"/><circle cx="17.6" cy="11.2" r=".7" fill="currentColor"/>',
@@ -61,7 +64,7 @@
     'milk and dairy': '<path d="M9 3h6v2.6l2.5 3.6V19a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V9.2L9 5.6V3z"/><line x1="8.4" y1="3" x2="15.6" y2="3"/><line x1="6.5" y1="12.2" x2="17.5" y2="12.2"/><path d="M9.8 16.2h4.4"/>',
     'milk & dairy': '<path d="M9 3h6v2.6l2.5 3.6V19a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V9.2L9 5.6V3z"/><line x1="8.4" y1="3" x2="15.6" y2="3"/><line x1="6.5" y1="12.2" x2="17.5" y2="12.2"/><path d="M9.8 16.2h4.4"/>',
     'kids': '<circle cx="12" cy="13.2" r="6.6"/><path d="M5.4 12a1.6 1.6 0 0 0 0 3M18.6 12a1.6 1.6 0 0 1 0 3"/><path d="M11.6 6.6c-.4-1.8 1.2-3 2.4-2 .8.7.2 2-1 2"/><circle cx="9.6" cy="12.6" r=".65" fill="currentColor"/><circle cx="14.4" cy="12.6" r=".65" fill="currentColor"/><path d="M9.6 15.6a3.1 3.1 0 0 0 4.8 0"/>',
-    'pets': '<path d="M7 20v-5.5c0-2 1.4-3.4 3.3-3.4h4.2l.8-4.2 1.7 1.6 1.8-1.6.7 4.4V20"/><path d="M9.8 20v-4.2M13.8 20v-4.2M16.8 20v-4.2"/><path d="M7 13.2c-2.5-.2-3.8-1.8-3.4-3.8.3-1.4 1.6-2.1 2.6-1.4"/><circle cx="16.2" cy="10.8" r=".45" fill="currentColor"/><circle cx="18.2" cy="10.8" r=".45" fill="currentColor"/>',
+    'pets': '<circle cx="7" cy="9.2" r="1.9"/><circle cx="10.8" cy="6.2" r="1.9"/><circle cx="14.9" cy="6.5" r="1.9"/><circle cx="18" cy="9.8" r="1.8"/><path d="M12.2 11.2c-2.6 0-5.4 2.7-5.4 5.5 0 2.1 1.6 3.5 3.3 3.1.9-.2 1.5-.6 2.1-.6s1.2.4 2.1.6c1.7.4 3.3-1 3.3-3.1 0-2.8-2.8-5.5-5.4-5.5z"/>',
     'renovation': '<path d="M14.6 3.5l5.9 5.9-6.6 6.6a1.5 1.5 0 0 1-2.1 0l-3.8-3.8a1.5 1.5 0 0 1 0-2.1l6.6-6.6z"/><path d="M10.2 12.2l-5.6 5.6a1.6 1.6 0 0 0 2.2 2.2l5.6-5.6"/><line x1="12.5" y1="6.8" x2="17.2" y2="11.5"/>',
     'sadaqah': '<path d="M9.5 6.8l-1-3h7l-1 3"/><path d="M8.5 7.2h7c2.8 2.4 4.2 5.4 4.2 8.2a5.2 5.2 0 0 1-5.2 5.1h-5a5.2 5.2 0 0 1-5.2-5.1c0-2.8 1.4-5.8 4.2-8.2z"/><path d="M12 10.5v7M13.8 12.2c-.3-.7-1-1-1.8-1s-1.8.5-1.8 1.4c0 1 .9 1.2 1.8 1.4.9.2 1.9.5 1.9 1.5s-.9 1.4-1.9 1.4c-.9 0-1.6-.3-1.9-1"/>',
     'deposits': '<path d="M9.5 6.8l-1-3h7l-1 3"/><path d="M8.5 7.2h7c2.8 2.4 4.2 5.4 4.2 8.2a5.2 5.2 0 0 1-5.2 5.1h-5a5.2 5.2 0 0 1-5.2-5.1c0-2.8 1.4-5.8 4.2-8.2z"/><path d="M12 10.5v7M13.8 12.2c-.3-.7-1-1-1.8-1s-1.8.5-1.8 1.4c0 1 .9 1.2 1.8 1.4.9.2 1.9.5 1.9 1.5s-.9 1.4-1.9 1.4c-.9 0-1.6-.3-1.9-1"/>',
@@ -165,7 +168,7 @@
 
   // 16 Default Expense Categories
   const DEFAULT_EXPENSE_CATEGORIES = [
-    { id: 'food', name: 'Food', type: 'expense', color: '#F59E0B', svg: '<path d="M12 3a6 6 0 0 0-5 2.7A3 3 0 0 0 6 11h12a3 3 0 0 0-1-5.3A6 6 0 0 0 12 3z"/><path d="M7 11v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8"/>' },
+    { id: 'food', name: 'Food', type: 'expense', color: '#F59E0B', svg: '<path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><line x1="7.5" y1="20" x2="16.5" y2="20"/><path d="M9 8.2c0-1 .8-1.4.8-2.4s-.8-1.3-.8-2.3"/><path d="M12.5 8.2c0-1 .8-1.4.8-2.4s-.8-1.3-.8-2.3"/><path d="M16 8.2c0-1 .8-1.4.8-2.4s-.8-1.3-.8-2.3"/>' },
     { id: 'eating-out', name: 'Eating out', type: 'expense', color: '#9BD6B0', svg: '<path d="M6 3v7a2 2 0 0 0 2 2v9"/><path d="M4 3v5a2 2 0 0 0 4 0V3"/><path d="M16 3v18"/><path d="M16 3c2.5 1 3 4 3 7h-3"/>' },
     { id: 'bills', name: 'Bills', type: 'expense', color: '#EAB308', svg: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><path d="M7 7h.01"/>' },
     { id: 'shopping', name: 'Shopping', type: 'expense', color: '#D2BC95', svg: '<path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>' },
@@ -173,7 +176,7 @@
     { id: 'bike-transport', name: 'Bike/Transport', type: 'expense', color: '#FF6B1A', svg: '<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17L9 11h5l2 3h2.5"/><path d="M14 11l-1-4h3"/>' },
     { id: 'others', name: 'Others', type: 'expense', color: '#FB7185', svg: '<circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/>' },
     { id: 'kids', name: 'Kids', type: 'expense', color: '#F48FB1', svg: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="12.5" r=".7" fill="currentColor"/><circle cx="14.5" cy="12.5" r=".7" fill="currentColor"/><path d="M9.5 15.8a3.5 3.5 0 0 0 5 0"/><path d="M12 6c0-2 2-2.5 2.5-1"/>' },
-    { id: 'pets', name: 'Pets', type: 'expense', color: '#64DF9D', svg: '<circle cx="7.5" cy="9" r="1.7"/><circle cx="12" cy="7" r="1.7"/><circle cx="16.5" cy="9" r="1.7"/><path d="M7.5 15.5c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4c0 2-1.8 3.5-4.5 3.5s-4.5-1.5-4.5-3.5z"/>' },
+    { id: 'pets', name: 'Pets', type: 'expense', color: '#64DF9D', svg: '<circle cx="7" cy="9.2" r="1.9"/><circle cx="10.8" cy="6.2" r="1.9"/><circle cx="14.9" cy="6.5" r="1.9"/><circle cx="18" cy="9.8" r="1.8"/><path d="M12.2 11.2c-2.6 0-5.4 2.7-5.4 5.5 0 2.1 1.6 3.5 3.3 3.1.9-.2 1.5-.6 2.1-.6s1.2.4 2.1.6c1.7.4 3.3-1 3.3-3.1 0-2.8-2.8-5.5-5.4-5.5z"/>' },
     { id: 'gifts', name: 'Gifts', type: 'expense', color: '#C8B6BC', svg: '<rect x="3" y="8" width="18" height="4" rx="1"/><rect x="5" y="12" width="14" height="9" rx="1"/><path d="M12 8v13"/><path d="M12 8C10 4 6 4.5 6 7c0 1 2 1 6 1z"/><path d="M12 8c2-4 6-3.5 6-1 0 1-2 1-6 1z"/>' },
     { id: 'home-rent', name: 'Home/Rent', type: 'expense', color: '#5D7CE8', svg: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><rect x="10" y="14" width="4" height="6"/>' },
     { id: 'groceries', name: 'Groceries', type: 'expense', color: '#A5B4FC', svg: '<path d="M4 10h16l-1.5 10h-13L4 10z"/><path d="M8 10l4-6 4 6"/><path d="M9 14v3M12 14v3M15 14v3"/>' },
@@ -1318,15 +1321,50 @@ function runMonthlyBackup() {
     return currKey;
   }
 
+  // v43: Non-empty past years + ALWAYS include current calendar year (skips ₹0 past years like 2021/2020!)
+  function getNavigableYears() {
+    const currYear = new Date().getFullYear();
+    const set = new Set([currYear]);
+    for (const tx of getExpenseTransactions()) {
+      if (tx && typeof tx.date === 'string' && tx.date.length >= 4) {
+        const y = Number(tx.date.slice(0, 4));
+        if (Number.isInteger(y) && y >= 1970 && y <= currYear) {
+          set.add(y);
+        }
+      }
+    }
+    return Array.from(set).sort((a, b) => a - b);
+  }
+
+  function getAdjacentYear(dir, anchorDate = state.anchorDate) {
+    const years = getNavigableYears();
+    const currYear = anchorDate.getFullYear();
+    if (dir < 0) {
+      for (let i = years.length - 1; i >= 0; i--) {
+        if (years[i] < currYear) return years[i];
+      }
+      return null;
+    }
+    if (dir > 0) {
+      for (let i = 0; i < years.length; i++) {
+        if (years[i] > currYear) return years[i];
+      }
+      return null;
+    }
+    return currYear;
+  }
+
   function canShiftBackward() {
     if (!['day', 'week', 'month', 'year', 'date'].includes(state.periodType)) return false;
     if (state.periodType === 'month') return getAdjacentMonthKey(-1) !== null;
+    if (state.periodType === 'year') return getAdjacentYear(-1) !== null;
     return true;
   }
 
   function canShiftForward() {
     if (!['day', 'week', 'month', 'year', 'date'].includes(state.periodType)) return false;
     if (state.periodType === 'month') return getAdjacentMonthKey(1) !== null;
+    if (state.periodType === 'year') return getAdjacentYear(1) !== null;
     // PERMANENT HARD CAP: never allow navigating past today's period (even if Future toggle is ON)
     return !isAtOrAfterCurrentPeriod(state.anchorDate);
   }
@@ -1350,7 +1388,9 @@ function runMonthlyBackup() {
       if (!targetKey) return;
       state.anchorDate = parseMonthKey(targetKey);
     } else if (state.periodType === 'year') {
-      state.anchorDate = new Date(a.getFullYear() + dir, a.getMonth(), 1);
+      const targetYear = getAdjacentYear(dir, a);
+      if (targetYear === null) return;
+      state.anchorDate = new Date(targetYear, a.getMonth(), 1);
     } else {
       return;
     }
@@ -1599,6 +1639,37 @@ function runMonthlyBackup() {
     return { limit: avg, isCustom: false };
   }
 
+  // v43: Smart Month-End Projection (5-day grace period + fixed vs variable split)
+  function computeSmartMonthProjection(y, m, today, totalSpent) {
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const dayOfMonth = Math.max(1, today.getDate());
+    const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
+    const allowFuture = !!state.settings.futureRecords;
+    const todayISO = getTodayISO();
+    let fixedSpent = 0;
+    let variableSpent = 0;
+
+    for (const tx of getExpenseTransactions()) {
+      if (!tx || !tx.date || tx.date.slice(0, 7) !== ym) continue;
+      if (!allowFuture && tx.date > todayISO) continue;
+      const amt = Number(tx.amount) || 0;
+      const cat = getCategory('expense', tx.category);
+      const key = canonicalCatKey(cat ? cat.name : '');
+      const isRec = !!(tx.isRecurring || tx.recurringId || tx.recurringRuleId);
+      if (isRec || FIXED_EXPENSE_CAT_NAMES.has(key)) fixedSpent += amt;
+      else variableSpent += amt;
+    }
+    const projectedTotal = fixedSpent + (variableSpent / dayOfMonth) * daysInMonth;
+    return {
+      fixedSpent,
+      variableSpent,
+      dayOfMonth,
+      daysInMonth,
+      projectedTotal: Math.max(Number(totalSpent) || 0, projectedTotal),
+      inGracePeriod: dayOfMonth <= 5
+    };
+  }
+
   function computePeriodSnapshot(data) {
     const today = new Date();
     const a = state.anchorDate;
@@ -1625,7 +1696,9 @@ function runMonthlyBackup() {
       isFuture = y > today.getFullYear() || (y === today.getFullYear() && m > today.getMonth());
       const elapsed = isFuture ? 0 : (isCurrent ? Math.max(1, today.getDate()) : daysInMonth);
       dailyAvg = elapsed > 0 ? Math.round(expense / elapsed) : 0;
-      estTotal = isCurrent ? dailyAvg * daysInMonth : expense;
+      estTotal = isCurrent
+        ? Math.round(computeSmartMonthProjection(y, m, today, expense).projectedTotal)
+        : expense;
 
       // Same-date pace vs previous month (1..todayDay for current month, full month for past month)
       const prevD = new Date(y, m - 1, 1);
@@ -1735,7 +1808,13 @@ function runMonthlyBackup() {
     }
 
     const dailyAvg = elapsedDays > 0 ? Math.round(periodExpense / elapsedDays) : 0;
-    const projectedTotal = isCurrent ? dailyAvg * daysInPeriod : periodExpense;
+    const smartProj = (isMonth && isCurrent)
+      ? computeSmartMonthProjection(a.getFullYear(), a.getMonth(), today, periodExpense)
+      : null;
+    const projectedTotal = smartProj
+      ? smartProj.projectedTotal
+      : (isCurrent ? dailyAvg * daysInPeriod : periodExpense);
+    const inGracePeriod = !!(smartProj && smartProj.inGracePeriod);
     const remainingBudget = budget - periodExpense;
     const remainingDays = isCurrent ? Math.max(1, daysInPeriod - elapsedDays + 1) : 0;
 
@@ -1758,11 +1837,13 @@ function runMonthlyBackup() {
 
       if (ghostFill) {
         const projPct = Math.min(100, (projectedTotal / budget) * 100);
-        if (isCurrent && dailyAvg > 0 && projPct > solidPct + 0.5) {
+        // v43: Hide striped Ghost Fill during 5-day grace period (Days 1-5 of current month)
+        if (isCurrent && !inGracePeriod && projectedTotal > periodExpense && projPct > solidPct + 0.5) {
           ghostFill.style.left = `${solidPct}%`;
           ghostFill.style.width = `${projPct - solidPct}%`;
           ghostFill.classList.remove('hidden');
         } else {
+          ghostFill.style.width = '0%';
           ghostFill.classList.add('hidden');
         }
       }
@@ -2249,7 +2330,11 @@ function runMonthlyBackup() {
       const targetKey = getAdjacentMonthKey(dir, a);
       if (targetKey) state.anchorDate = parseMonthKey(targetKey);
       else return getFilteredData();
-    } else if (state.periodType === 'year') state.anchorDate = new Date(a.getFullYear() + dir, a.getMonth(), 1);
+    } else if (state.periodType === 'year') {
+      const targetYear = getAdjacentYear(dir, a);
+      if (targetYear !== null) state.anchorDate = new Date(targetYear, a.getMonth(), 1);
+      else return getFilteredData();
+    }
     const out = getFilteredData();
     state.anchorDate = savedAnchor;
     return out;
@@ -4286,7 +4371,7 @@ function runMonthlyBackup() {
 
     grid.innerHTML = list.map((c) => `
       <button type="button" class="cat-pick-btn ${c.id === state.entryCategory ? 'selected' : ''}" data-cat-id="${c.id}">
-        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="${c.color}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+        <svg viewBox="0 0 24 24" width="38" height="38" style="filter:drop-shadow(0 0 4px ${c.color}55)" fill="none" stroke="${c.color}" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
           ${c.svg}
         </svg>
         <span>${escapeHTML(c.name)}</span>

@@ -1,8 +1,8 @@
 {
   "name": "My Kharcha - Personal Expense Tracker",
   "short_name": "My Kharcha",
-  "description": "Offline-first pure Expense Tracker PWA (v42) with always-visible + Choose Category pill below Description, 1-tap keyboard-safe picker open, smart Enter fallback, canonical category dedup (and/&), Heart/Broom/Milk icons, hidden Others, skipped empty months, obstructed Donut lines hidden, and 7d/30d rolling Apps Script backup.",
-  "version": "42",
+  "description": "Offline-first pure Expense Tracker PWA (v43) with Smart Budget Pace projection & 5-day grace period, polished 38px Maid/Food/Pets icons, skipped empty past years, always-visible + Choose Category pill, canonical category dedup, and 7d/30d rolling Apps Script backup.",
+  "version": "43",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

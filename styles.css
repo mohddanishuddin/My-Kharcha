@@ -4493,13 +4493,13 @@ html[data-theme="light"] .entry-calc-grid button.calc-op {
 }
 
 .category-picker-grid.full-grid .cat-pick-btn {
-  padding: 12px 6px 11px;
-  gap: 7px;
-  border-radius: 12px;
+  padding: 13px 6px 11px;
+  gap: 8px;
+  border-radius: 14px;
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.28;
-  min-height: 98px;
+  min-height: 106px;
   height: auto;
   overflow: visible;
 }
